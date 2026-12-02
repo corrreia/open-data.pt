@@ -1,13 +1,13 @@
 import { defineFeed } from "#/catalog/define";
 import { ARCGIS_DEPLOYMENT, ARCGIS_NORMALIZER, ARCGIS_TRANSFORMER, collectArcgisFeed } from "#/formats/arcgis/index";
-import { TOURISM_REFERENCE_POLICY } from "#/publishers/turismo-de-portugal/arcgis";
+import { TOURISM_REFERENCE_POLICY, TOURISM_TERMS } from "#/publishers/turismo-de-portugal/arcgis";
 
 export const FEED = defineFeed(ARCGIS_DEPLOYMENT, {
   slug: "turismo-portugal-blue-flag-ecotourism-boats-feed",
   title: "Blue Flag ecotourism boats",
   description: "Ecotourism boats awarded the Blue Flag, with their designation, operating area and mapped home location.",
-  licence: "cc-by-4.0",
-  attribution: "Turismo de Portugal, I.P.",
+  licence: TOURISM_TERMS.licence,
+  attribution: TOURISM_TERMS.attribution,
   topics: ["environment", "mobility"],
   config: {
     host: "geo.turismodeportugal.pt",

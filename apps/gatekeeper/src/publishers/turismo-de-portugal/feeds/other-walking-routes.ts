@@ -1,13 +1,13 @@
 import { defineFeed } from "#/catalog/define";
 import { ARCGIS_DEPLOYMENT, ARCGIS_NORMALIZER, ARCGIS_TRANSFORMER, collectArcgisFeed } from "#/formats/arcgis/index";
-import { TOURISM_REFERENCE_POLICY } from "#/publishers/turismo-de-portugal/arcgis";
+import { TOURISM_REFERENCE_POLICY, TOURISM_TERMS } from "#/publishers/turismo-de-portugal/arcgis";
 
 export const FEED = defineFeed(ARCGIS_DEPLOYMENT, {
   slug: "turismo-portugal-other-walking-routes-feed",
   title: "Other promoted walking routes",
   description: "Other tourism routes promoted for walking, with their length, website and complete mapped line.",
-  licence: "cc-by-4.0",
-  attribution: "Turismo de Portugal, I.P.",
+  licence: TOURISM_TERMS.licence,
+  attribution: TOURISM_TERMS.attribution,
   topics: ["mobility", "environment"],
   config: {
     host: "geo.turismodeportugal.pt",

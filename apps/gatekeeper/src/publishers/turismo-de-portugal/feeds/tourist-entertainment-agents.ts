@@ -1,14 +1,14 @@
 import { defineFeed } from "#/catalog/define";
 import { ARCGIS_DEPLOYMENT, ARCGIS_NORMALIZER, ARCGIS_TRANSFORMER, collectArcgisFeed } from "#/formats/arcgis/index";
-import { TOURISM_REGISTRY_POLICY } from "#/publishers/turismo-de-portugal/arcgis";
+import { TOURISM_REGISTRY_POLICY, TOURISM_TERMS } from "#/publishers/turismo-de-portugal/arcgis";
 
 export const FEED = defineFeed(ARCGIS_DEPLOYMENT, {
   slug: "turismo-portugal-tourist-entertainment-agents-feed",
   title: "Tourist entertainment establishments in mainland Portugal",
   description:
     "Every establishment in the national tourist-entertainment register (RNAAT), with the activities it offers, whether they are recognised as nature tourism, its brands and mapped location. Direct email addresses are left at the source.",
-  licence: "cc-by-4.0",
-  attribution: "Turismo de Portugal, I.P.",
+  licence: TOURISM_TERMS.licence,
+  attribution: TOURISM_TERMS.attribution,
   topics: ["economy", "mobility"],
   config: {
     host: "geo.turismodeportugal.pt",

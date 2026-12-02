@@ -1,13 +1,13 @@
 import { defineFeed } from "#/catalog/define";
 import { ARCGIS_DEPLOYMENT, ARCGIS_NORMALIZER, ARCGIS_TRANSFORMER, collectArcgisFeed } from "#/formats/arcgis/index";
-import { TOURISM_REFERENCE_POLICY } from "#/publishers/turismo-de-portugal/arcgis";
+import { TOURISM_REFERENCE_POLICY, TOURISM_TERMS } from "#/publishers/turismo-de-portugal/arcgis";
 
 export const FEED = defineFeed(ARCGIS_DEPLOYMENT, {
   slug: "turismo-portugal-schist-villages-feed",
   title: "Schist Villages tourism network",
   description: "Villages in the Aldeias do Xisto tourism network, with their municipality, tourism region, website and mapped location.",
-  licence: "cc-by-4.0",
-  attribution: "Turismo de Portugal, I.P.",
+  licence: TOURISM_TERMS.licence,
+  attribution: TOURISM_TERMS.attribution,
   topics: ["culture", "society"],
   config: {
     host: "geo.turismodeportugal.pt",

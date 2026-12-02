@@ -1,14 +1,14 @@
 import { defineFeed } from "#/catalog/define";
 import { ARCGIS_DEPLOYMENT, ARCGIS_NORMALIZER, ARCGIS_TRANSFORMER, collectArcgisFeed } from "#/formats/arcgis/index";
-import { TOURISM_REFERENCE_POLICY } from "#/publishers/turismo-de-portugal/arcgis";
+import { TOURISM_REFERENCE_POLICY, TOURISM_TERMS } from "#/publishers/turismo-de-portugal/arcgis";
 
 export const FEED = defineFeed(ARCGIS_DEPLOYMENT, {
   slug: "turismo-portugal-marinas-ports-docks-feed",
   title: "Marinas, ports and recreational docks",
   description:
     "Marinas, ports and recreational docks, with their berths, vessel limits, facilities, environmental certifications, website, address and mapped location. Proprietor names are left at the source.",
-  licence: "cc-by-4.0",
-  attribution: "Turismo de Portugal, I.P.",
+  licence: TOURISM_TERMS.licence,
+  attribution: TOURISM_TERMS.attribution,
   topics: ["mobility", "economy"],
   config: {
     host: "geo.turismodeportugal.pt",

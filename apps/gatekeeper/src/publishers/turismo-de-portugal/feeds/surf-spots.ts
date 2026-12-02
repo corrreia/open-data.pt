@@ -1,13 +1,13 @@
 import { defineFeed } from "#/catalog/define";
 import { ARCGIS_DEPLOYMENT, ARCGIS_NORMALIZER, ARCGIS_TRANSFORMER, collectArcgisFeed } from "#/formats/arcgis/index";
-import { TOURISM_REFERENCE_POLICY } from "#/publishers/turismo-de-portugal/arcgis";
+import { TOURISM_REFERENCE_POLICY, TOURISM_TERMS } from "#/publishers/turismo-de-portugal/arcgis";
 
 export const FEED = defineFeed(ARCGIS_DEPLOYMENT, {
   slug: "turismo-portugal-surf-spots-feed",
   title: "Principal surf spots in mainland Portugal",
-  description: "Principal surf spots, with their wave characteristics, facilities, municipality, tourism region and mapped location.",
-  licence: "cc-by-4.0",
-  attribution: "Turismo de Portugal, I.P.",
+  description: "Principal surf spots, with the competitions they host, website, municipality, tourism region and mapped location.",
+  licence: TOURISM_TERMS.licence,
+  attribution: TOURISM_TERMS.attribution,
   topics: ["mobility", "environment"],
   config: {
     host: "geo.turismodeportugal.pt",

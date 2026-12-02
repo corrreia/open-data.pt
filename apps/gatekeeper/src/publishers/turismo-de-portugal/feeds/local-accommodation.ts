@@ -1,14 +1,14 @@
 import { defineFeed } from "#/catalog/define";
 import { ARCGIS_DEPLOYMENT, ARCGIS_NORMALIZER, ARCGIS_TRANSFORMER, collectArcgisFeed } from "#/formats/arcgis/index";
-import { LOCAL_ACCOMMODATION_POLICY } from "#/publishers/turismo-de-portugal/arcgis";
+import { LOCAL_ACCOMMODATION_POLICY, TOURISM_TERMS } from "#/publishers/turismo-de-portugal/arcgis";
 
 export const FEED = defineFeed(ARCGIS_DEPLOYMENT, {
   slug: "turismo-portugal-local-accommodation-feed",
   title: "Registered local accommodation in mainland Portugal",
   description:
     "Every establishment in the national local-accommodation register (RNAL) for mainland Portugal, with its modality, capacity, registration and opening dates, address and mapped location.",
-  licence: "cc-by-4.0",
-  attribution: "Turismo de Portugal, I.P.",
+  licence: TOURISM_TERMS.licence,
+  attribution: TOURISM_TERMS.attribution,
   topics: ["economy"],
   config: {
     host: "geo.turismodeportugal.pt",

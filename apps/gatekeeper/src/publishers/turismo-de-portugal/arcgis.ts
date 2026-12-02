@@ -2,6 +2,12 @@ import type { FeedPolicy } from "#/catalog/define";
 
 const MIB = 1024 * 1024;
 
+/** Terms every SIGTUR Open Data feed states for itself through this shared value. */
+export const TOURISM_TERMS = {
+  licence: "cc-by-4.0",
+  attribution: "Turismo de Portugal, I.P.",
+} as const;
+
 /** Most Turismo de Portugal layers are national registers below a few thousand rows. */
 export const TOURISM_REFERENCE_POLICY: FeedPolicy = {
   cadenceSeconds: 86_400,

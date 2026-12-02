@@ -10,6 +10,7 @@ import {
   type JsonObject,
   type JsonValue,
   type SourceBody,
+  type SourceConfig,
   type SourceFetch,
   feedCollector,
   resolveLibraryFeed,
@@ -56,10 +57,10 @@ const metadata = {
 };
 
 /** A Lisboa layer's feed, run on the test's layer: every ArcGIS feed's functions are the same, only its configuration differs. */
-function layerCollector(fetcher: typeof fetch) {
+function layerCollector(fetcher: typeof fetch, feedConfig: SourceConfig = config) {
   const feed = RUNNABLE.get("lisbon-parishes-feed");
   if (!feed) throw new Error("No feed file defines lisbon-parishes-feed");
-  return feedCollector({ ...feed, slug: "useful-layer-feed", config: { ...config, source: "arcgis" } }, carriedLibraries("arcgis"), { fetcher });
+  return feedCollector({ ...feed, slug: "useful-layer-feed", config: { ...feedConfig, source: "arcgis" } }, carriedLibraries("arcgis"), { fetcher });
 }
 
 /** A GeoJSON page of consecutive object IDs; the transfer flag sits where some servers put it. */
@@ -109,11 +110,11 @@ interface Artifact {
   features: Array<{ properties: { OBJECTID: number } }>;
 }
 
-async function request(overrides: Partial<CollectionRequest> = {}): Promise<CollectionRequest> {
+async function request(overrides: Partial<CollectionRequest> = {}, feedConfig: SourceConfig = config): Promise<CollectionRequest> {
   return {
     protocol: NORMALIZED_PROTOCOL,
     slug: "useful-layer-feed",
-    configHash: (await resolveLibraryFeed({ ...config, source: "arcgis" }, carriedLibraries("arcgis"))).configHash,
+    configHash: (await resolveLibraryFeed({ ...feedConfig, source: "arcgis" }, carriedLibraries("arcgis"))).configHash,
     mode: { kind: "live" },
     limits: { sourceBytes: 1_048_576, outputBytes: 1_048_576, recordBytes: 65_536, records: 100 },
     deadline: new Date(Date.now() + 10_000).toISOString(),
@@ -301,6 +302,36 @@ describe("ArcGIS collection through the shared collector", () => {
       quality: { acceptedRecords: 3, rejectedRecords: 0 },
       products: [{ productKey: "features", schema: { fields: expect.arrayContaining([expect.objectContaining({ id: "GlobalID", type: "identifier", nullable: false })]) } }],
     });
+  });
+
+  it("keeps an unselected object ID as the record identity without publishing it", async () => {
+    const objectId = metadata.fields[0];
+    if (!objectId) throw new Error("The test metadata has no object ID field");
+    const { globalIdField: _globalIdField, ...withoutGlobalId } = metadata;
+    const selectedMetadata = {
+      ...withoutGlobalId,
+      fields: [objectId, { name: "Name", alias: "Name", type: "esriFieldTypeString", nullable: false }],
+    };
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(input.toString());
+      if (!url.pathname.endsWith("/query")) return Response.json(selectedMetadata);
+      if (url.searchParams.get("returnCountOnly") === "true") return Response.json({ count: 1 });
+      return Response.json({
+        type: "FeatureCollection",
+        properties: { exceededTransferLimit: false },
+        features: [{ type: "Feature", id: 1, properties: { OBJECTID: 1, Name: "One" }, geometry: { type: "Point", coordinates: [-9.14, 38.72] } }],
+      });
+    });
+    const selectedConfig: SourceConfig = { ...config, fields: "Name" };
+    const result = await collectNormalized(await request({}, selectedConfig), layerCollector(fetcher, selectedConfig));
+    if (result.kind !== "batch") throw new Error(`Expected a batch, got ${JSON.stringify(result)}`);
+    const collected = await frames(result.stream);
+    const record = collected.find((frame) => frame.type === "record");
+    expect(record).toMatchObject({ value: { entityKey: "1", payload: { Name: "One" } } });
+    expect(isJsonObject(record?.value) && isJsonObject(record.value.payload) && record.value.payload.OBJECTID).toBeUndefined();
+    expect(fetcher.mock.calls.at(-1)?.[0].toString()).toBe(
+      `${layerUrl}/query?where=1%3D1&outFields=OBJECTID%2CName&f=geojson&outSR=4326&resultOffset=0&resultRecordCount=2&orderByFields=OBJECTID`,
+    );
   });
 
   it("reports an unchanged layer from the checkpoint's revision", async () => {

@@ -1,13 +1,13 @@
 import { defineFeed } from "#/catalog/define";
 import { ARCGIS_DEPLOYMENT, ARCGIS_NORMALIZER, ARCGIS_TRANSFORMER, collectArcgisFeed } from "#/formats/arcgis/index";
-import { TOURISM_REGISTRY_POLICY } from "#/publishers/turismo-de-portugal/arcgis";
+import { TOURISM_REGISTRY_POLICY, TOURISM_TERMS } from "#/publishers/turismo-de-portugal/arcgis";
 
 export const FEED = defineFeed(ARCGIS_DEPLOYMENT, {
   slug: "turismo-portugal-travel-agencies-feed",
   title: "Travel agency branches in mainland Portugal",
   description: "Every branch registered in the national travel-agency register (RNAVT), with its trading name, website, mapped location and administrative geography.",
-  licence: "cc-by-4.0",
-  attribution: "Turismo de Portugal, I.P.",
+  licence: TOURISM_TERMS.licence,
+  attribution: TOURISM_TERMS.attribution,
   topics: ["economy", "mobility"],
   config: {
     host: "geo.turismodeportugal.pt",

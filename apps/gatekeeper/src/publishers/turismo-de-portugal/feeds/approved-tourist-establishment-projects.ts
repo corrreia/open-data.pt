@@ -1,14 +1,14 @@
 import { defineFeed } from "#/catalog/define";
 import { ARCGIS_DEPLOYMENT, ARCGIS_NORMALIZER, ARCGIS_TRANSFORMER, collectArcgisFeed } from "#/formats/arcgis/index";
-import { TOURISM_REGISTRY_POLICY } from "#/publishers/turismo-de-portugal/arcgis";
+import { TOURISM_REGISTRY_POLICY, TOURISM_TERMS } from "#/publishers/turismo-de-portugal/arcgis";
 
 export const FEED = defineFeed(ARCGIS_DEPLOYMENT, {
   slug: "turismo-portugal-approved-tourist-establishment-projects-feed",
   title: "Approved tourist-establishment projects",
   description:
     "Tourist-establishment projects that received a favourable Turismo de Portugal opinion, with planned type, capacity, facilities, investment, location and decision date.",
-  licence: "cc-by-4.0",
-  attribution: "Turismo de Portugal, I.P.",
+  licence: TOURISM_TERMS.licence,
+  attribution: TOURISM_TERMS.attribution,
   topics: ["economy", "government"],
   config: {
     host: "geo.turismodeportugal.pt",

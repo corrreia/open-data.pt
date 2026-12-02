@@ -1,14 +1,14 @@
 import { defineFeed } from "#/catalog/define";
 import { ARCGIS_DEPLOYMENT, ARCGIS_NORMALIZER, ARCGIS_TRANSFORMER, collectArcgisFeed } from "#/formats/arcgis/index";
-import { TOURISM_REFERENCE_POLICY } from "#/publishers/turismo-de-portugal/arcgis";
+import { TOURISM_REFERENCE_POLICY, TOURISM_TERMS } from "#/publishers/turismo-de-portugal/arcgis";
 
 export const FEED = defineFeed(ARCGIS_DEPLOYMENT, {
   slug: "turismo-portugal-tourist-establishment-preliminary-enquiries-feed",
   title: "Favourable preliminary opinions for tourist establishments",
   description:
-    "Tourist-establishment preliminary information requests that received a favourable Turismo de Portugal opinion, with planned type, capacity, facilities, investment, location and decision date.",
-  licence: "cc-by-4.0",
-  attribution: "Turismo de Portugal, I.P.",
+    "Tourist-establishment preliminary information requests that received a favourable Turismo de Portugal opinion, with planned type, capacity, facilities, location and decision date.",
+  licence: TOURISM_TERMS.licence,
+  attribution: TOURISM_TERMS.attribution,
   topics: ["economy", "government"],
   config: {
     host: "geo.turismodeportugal.pt",
