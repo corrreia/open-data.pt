@@ -29,6 +29,7 @@ credential, a proxy, an unusual cadence, a permission, a known habit of the sour
 | [PeeringDB](peeringdb.md)                             | Permission to republish under their acceptable-use policy                      |
 | [Câmara Municipal de Águeda](cm-agueda.md)            | Off: their portal refuses Cloudflare, and who to ask to lift it                |
 | [Câmara Municipal de Oeiras](cm-oeiras.md)            | DiamWall exposes the portal but its WFS backend currently answers 503          |
+| [Turismo de Portugal](turismo-de-portugal.md)         | ArcGIS Hub catalogue, a daily rebuild and contact/proprietor fields left out   |
 
 ## Writing one
 

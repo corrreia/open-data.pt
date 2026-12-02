@@ -1907,6 +1907,182 @@
     "resourceKey": "gbfs:gbfs:reference:33904af4c25fa7403f37b298ee4e968765f968b8d3c1f7ac29ba63d8b8be5a0e",
     "kind": "gbfs:reference"
   },
+  "turismo-portugal-active-national-interest-projects-feed": {
+    "resourceKey": "arcgis:arcgis:layer:32c4b420ccf10f1fe867390aa016cc10b1cd9b3e0ce654dddc80dfee7229c532",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-approved-tourist-complex-projects-feed": {
+    "resourceKey": "arcgis:arcgis:layer:9030f508b120dfd4de68bc70c7cbab5288c3818ce0bb16299e0f7a65a3a571c7",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-approved-tourist-establishment-projects-feed": {
+    "resourceKey": "arcgis:arcgis:layer:db8e22ba19aeda5840f814d7d635091870aba88e727965384e1839c7600087d6",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-bingos-feed": {
+    "resourceKey": "arcgis:arcgis:layer:234b59bd1c4d73b6442021cf5a4e1929577f0cca928f31436d6ae4d5634f8037",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-blue-flag-ecotourism-boats-feed": {
+    "resourceKey": "arcgis:arcgis:layer:cbc44a3bec00b0a9d935ea14a8edd6dbdd4459e196cb2ad512edd17bc96ca3a7",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-blue-flag-ports-marinas-feed": {
+    "resourceKey": "arcgis:arcgis:layer:40b84121bf36398bedebf02e511d3ecc66af347cfd48acbed480545c09b841e0",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-casinos-feed": {
+    "resourceKey": "arcgis:arcgis:layer:7dbc97cbe868aff7e935364ab178938a6f8443145e8fbce48e6181f0d20e4483",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-completed-national-interest-projects-feed": {
+    "resourceKey": "arcgis:arcgis:layer:0b54a7d6ecd5ca4f711d82328eab526a5617129050a32b76effb54728c69abd3",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-cruise-terminals-feed": {
+    "resourceKey": "arcgis:arcgis:layer:3eb8d00f42dbfa5b188a35c7984bd7a3af6ab049838edabe7e8acf6f79a446de",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-cycling-greenways-feed": {
+    "resourceKey": "arcgis:arcgis:layer:3c84ba17cd135d0e4ebb0d539d4b534139b9831f350f91ab21f406aa2a2f7944",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-eurovelo-routes-feed": {
+    "resourceKey": "arcgis:arcgis:layer:c11601d1ff0ac2981d4f809b9b315414ef1fb4ff6f4518a9c5a03d03355c3240",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-fatima-routes-feed": {
+    "resourceKey": "arcgis:arcgis:layer:2598cab116037e8a5502cedc72f1423cba9b3cf2c01d3c14dc553fff5d6a2360",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-golf-courses-feed": {
+    "resourceKey": "arcgis:arcgis:layer:27b261125af2d9aad99c8df3793db1c995f4a8838e3e2d8c22c7f17d5dd5aab5",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-high-performance-nautical-centres-feed": {
+    "resourceKey": "arcgis:arcgis:layer:d1a5f61225312e6570a5c1507cffe3446bbed351ee377cea7599e338beb5032b",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-high-performance-surf-centres-feed": {
+    "resourceKey": "arcgis:arcgis:layer:b6dd9486944fc8bbc6097e1cbb61ba79b78b4fe43e5969adb5509ad2f119b0da",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-historic-villages-feed": {
+    "resourceKey": "arcgis:arcgis:layer:4890f844e563aa32098e7790cf815f51a8e217102fcca4eacde44e97ad1595b7",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-islamic-heritage-feed": {
+    "resourceKey": "arcgis:arcgis:layer:a04d763aa0aa732524a957d289a9c4172fb4b2fae70320243db558181b51a573",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-jewish-heritage-feed": {
+    "resourceKey": "arcgis:arcgis:layer:02a2e8eef22079273f5347637f7b1fc219722513b6b32203dfec90402d9b70a7",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-local-accommodation-feed": {
+    "resourceKey": "arcgis:arcgis:layer:3a9a3faa3c4d5a0b4ab33ceb8eb3b17892da2b71c1b72781d99595dd05b9b9ea",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-long-distance-cycling-routes-feed": {
+    "resourceKey": "arcgis:arcgis:layer:b279466ec7d4fc998eee524dc8985f859d131d54d2cd2bb4dd152b57daeb5642",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-long-distance-walking-routes-feed": {
+    "resourceKey": "arcgis:arcgis:layer:60ea254991937f4cda08041bd99a98279e8f32967ced3037a503153a9ecdf4c4",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-marian-shrines-feed": {
+    "resourceKey": "arcgis:arcgis:layer:6d98e50f8de12dc5d892a8bb630f1c157b6d26dd4b6e8ce8714697a985e6f90e",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-marinas-ports-docks-feed": {
+    "resourceKey": "arcgis:arcgis:layer:b7da663c5239199d281f108eaf9188584353bde7bd76dd3c0a652b61a0962b40",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-mountain-bike-centres-feed": {
+    "resourceKey": "arcgis:arcgis:layer:7966f52a9ad13ff6a49763ec41b010a249777b676bf901a66d1b047ff5d0ae2a",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-mountain-villages-feed": {
+    "resourceKey": "arcgis:arcgis:layer:a7d86283bbe4f8c13c5bfd3466ead8c5b76cd9ceaaaf70cc9e6702e81d02bf6b",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-nautical-station-welcome-centres-feed": {
+    "resourceKey": "arcgis:arcgis:layer:be9b4dc83a5699b10a7b89b9b04a306da7db2de09fb907021417fc3c7153c4dc",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-nautical-stations-feed": {
+    "resourceKey": "arcgis:arcgis:layer:2a7971f1e572cf0d08e8b3df3d6f8a2957a95529a71383d945045715b2db0e1f",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-other-cycling-routes-feed": {
+    "resourceKey": "arcgis:arcgis:layer:c02d1be911181a83c5e66b65a00474c41d5e92b72a3c71c20696cbf6bcdae558",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-other-walking-routes-feed": {
+    "resourceKey": "arcgis:arcgis:layer:cf8e2092a87b124db95ebe4c0e670f4d4b2e845ed69e66dcb0136c453f827221",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-santiago-routes-feed": {
+    "resourceKey": "arcgis:arcgis:layer:cb38b6789edd33928b9a8725613419f862f8aba98f00e62bc7e6233f8a3ee42d",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-schist-villages-feed": {
+    "resourceKey": "arcgis:arcgis:layer:a7c809e63aabd81e3e4821cb1ffd84604dae9765aff41641df598f7534168ce4",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-surf-spots-feed": {
+    "resourceKey": "arcgis:arcgis:layer:599689ccb25808c42f6b750bed676a5b4b0e9f4436dc1cf9d3b463ec94b8f187",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-thermal-spas-feed": {
+    "resourceKey": "arcgis:arcgis:layer:454db5b5581c75c0ca0709c4486cf41a1d0e93d1d7e462c7372d8a7e71815cdd",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-tourism-schools-feed": {
+    "resourceKey": "arcgis:arcgis:layer:2456e408b778810c1840cc9ad24339d4e3d7402699c7abd01be88dd62c861f44",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-tourist-complex-preliminary-enquiries-feed": {
+    "resourceKey": "arcgis:arcgis:layer:07622a485234e6fb7816196f527ddf20011a5decf3d78cb389c68c6266769cd3",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-tourist-complexes-feed": {
+    "resourceKey": "arcgis:arcgis:layer:7bc69d926f046c3a1351eac262145b76855a2912de7c8c4a2d25016ba0dd1a28",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-tourist-entertainment-agents-feed": {
+    "resourceKey": "arcgis:arcgis:layer:190bba5ac83c480cb53567e2bc973fcd90ac9bd0096843eedbb1171e2df1cb6b",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-tourist-establishment-preliminary-enquiries-feed": {
+    "resourceKey": "arcgis:arcgis:layer:d296f5ccc85075310b5cafee33efd05b2374777d7e86b7beef10d97597137459",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-tourist-establishments-feed": {
+    "resourceKey": "arcgis:arcgis:layer:0e6b446d9a3129c3a089291a0687100983e01e4c5a3da5dce0d821831d1ea51d",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-travel-agencies-feed": {
+    "resourceKey": "arcgis:arcgis:layer:e8591473190e70839d9fe3369c53c773a8c36b09e3a91ef2601028bee1559c59",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-unesco-world-heritage-feed": {
+    "resourceKey": "arcgis:arcgis:layer:c13a48997b26be40f03fabdf9faf4de5a2b928d83b39c65cc22239d5be5fcc35",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-walking-greenways-feed": {
+    "resourceKey": "arcgis:arcgis:layer:7bc553bd680f1ee33031a265460ad617e738a1ba81ea04123ddf160ab33bfd08",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-wine-villages-feed": {
+    "resourceKey": "arcgis:arcgis:layer:1d6a1737b7036d8e6335bbd386ad7daaa04f51fd98bb84d8fec135f18549bae0",
+    "kind": "arcgis:layer"
+  },
+  "turismo-portugal-world-surf-reserve-feed": {
+    "resourceKey": "arcgis:arcgis:layer:ca1343c0914e3774c093813466f918c2207eb22ba1b08671acc33a1650499689",
+    "kind": "arcgis:layer"
+  },
   "usgs-azores-earthquakes-feed": {
     "resourceKey": "usgs:usgs:earthquakes:e01c503e1b2834d19aeea17b83bcd121164e044486288a8b843bacff60e8502f",
     "kind": "usgs:earthquakes"
