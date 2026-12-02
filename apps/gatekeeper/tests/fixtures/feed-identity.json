@@ -372,7 +372,7 @@
     "kind": "bpstat:dataset"
   },
   "bpstat-housing-loan-reference-rates": {
-    "resourceKey": "bpstat:bpstat:dataset:8b481b3dc0d9357a03c2fb0077bcfe6b4adf2c9668b03b8656c0a12b8add30f9",
+    "resourceKey": "bpstat:bpstat:dataset:eb1986f7f02457d484e18fa0ad466797b21a496a315738df452f4c2f92d48d44",
     "kind": "bpstat:dataset"
   },
   "bpstat-new-car-loan-amount-percentiles": {

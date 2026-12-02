@@ -99,7 +99,9 @@ export async function collectIndicator(config: SourceConfig, checkpoint: SourceV
 /** The URL of the index row for one indicator: its record ID, code and English file name, nothing else. */
 export function indexUrl(origin: string, indicator: string): URL {
   const url = new URL("/_api/cr8db_stat_popupfileses", origin);
-  url.searchParams.set("$select", "cr8db_stat_popupfilesid,cr8db_indicador,cr8db_fileen_name");
+  // Power Pages started rejecting an explicit selection of these otherwise-public fields with
+  // AttributePermissionIsMissing on 20 November 2026. The unselected endpoint still returns them,
+  // and indicatorRecord validates every field it reads before accepting the row.
   url.searchParams.set("$filter", `cr8db_indicador eq '${indicator}'`);
   return url;
 }

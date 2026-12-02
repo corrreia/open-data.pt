@@ -233,6 +233,17 @@ describe("OGC API Features configuration", () => {
     });
   });
 
+  it("keeps an increasing integer property used to walk without offsets", () => {
+    expect(validateOgcFeedConfig({ host: DGT_HOST, collection: "crus", cursorField: " fid " }, hosts)).toEqual({
+      host: DGT_HOST,
+      collection: "crus",
+      geometry: "include",
+      cursorField: "fid",
+      pageSize: "500",
+      maxPages: "100",
+    });
+  });
+
   it.each([
     ["an unknown field", { host: DGT_HOST, collection: "municipios", bbox: "-9,38,-8,39" }],
     ["a filter attribute without a value", { host: DGT_HOST, collection: "crus", filterField: "municipio" }],
@@ -256,6 +267,7 @@ describe("OGC API Features configuration", () => {
     ["a page size past the cap", { host: DGT_HOST, collection: "municipios", pageSize: "50000" }],
     ["a page count past the cap", { host: DGT_HOST, collection: "municipios", maxPages: "5000" }],
     ["a property name with a quote", { host: DGT_HOST, collection: "municipios", properties: "dtmn','x" }],
+    ["a cursor property with a quote", { host: DGT_HOST, collection: "municipios", cursorField: "fid > 0" }],
   ])("refuses %s", (_label, candidate) => {
     expect(() => validateOgcFeedConfig(candidate, hosts)).toThrow(GatekeeperError);
   });
@@ -267,6 +279,9 @@ describe("OGC API Features configuration", () => {
   it("builds every resource URL from validated identifiers alone", () => {
     expect(itemsUrl(config).toString()).toBe(`https://${DGT_HOST}/collections/municipios/items?f=json&limit=1000&skipGeometry=true`);
     expect(itemsUrl(config, 1000).toString()).toBe(`https://${DGT_HOST}/collections/municipios/items?f=json&limit=1000&offset=1000&skipGeometry=true`);
+    expect(itemsUrl({ ...config, cursorField: "fid", properties: "municipio" }).toString()).toBe(
+      `https://${DGT_HOST}/collections/municipios/items?f=json&limit=1000&sortby=%2Bfid&skipGeometry=true&properties=fid%2Cmunicipio`,
+    );
     // A geometry-bearing feed names CRS84 explicitly rather than trusting the service default.
     expect(itemsUrl({ host: AZORES_HOST, basePath: "idea-api", collection: "Farois", geometry: "include", properties: "unique_id,designacao" }).toString()).toBe(
       `https://${AZORES_HOST}/idea-api/collections/Farois/items?f=json&limit=500&crs=${encodeURIComponent("http://www.opengis.net/def/crs/OGC/1.3/CRS84")}&properties=unique_id%2Cdesignacao`,
@@ -291,11 +306,13 @@ describe("OGC API Features configuration", () => {
     expect(new Set([lisboa.resourceKey, porto.resourceKey, whole.resourceKey]).size).toBe(3);
   });
 
-  it("gives two feeds that differ only in how much they read the same resource key", async () => {
+  it("keeps transport-only paging choices out of the resource identity", async () => {
     const small = await resolveOgcFeed({ host: DGT_HOST, collection: "municipios", pageSize: "10" }, hosts);
     const large = await resolveOgcFeed({ host: DGT_HOST, collection: "municipios", pageSize: "500" }, hosts);
+    const keyset = await resolveOgcFeed({ host: DGT_HOST, collection: "municipios", pageSize: "500", cursorField: "fid" }, hosts);
     expect(small.resourceKey).toBe(large.resourceKey);
-    expect(small.configHash).not.toBe(large.configHash);
+    expect(large.resourceKey).toBe(keyset.resourceKey);
+    expect(new Set([small.configHash, large.configHash, keyset.configHash]).size).toBe(3);
   });
 
   it("gives a geometry-bearing feed a different resource key from an attributes-only one", async () => {
@@ -331,6 +348,35 @@ describe("OGC API Features collection", () => {
       "?f=json&limit=2&offset=2&skipGeometry=true",
       "?f=json&limit=2&offset=4&skipGeometry=true",
     ]);
+  });
+
+  it("walks by an increasing source property when the service refuses large offsets", async () => {
+    const matched = 5;
+    const fetcher = serviceFetcher(() => itemsPage({ count: 0, matched }), matched, {
+      onRequest: (url) => {
+        if (!url.pathname.endsWith("/items") || url.searchParams.get("resulttype") === "hits") return undefined;
+        const after = /fid > (\d+)/.exec(url.searchParams.get("filter") ?? "")?.[1];
+        const first = after === undefined ? 0 : Number(after) + 1;
+        const count = Math.max(0, Math.min(2, matched - first));
+        const page = itemsPage({ count, matched, first, next: first + count });
+        if (Array.isArray(page.features)) {
+          for (const [index, candidate] of page.features.entries()) {
+            if (isJsonObject(candidate) && isJsonObject(candidate.properties)) candidate.properties.fid = first + index;
+          }
+        }
+        return Response.json(page);
+      },
+    });
+    const fetched = await collectOgcFeed({ ...config, properties: "dtmn,municipio", cursorField: "fid", pageSize: "2" }, hosts, fetcher);
+    const document = await readDocument(fetched);
+    expect(featureIds(document)).toEqual(["m0", "m1", "m2", "m3", "m4"]);
+    expect(
+      Array.isArray(document.features) &&
+        document.features.every((candidate) => isJsonObject(candidate) && isJsonObject(candidate.properties) && candidate.properties.fid === undefined),
+    ).toBe(true);
+    const pages = fetcher.mock.calls.map((call) => new URL(String(call[0]))).filter((url) => url.pathname.endsWith("/items") && url.searchParams.get("resulttype") === null);
+    expect(pages.map((url) => url.searchParams.get("filter"))).toEqual([null, "fid > 1", "fid > 3", "fid > 4"]);
+    expect(pages.every((url) => url.searchParams.get("sortby") === "+fid" && !url.searchParams.has("offset"))).toBe(true);
   });
 
   it("stops at the page cap and says the snapshot is partial before any feature is read", async () => {

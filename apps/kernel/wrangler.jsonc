@@ -116,9 +116,10 @@
   // (Account Analytics: Read), for the Analytics Engine SQL API. The API is
   // read-only; nothing takes an operator credential.
   "secrets": { "required": ["CATALOG_TOKEN", "ANALYTICS_TOKEN"] },
-  // A first baseline of a large product applies its whole index in one runner
-  // transaction; Workflow steps also run under this CPU limit.
-  "limits": { "cpu_ms": 120000 },
+  // Large reference snapshots compare and stage hundreds of thousands of rows in one Workflow step.
+  // IMPIC's entities file now carries about 218,000 rows and exceeded the former two-minute ceiling;
+  // five minutes is a ceiling, not reserved or billed CPU.
+  "limits": { "cpu_ms": 300000 },
   // Every invocation is logged; a tenth is traced. From 2026-10-01 each span is one observability
   // event on the logs quota (20M a month on Workers Paid, then $0.60 a million), and a traced
   // invocation is dozens of spans: one per Durable Object SQL statement alone made 1.18M of the
