@@ -9,10 +9,10 @@ export const FEED = defineFeed(BPSTAT_DEPLOYMENT, {
   licence: "bportugal-reuse",
   attribution: "Banco de Portugal, BPstat",
   topics: ["economy"],
-  config: { domain: "186", dataset: "63e8780cdb0c94c323528c7237b7a4b8", lang: "EN" },
+  config: { domain: "186", dataset: "85c2d956038233432ce61f230f7dddab", lang: "EN" },
   policy: DAILY_STATISTICS,
   staleAfterSeconds: 604_800,
-  /** Once a day: the whole of BPstat dataset `63e8780cdb0c94c323528c7237b7a4b8`, domain 186. */
+  /** Once a day: the whole of BPstat dataset `85c2d956038233432ce61f230f7dddab`, domain 186. */
   fetch: ({ config, validator, library, fetch }) => collectBpstatDataset(config, validator, library.apiOrigin, fetch),
   /** BPstat's JSON-stat answer, into one series per BPstat series. */
   transform: { normalizer: BPSTAT_NORMALIZER, buffered: (bytes, context) => transformBpstatDataset(bytes, context) },

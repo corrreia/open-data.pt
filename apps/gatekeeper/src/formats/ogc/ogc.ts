@@ -53,7 +53,7 @@ const MAX_RESUMES = 12;
 /** The statuses a gateway returns when it is briefly unable to answer, not when it refuses. */
 const TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
 
-const CONFIG_KEYS = new Set(["host", "basePath", "collection", "geometry", "properties", "filterField", "filterValue", "pageSize", "maxPages"]);
+const CONFIG_KEYS = new Set(["host", "basePath", "collection", "geometry", "properties", "filterField", "filterValue", "cursorField", "pageSize", "maxPages"]);
 const COLLECTION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const PATH_SEGMENT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const PROPERTY_PATTERN = /^[A-Za-z0-9_]{1,64}$/;
@@ -155,6 +155,12 @@ interface ValidatedConfig {
    * read whole is published a region at a time rather than not at all.
    */
   filter?: { field: string; value: string };
+  /**
+   * A strictly increasing integer property used for keyset pagination. Some
+   * services refuse offsets beyond a fixed ceiling even though they still
+   * expose the whole collection through CQL filters.
+   */
+  cursorField?: string;
   pageSize: number;
   maxPages: number;
 }
@@ -185,6 +191,7 @@ export function validateOgcFeedConfig(config: SourceConfig, hosts: ReadonlySet<s
     canonical.filterField = validated.filter.field;
     canonical.filterValue = validated.filter.value;
   }
+  if (validated.cursorField) canonical.cursorField = validated.cursorField;
   return canonical;
 }
 
@@ -206,6 +213,8 @@ function parseConfig(config: SourceConfig, hosts: ReadonlySet<string>): Validate
   if (properties) validated.properties = properties;
   const filter = normalizeFilter(config.filterField, config.filterValue);
   if (filter) validated.filter = filter;
+  const cursorField = normalizeCursorField(config.cursorField);
+  if (cursorField) validated.cursorField = cursorField;
   return validated;
 }
 
@@ -287,6 +296,15 @@ function normalizeFilter(field: string | undefined, value: string | undefined): 
   return { field: name, value: wanted };
 }
 
+function normalizeCursorField(value: string | undefined): string | undefined {
+  const field = value?.trim();
+  if (field === undefined || field === "") return undefined;
+  if (!PROPERTY_PATTERN.test(field)) {
+    throw new GatekeeperError("cursorField must be an integer property name of letters, digits, or underscores", "invalid-config");
+  }
+  return field;
+}
+
 function hasControlCharacter(value: string): boolean {
   for (const character of value) {
     const code = character.codePointAt(0) ?? 0;
@@ -331,17 +349,28 @@ export function itemsUrl(config: SourceConfig, offset?: number): URL {
   return buildItemsUrl(validated, offset);
 }
 
-function buildItemsUrl(config: ValidatedConfig, offset?: number): URL {
+function buildItemsUrl(config: ValidatedConfig, offset?: number, cursor?: number): URL {
   const url = new URL(`${serviceRoot(config)}/collections/${encodeURIComponent(config.collection)}/items`, `https://${config.host}`);
   url.searchParams.set("f", "json");
   url.searchParams.set("limit", String(config.pageSize));
-  if (offset !== undefined && offset > 0) url.searchParams.set("offset", String(offset));
+  if (config.cursorField) {
+    url.searchParams.set("sortby", `+${config.cursorField}`);
+    if (cursor !== undefined) {
+      url.searchParams.set("filter", `${config.cursorField} > ${cursor}`);
+      url.searchParams.set("filter-lang", "cql-text");
+    }
+  } else if (offset !== undefined && offset > 0) {
+    url.searchParams.set("offset", String(offset));
+  }
   if (config.geometry === "skip") url.searchParams.set("skipGeometry", "true");
   // Ask for CRS84 by name when geometry is coming back, rather than trusting the
   // service's default. Both services advertise it; Part 2 says a server that
   // does not support a requested CRS must refuse rather than substitute one.
   else url.searchParams.set("crs", CRS84);
-  if (config.properties) url.searchParams.set("properties", config.properties.join(","));
+  if (config.properties) {
+    const properties = config.cursorField && !config.properties.includes(config.cursorField) ? [config.cursorField, ...config.properties] : config.properties;
+    url.searchParams.set("properties", properties.join(","));
+  }
   if (config.filter) url.searchParams.set(config.filter.field, config.filter.value);
   return url;
 }
@@ -380,6 +409,8 @@ function unsafeParsed(config: SourceConfig): ValidatedConfig {
   if (properties) validated.properties = properties;
   const filter = normalizeFilter(config.filterField, config.filterValue);
   if (filter) validated.filter = filter;
+  const cursorField = normalizeCursorField(config.cursorField);
+  if (cursorField) validated.cursorField = cursorField;
   return validated;
 }
 
@@ -557,6 +588,7 @@ async function* features(
   let response = firstResponse;
   let url = buildItemsUrl(config);
   let offset = 0;
+  let cursor: number | undefined;
   let yielded = 0;
   let resumes = 0;
   /*
@@ -574,15 +606,16 @@ async function* features(
     let count = 0;
     /*
      * Read this page, and if the connection dies partway through it, ask again
-     * from the feature it died on rather than losing the whole walk. Offsets
-     * make that exact: what has been read is `offset + count`, so the next
-     * request starts there and the page that follows is counted from there.
+     * from the feature it died on rather than losing the whole walk. An offset
+     * walk resumes at `offset + count`; a keyset walk resumes after the last
+     * cursor value it accepted.
      */
     for (;;) {
       try {
         for await (const feature of page.features) {
           // A walk declared partial or unknown up front ends at the cap, which a service's short pages can put mid-page.
           if (yielded >= cap && !declaredComplete) return;
+          if (config.cursorField) cursor = featureCursor(feature, config.cursorField, cursor);
           count += 1;
           yielded += 1;
           // Never truncate to a stale count: a collection that grew between the
@@ -596,7 +629,7 @@ async function* features(
             if (seen.has(identity)) invalid(`OGC API Features returned feature ${identity} more than once`);
             seen.add(identity);
           }
-          yield feature;
+          yield outputFeature(feature, config);
         }
         break;
       } catch (error) {
@@ -607,9 +640,9 @@ async function* features(
           throw new GatekeeperError(`OGC API Features lost its connection ${resumes} times while reading one collection`, "upstream-error");
         }
         await sleep(RETRY_BACKOFF_MS[Math.min(resumes, RETRY_BACKOFF_MS.length) - 1] ?? 2_000);
-        offset += count;
+        if (!config.cursorField) offset += count;
         count = 0;
-        url = buildItemsUrl(config, offset);
+        url = buildItemsUrl(config, offset, cursor);
         response = await requestPage(url, itemHeaders(), config, hosts, fetcher, sleep);
         assertUpstream(response, "items");
         assertWgs84(response.headers, config);
@@ -623,6 +656,20 @@ async function* features(
     if (isJsonNumber(returned) && Number.isSafeInteger(returned) && returned !== count) {
       invalid(`OGC API Features page reported ${returned} features and returned ${count}`);
     }
+
+    if (config.cursorField) {
+      // Keyset pagination does not trust an offset link: it asks for the next
+      // strictly greater source identity, so an upstream offset ceiling cannot
+      // make the rest of a collection unreachable. An empty page is its end.
+      if (count === 0) return;
+      if (yielded >= cap && !declaredComplete) return;
+      url = buildItemsUrl(config, undefined, cursor);
+      response = await requestPage(url, itemHeaders(), config, hosts, fetcher, sleep);
+      assertUpstream(response, "items");
+      assertWgs84(response.headers, config);
+      continue;
+    }
+
     const next = nextOffset(envelope, url, offset, config);
     if (next === undefined) {
       // The walk ended on the service's own terms. A short collection is one
@@ -656,6 +703,28 @@ async function* features(
     assertWgs84(response.headers, config);
   }
   invalid(`OGC API Features offered more than ${WALK_PAGE_LIMIT} pages`);
+}
+
+/** The next keyset position, which must move strictly forwards on every feature. */
+function featureCursor(feature: JsonValue, field: string, previous: number | undefined): number {
+  const properties = isJsonObject(feature) && isJsonObject(feature.properties) ? feature.properties : undefined;
+  const value = properties?.[field];
+  if (!isJsonNumber(value) || !Number.isSafeInteger(value)) {
+    invalid(`OGC API Features cursor property ${field} was not an integer`);
+  }
+  if (previous !== undefined && value <= previous) {
+    invalid(`OGC API Features cursor property ${field} did not increase`);
+  }
+  return value;
+}
+
+/** A cursor requested only for transport is not added to a feed's published columns. */
+function outputFeature(feature: JsonValue, config: ValidatedConfig): JsonValue {
+  const cursorField = config.cursorField;
+  if (!cursorField || !config.properties || config.properties.includes(cursorField) || !isJsonObject(feature) || !isJsonObject(feature.properties)) return feature;
+  const properties = { ...feature.properties };
+  delete properties[cursorField];
+  return { ...feature, properties };
 }
 
 /** A feature's own identity, for the duplicate check; a service that omits `id` gets no check. */

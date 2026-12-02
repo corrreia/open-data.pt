@@ -8,14 +8,14 @@ import { CRUS_COLUMNS, DGT_HOST } from "#/publishers/dgt/ogc";
  * The Carta do Regime de Uso do Solo is one dataset — every parcel of mainland
  * Portugal, classified the same way — so it is one feed and one product.
  *
- * It is also 234,768 parcels and 191 MB, read in 47 pages of five thousand.
- * That is a third of the million rows the kernel's own scale gate covers, and
- * well inside the limits a policy may declare, so nothing about its size calls
- * for cutting it into municipalities. What does have to be handled is the
- * service: walking it end to end, about one page in fifty comes back 502, and
- * every page must arrive for the collection to be whole. The reader tries a
- * failed page again rather than the dataset being shaped around a flaky
- * gateway.
+ * It is also about 236,000 parcels and 191 MB. DGT used to honour pages of five
+ * thousand; since November 2026 it caps this attributes-only collection at one
+ * hundred and refuses offsets at 1,000. The walk therefore uses the increasing
+ * `fid` as a keyset cursor, which still exposes the whole collection without
+ * dividing one national dataset into municipal products. The kernel's own scale
+ * gate covers a million rows, so the dataset remains well inside its bounds.
+ * About one page in fifty can still come back 502; the reader retries that page
+ * rather than shaping the dataset around a flaky gateway.
  *
  * The outlines are not collected. What this table adds to DGT's own service is
  * the history of every parcel's class; the outlines DGT already serves whole,
@@ -34,6 +34,8 @@ export const FEED = defineFeed(OGC_DEPLOYMENT, {
     host: DGT_HOST,
     collection: "crus",
     geometry: "skip",
+    // DGT now refuses offsets at 1,000; walk by fid and keep that transport field out of the table.
+    cursorField: "fid",
     properties: CRUS_COLUMNS,
     pageSize: "5000",
     maxPages: "60",

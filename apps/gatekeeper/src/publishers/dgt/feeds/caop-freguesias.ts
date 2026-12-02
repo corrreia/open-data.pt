@@ -15,6 +15,7 @@ export const FEED = defineFeed(OGC_DEPLOYMENT, {
     host: DGT_HOST,
     collection: "freguesias",
     geometry: "include",
+    cursorField: "ogc_fid",
     pageSize: "100",
     maxPages: "34",
   },

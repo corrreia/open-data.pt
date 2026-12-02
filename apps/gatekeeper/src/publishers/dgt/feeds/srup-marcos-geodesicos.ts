@@ -15,6 +15,8 @@ export const FEED = defineFeed(OGC_DEPLOYMENT, {
     host: DGT_HOST,
     collection: "srup_marcos_geod",
     geometry: "include",
+    // DGT now refuses offsets at 1,000; request fid for keyset paging but do not publish it.
+    cursorField: "fid",
     pageSize: "500",
     maxPages: "18",
     properties: "designacao,tipologia,municipio,dtccs",
