@@ -167,7 +167,7 @@ describe("ArcGIS Gatekeeper — APA SNIAmb", () => {
   });
 
   it("declares a layer partial when its object IDs exceed the page cap", async () => {
-    const fetcher = objectIdFetcher(Array.from({ length: 201 }, (_, index) => index + 1));
+    const fetcher = objectIdFetcher(Array.from({ length: 401 }, (_, index) => index + 1));
     const fetched = bodyOf(await collectArcgisFeed(config, undefined, hosts, fetcher));
     expect(fetched.completeness).toBe("partial");
     expect(fetcher).toHaveBeenCalledTimes(2);

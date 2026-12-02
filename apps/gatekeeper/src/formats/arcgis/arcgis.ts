@@ -24,12 +24,14 @@ export const MAX_METADATA_BYTES = 1024 * 1024;
 /** Object-ID lists plan the pages before any feature is read, so they are buffered. */
 const MAX_OBJECT_ID_BYTES = 5 * 1024 * 1024;
 const MAX_PAGE_SIZE = 1000;
+const MAX_SELECTED_FIELDS = 128;
+const FIELD_NAME = /^[\p{L}_][\p{L}\p{N}_]{0,127}$/u;
 /**
  * Upstream politeness: at most this many query pages per collection. A layer
  * larger than that is collected as a partial snapshot, decided before the
  * first page from the layer's count (or its object-ID list).
  */
-const MAX_PAGES = 100;
+const MAX_PAGES = 200;
 
 export type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
@@ -64,6 +66,9 @@ interface LayerMetadata {
   objectIdField: string;
   globalIdField?: string;
   fields: ArcgisFieldMetadata[];
+  /** Fields requested from query pages, including an identity used only for transport. */
+  queryFields: string[];
+  maxAllowableOffset?: number;
   maxRecordCount: number;
   lastEditDate?: number;
   supportsPagination: boolean;
@@ -109,7 +114,7 @@ export function validateArcgisFeedConfig(config: SourceConfig, hosts: ReadonlySe
     };
   }
 
-  const addressed = keys.filter((key) => key !== "format");
+  const addressed = keys.filter((key) => key !== "format" && key !== "fields" && key !== "maxAllowableOffset");
   if (addressed.length !== 3 || !addressed.includes("host") || !addressed.includes("service") || !addressed.includes("layer")) {
     throw new GatekeeperError("ArcGIS layers require host, service, and layer, or one layerUrl", "invalid-config");
   }
@@ -123,6 +128,10 @@ export function validateArcgisFeedConfig(config: SourceConfig, hosts: ReadonlySe
     if (config.format !== "json") throw new GatekeeperError('ArcGIS format may only be "json"', "invalid-config");
     validated.format = config.format;
   }
+  const fields = selectedFields(config.fields);
+  if (fields) validated.fields = fields.join(",");
+  const maxAllowableOffset = normalizedOffset(config.maxAllowableOffset);
+  if (maxAllowableOffset !== undefined) validated.maxAllowableOffset = String(maxAllowableOffset);
   return validated;
 }
 
@@ -153,6 +162,9 @@ export async function collectArcgisFeed(config: SourceConfig, checkpoint: Source
   const metadataPayload = parseDocument(await readBoundedResponse(metadataResponse, MAX_METADATA_BYTES, "ArcGIS layer metadata"), "layer metadata");
   assertNoArcgisError(metadataPayload, "layer metadata");
   const metadata = parseLayerMetadata(metadataPayload, layerUrl.toString());
+  selectMetadataFields(metadata, selectedFields(validated.fields));
+  const maxAllowableOffset = normalizedOffset(validated.maxAllowableOffset);
+  if (maxAllowableOffset !== undefined) metadata.maxAllowableOffset = maxAllowableOffset;
   if (validated.format === "json") metadata.queryFormat = "json";
   const revision = revisionValidator(metadata.lastEditDate);
   if (
@@ -369,6 +381,26 @@ function normalizeService(value: string): string {
   return service;
 }
 
+function selectedFields(value: string | undefined): string[] | undefined {
+  const text = value?.trim();
+  if (text === undefined || text === "") return undefined;
+  const fields = [...new Set(text.split(",").map((field) => field.trim()))];
+  if (fields.length === 0 || fields.length > MAX_SELECTED_FIELDS || fields.some((field) => !FIELD_NAME.test(field))) {
+    throw new GatekeeperError(`fields must be 1..${MAX_SELECTED_FIELDS} comma-separated ArcGIS field names`, "invalid-config");
+  }
+  return fields;
+}
+
+function normalizedOffset(value: string | undefined): number | undefined {
+  const text = value?.trim();
+  if (text === undefined || text === "") return undefined;
+  const offset = Number(text);
+  if (!Number.isFinite(offset) || offset <= 0 || offset > 1) {
+    throw new GatekeeperError("maxAllowableOffset must be a number above 0 and at most 1", "invalid-config");
+  }
+  return offset;
+}
+
 function normalizeLayer(value: string): number {
   if (!/^(0|[1-9]\d*)$/.test(value.trim())) {
     throw new GatekeeperError("layer must be a non-negative integer", "invalid-config");
@@ -410,6 +442,7 @@ function parseLayerMetadata(value: JsonValue | undefined, layerUrl: string): Lay
     geometryType,
     objectIdField,
     fields,
+    queryFields: ["*"],
     maxRecordCount,
     supportsPagination: advanced?.supportsPagination !== false,
     queryFormat: supportedFormats !== undefined && /geojson/i.test(supportedFormats) ? "geojson" : "json",
@@ -417,6 +450,19 @@ function parseLayerMetadata(value: JsonValue | undefined, layerUrl: string): Lay
   if (globalIdField) metadata.globalIdField = globalIdField;
   if (lastEditDate !== undefined) metadata.lastEditDate = lastEditDate;
   return metadata;
+}
+
+function selectMetadataFields(metadata: LayerMetadata, selected: string[] | undefined): void {
+  if (!selected) return;
+  const available = new Map(metadata.fields.map((field) => [field.name, field]));
+  const missing = selected.filter((field) => !available.has(field));
+  if (missing.length > 0) invalid(`ArcGIS selected fields are absent from the layer: ${missing.join(", ")}`);
+  metadata.fields = selected.flatMap((field) => {
+    const found = available.get(field);
+    return found ? [found] : [];
+  });
+  const identity = metadata.globalIdField ?? metadata.objectIdField;
+  metadata.queryFields = [...new Set([identity, ...selected])];
 }
 
 function parseFieldMetadata(value: JsonValue | undefined): ArcgisFieldMetadata {
@@ -590,9 +636,10 @@ function buildCountUrl(layerUrl: URL): URL {
 function buildOffsetQueryUrl(layerUrl: URL, metadata: LayerMetadata, offset: number, pageSize: number): URL {
   const queryUrl = new URL(`${layerUrl.toString()}/query`);
   queryUrl.searchParams.set("where", "1=1");
-  queryUrl.searchParams.set("outFields", "*");
+  queryUrl.searchParams.set("outFields", metadata.queryFields.join(","));
   queryUrl.searchParams.set("f", metadata.queryFormat);
   queryUrl.searchParams.set("outSR", "4326");
+  if (metadata.maxAllowableOffset !== undefined) queryUrl.searchParams.set("maxAllowableOffset", String(metadata.maxAllowableOffset));
   queryUrl.searchParams.set("resultOffset", String(offset));
   queryUrl.searchParams.set("resultRecordCount", String(pageSize));
   queryUrl.searchParams.set("orderByFields", metadata.objectIdField);
@@ -610,9 +657,10 @@ function buildObjectIdsUrl(layerUrl: URL): URL {
 function buildObjectIdQueryUrl(layerUrl: URL, metadata: LayerMetadata, ids: Array<string | number>): URL {
   const queryUrl = new URL(`${layerUrl.toString()}/query`);
   queryUrl.searchParams.set("objectIds", ids.join(","));
-  queryUrl.searchParams.set("outFields", "*");
+  queryUrl.searchParams.set("outFields", metadata.queryFields.join(","));
   queryUrl.searchParams.set("f", metadata.queryFormat);
   queryUrl.searchParams.set("outSR", "4326");
+  if (metadata.maxAllowableOffset !== undefined) queryUrl.searchParams.set("maxAllowableOffset", String(metadata.maxAllowableOffset));
   queryUrl.searchParams.set("orderByFields", metadata.objectIdField);
   return queryUrl;
 }
