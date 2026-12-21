@@ -225,8 +225,14 @@ export class FeedRunner extends DurableObject<Env> {
   private async checkExecutor(acquisitionId: string): Promise<boolean> {
     const instanceId = this.core.runtime().runningInstanceId;
     let status = "unknown";
+    let cause = "";
     try {
-      if (instanceId) status = (await (await this.env.COLLECTIONS.get(instanceId)).status()).status;
+      if (instanceId) {
+        const instance = await (await this.env.COLLECTIONS.get(instanceId)).status();
+        status = instance.status;
+        // An executor that could not even report left its reason on the instance, and nowhere else.
+        if (instance.error) cause = `: ${instance.error.message}`;
+      }
     } catch (error) {
       console.warn(JSON.stringify({ event: "executor_status_unavailable", acquisitionId, error: String(error) }));
     }
@@ -234,7 +240,7 @@ export class FeedRunner extends DurableObject<Env> {
       this.core.extendWatchdog(acquisitionId);
       return false;
     }
-    this.core.fail(acquisitionId, { message: `Collection executor stopped without reporting (workflow ${status})`, retryable: true, interrupted: status !== "complete" });
+    this.core.fail(acquisitionId, { message: `Collection executor stopped without reporting (workflow ${status}${cause})`, retryable: true, interrupted: status !== "complete" });
     return true;
   }
 

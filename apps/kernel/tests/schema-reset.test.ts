@@ -208,11 +208,14 @@ describe("checked durable migrations", () => {
         `INSERT INTO outbox (acquisition_id, lake_table, rows_json, rows, bytes, committed, committed_at) VALUES ('acq_1', 'points', ?, 1, ?, 1, '2026-09-10T01:01:00.000Z')`,
       )
       .run(oversizedRows, Buffer.byteLength(oversizedRows));
+    database.exec(`INSERT INTO outbox (acquisition_id, lake_table, rows_json, rows, bytes) VALUES ('acq_unfinished', 'points', '[]', 1, 2)`);
     makeBaseline(database, RUNNER_SCHEMA_BASELINE);
 
     runner(database).migrate();
 
     expect(database.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get()?.value).toBe(String(RUNNER_SCHEMA_VERSION));
+    // Committed history stays committed, and an unfinished attempt's stays its own.
+    expect(database.prepare("SELECT acquisition_id, committed_at FROM outbox_commits").all()).toEqual([{ acquisition_id: "acq_1", committed_at: "2026-09-10T01:01:00.000Z" }]);
     expect(core.feed()).toMatchObject({ id: definition.id });
     expect(core.productPlans().map((product) => product.entry)).toEqual([entry()]);
     expect(core.pendingOutbox(10)).toEqual([{ seq: 1, table: "points", rowsJson: oversizedRows }]);
