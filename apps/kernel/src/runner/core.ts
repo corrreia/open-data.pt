@@ -44,7 +44,7 @@ import type { SqlExec } from "#/sqlite-reset";
  */
 
 export const RUNNER_SCHEMA_BASELINE = 202;
-export const RUNNER_SCHEMA_VERSION = 205;
+export const RUNNER_SCHEMA_VERSION = 206;
 /** Products up to this many rows are compared in memory by the executor; larger ones use the SQLite entity index. */
 export const SMALL_PRODUCT_ROWS = 20_000;
 const MAX_RETRY_BACKOFF_SECONDS = 15 * 60;
@@ -83,6 +83,8 @@ const LOOKUP_BATCH = 2_000;
  * (BPstat's consumer prices); past this the oldest go, and corrections to them are no longer recorded.
  */
 export const MAX_INDEXED_POINTS = 100_000;
+/** An outbox row is history to deliver once its acquisition committed; until then it belongs to an attempt that may still fail. */
+const COMMITTED = `acquisition_id IN (SELECT acquisition_id FROM outbox_commits)`;
 /** Superseded serving objects are deleted this long after they stop being selectable: an edge-cached read may still name them. */
 const GARBAGE_GRACE_MS = 60 * 60_000;
 /** A delivery claim outlives one bounded Pipeline page, including its timeout. */
@@ -337,6 +339,12 @@ export class RunnerCore {
         },
         {
           id: 205,
+          name: "outbox-commits",
+          checksum: "5d0c1f7be2a94c6830b7e19fd246",
+          apply: () => this.migrateFrom204(),
+        },
+        {
+          id: 206,
           name: "point-index",
           checksum: "c41f0b7de2959a6830d7714be6a2",
           apply: () => this.createPointIndex(),
@@ -383,6 +391,16 @@ export class RunnerCore {
     this.exec(`CREATE TABLE IF NOT EXISTS points (
       product_key TEXT NOT NULL, event_time TEXT NOT NULL, series_key TEXT NOT NULL, hash TEXT NOT NULL, value REAL NOT NULL,
       PRIMARY KEY (product_key, event_time, series_key)) WITHOUT ROWID`);
+  }
+
+  /**
+   * Which acquisitions' history is committed moves from every outbox row to one row per acquisition. The outbox keeps
+   * its old `committed` columns, unread: dropping them would rewrite every waiting blob in one transaction.
+   */
+  private migrateFrom204(): void {
+    this.exec(`CREATE TABLE IF NOT EXISTS outbox_commits (acquisition_id TEXT PRIMARY KEY, committed_at TEXT NOT NULL)`);
+    this.exec(`INSERT INTO outbox_commits (acquisition_id, committed_at)
+      SELECT acquisition_id, MIN(committed_at) FROM outbox WHERE committed = 1 GROUP BY acquisition_id`);
   }
 
   private createSchema203(): void {
@@ -816,9 +834,15 @@ export class RunnerCore {
   }
 
   /**
-   * Durably accept a validated batch in one transaction: apply staged entity
-   * changes, save the products' new entries, commit the history outbox, advance
-   * the checkpoint and schedule. Publication follows and is retried until done.
+   * Durably accept a validated batch in one small transaction: save the
+   * products' new entries, commit the history outbox, advance the checkpoint
+   * and schedule. Publication follows, applies the staged entity changes first,
+   * and is retried until done; no collection begins before it is.
+   *
+   * What a batch changed is never rewritten here. SQLite keeps the old content
+   * of every page a transaction overwrites, and a Durable Object keeps it in
+   * memory: a snapshot that changed all of its 220,000 rows needed hundreds of
+   * megabytes, and failed with SQLITE_NOMEM every time.
    */
   async commit(acquisitionId: string, input: CommitInput): Promise<CommitResult> {
     const acquisition = this.getAcquisition(acquisitionId);
@@ -841,7 +865,6 @@ export class RunnerCore {
         this.setState("publication", publication);
       }
       for (const product of input.products) {
-        if (product.mode === "large" && product.staged) this.applyStage(acquisitionId, product.productKey);
         if (!history) this.indexPoints(acquisitionId, product);
         this.saveProduct(product, history, publication?.id);
       }
@@ -851,7 +874,7 @@ export class RunnerCore {
           publication?.id,
         );
       historyRows = Number(this.rows<{ total: number | null }>(`SELECT SUM(rows) AS total FROM outbox WHERE acquisition_id = ?`, acquisitionId)[0]?.total ?? 0);
-      this.exec(`UPDATE outbox SET committed = 1, committed_at = ? WHERE acquisition_id = ?`, at, acquisitionId);
+      if (historyRows > 0) this.exec(`INSERT INTO outbox_commits (acquisition_id, committed_at) VALUES (?, ?)`, acquisitionId, at);
       this.exec(
         `UPDATE acquisitions SET status = ?, completed_at = ?, observed_at = ?, event_time = ?, source_published_at = ?, completeness = ?, normalizer_json = ?, quality_json = ?, rows = ?, revisions = ?, history_rows = ?, error = NULL, error_code = NULL WHERE id = ?`,
         status,
@@ -1085,7 +1108,7 @@ export class RunnerCore {
   /** Committed history blobs, oldest first. Inspection only; delivery uses exclusive claims. */
   pendingOutbox(limit: number): OutboxBlob[] {
     return this.mapOutboxRows(
-      this.rows<{ seq: number; lake_table: string; rows_json: string }>(`SELECT seq, lake_table, rows_json FROM outbox WHERE committed = 1 ORDER BY seq LIMIT ?`, limit),
+      this.rows<{ seq: number; lake_table: string; rows_json: string }>(`SELECT seq, lake_table, rows_json FROM outbox WHERE ${COMMITTED} ORDER BY seq LIMIT ?`, limit),
     );
   }
 
@@ -1097,22 +1120,23 @@ export class RunnerCore {
   /** Delete only rows held by this token, then claim the next page for the same owner. */
   acknowledgeOutbox(owner: string, token: string, next: number): OutboxClaim | undefined {
     return this.transaction(() => {
-      this.exec(`DELETE FROM outbox WHERE committed = 1 AND claim_owner = ? AND claim_token = ?`, owner, token);
+      this.exec(`DELETE FROM outbox WHERE claim_owner = ? AND claim_token = ?`, owner, token);
+      this.exec(`DELETE FROM outbox_commits WHERE acquisition_id NOT IN (SELECT acquisition_id FROM outbox)`);
       return this.claimOutboxWithin(owner, next);
     });
   }
 
   /** A failed sender gives back only its own claim; another owner's rows are untouched. */
   releaseOutbox(owner: string, token: string): void {
-    this.exec(`UPDATE outbox SET claim_token = NULL, claim_owner = NULL, claim_expires_at = NULL WHERE committed = 1 AND claim_owner = ? AND claim_token = ?`, owner, token);
+    this.exec(`UPDATE outbox SET claim_token = NULL, claim_owner = NULL, claim_expires_at = NULL WHERE claim_owner = ? AND claim_token = ?`, owner, token);
   }
 
   private claimOutboxWithin(owner: string, requested: number): OutboxClaim | undefined {
     const now = new Date(this.deps.now()).toISOString();
-    this.exec(`UPDATE outbox SET claim_token = NULL, claim_owner = NULL, claim_expires_at = NULL WHERE committed = 1 AND claim_expires_at <= ?`, now);
+    this.exec(`UPDATE outbox SET claim_token = NULL, claim_owner = NULL, claim_expires_at = NULL WHERE claim_expires_at <= ?`, now);
     const limit = Math.min(OUTBOX_CLAIM_MAX_BLOBS, Math.max(0, Math.floor(requested)));
     if (limit === 0) return undefined;
-    const seqs = this.rows<{ seq: number }>(`SELECT seq FROM outbox WHERE committed = 1 AND claim_token IS NULL ORDER BY seq LIMIT ?`, limit).map((row) => row.seq);
+    const seqs = this.rows<{ seq: number }>(`SELECT seq FROM outbox WHERE ${COMMITTED} AND claim_token IS NULL ORDER BY seq LIMIT ?`, limit).map((row) => row.seq);
     if (seqs.length === 0) return undefined;
     const token = crypto.randomUUID();
     const expiresAt = new Date(this.deps.now() + OUTBOX_CLAIM_TTL_MS).toISOString();
@@ -1143,16 +1167,16 @@ export class RunnerCore {
 
   /** Whether history committed before `before` is still waiting: the executor that committed it did not deliver it. */
   hasUndeliveredHistory(before: string): boolean {
-    return this.rows<{ found: number }>(`SELECT 1 AS found FROM outbox WHERE committed = 1 AND committed_at < ? LIMIT 1`, before).length > 0;
+    return this.rows<{ found: number }>(`SELECT 1 AS found FROM outbox_commits WHERE committed_at < ? LIMIT 1`, before).length > 0;
   }
 
   committedOutboxRows(): number {
-    return Number(this.rows<{ total: number | null }>(`SELECT SUM(rows) AS total FROM outbox WHERE committed = 1`)[0]?.total ?? 0);
+    return Number(this.rows<{ total: number | null }>(`SELECT SUM(rows) AS total FROM outbox WHERE ${COMMITTED}`)[0]?.total ?? 0);
   }
 
   /** Undelivered history in UTF-8 bytes: what the backlog budget and `historyBacklog` measure. */
   committedOutboxBytes(): number {
-    return Number(this.rows<{ total: number | null }>(`SELECT SUM(bytes) AS total FROM outbox WHERE committed = 1`)[0]?.total ?? 0);
+    return Number(this.rows<{ total: number | null }>(`SELECT SUM(bytes) AS total FROM outbox WHERE ${COMMITTED}`)[0]?.total ?? 0);
   }
 
   /* ---------- Backfill ---------- */
@@ -1276,7 +1300,7 @@ export class RunnerCore {
       runtime.cooldownAcquisitionId ?? null,
     );
     const running = runtime.runningAcquisitionId ?? "";
-    this.exec(`DELETE FROM outbox WHERE committed = 0 AND acquisition_id != ?`, running);
+    this.exec(`DELETE FROM outbox WHERE NOT ${COMMITTED} AND acquisition_id != ?`, running);
     const publishing = this.getState<PendingPublication>("publication")?.acquisitionId ?? "";
     this.exec(`DELETE FROM stage WHERE acquisition_id != ? AND acquisition_id != ?`, running, publishing);
   }
@@ -1293,7 +1317,9 @@ export class RunnerCore {
     const feed = this.requireFeed();
     const products = this.productPlans();
     for (const product of products) {
-      if (product.regenerate) product.entry = await this.regenerate(feed, product, pending.acquisitionId, pending.id);
+      if (!product.regenerate) continue;
+      this.applyStage(pending.acquisitionId, product.productKey);
+      product.entry = await this.regenerate(feed, product, pending.acquisitionId, pending.id);
     }
     const supersededObjectKeys = this.rows<{ object_key: string }>(`SELECT object_key FROM garbage WHERE publication_id = ? ORDER BY object_key`, pending.id).map(
       (row) => row.object_key,
@@ -1399,23 +1425,31 @@ export class RunnerCore {
    * Apply staged blobs in order, one set-based statement per blob and kind:
    * SQLite parses the JSON itself, so neither the blobs nor their rows are
    * ever held in JavaScript memory at once. Within one blob a key occurs once.
+   *
+   * Each blob is its own transaction, so what SQLite must be able to undo is
+   * one blob's worth of pages however much the batch changed. An attempt cut
+   * short is repeated from the first blob, which ends in the same index: the
+   * blobs stay until the publication is acknowledged, and nothing else writes
+   * the index before then.
    */
   private applyStage(acquisitionId: string, productKey: string): void {
     for (const { seq } of this.rows<{ seq: number }>(`SELECT seq FROM stage WHERE acquisition_id = ? AND product_key = ? ORDER BY seq`, acquisitionId, productKey)) {
-      this.exec(
-        `INSERT INTO entities (product_key, entity_key, hash, row_json)
-         SELECT ?, json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]')
-         FROM stage s, json_each(s.body) j WHERE s.seq = ? AND json_extract(j.value, '$[1]') IS NOT NULL
-         ON CONFLICT(product_key, entity_key) DO UPDATE SET hash = excluded.hash, row_json = excluded.row_json`,
-        productKey,
-        seq,
-      );
-      this.exec(
-        `DELETE FROM entities WHERE product_key = ? AND entity_key IN
-         (SELECT json_extract(j.value, '$[0]') FROM stage s, json_each(s.body) j WHERE s.seq = ? AND json_extract(j.value, '$[1]') IS NULL)`,
-        productKey,
-        seq,
-      );
+      this.transaction(() => {
+        this.exec(
+          `INSERT INTO entities (product_key, entity_key, hash, row_json)
+           SELECT ?, json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]')
+           FROM stage s, json_each(s.body) j WHERE s.seq = ? AND json_extract(j.value, '$[1]') IS NOT NULL
+           ON CONFLICT(product_key, entity_key) DO UPDATE SET hash = excluded.hash, row_json = excluded.row_json`,
+          productKey,
+          seq,
+        );
+        this.exec(
+          `DELETE FROM entities WHERE product_key = ? AND entity_key IN
+           (SELECT json_extract(j.value, '$[0]') FROM stage s, json_each(s.body) j WHERE s.seq = ? AND json_extract(j.value, '$[1]') IS NULL)`,
+          productKey,
+          seq,
+        );
+      });
     }
   }
 
@@ -1681,7 +1715,7 @@ export class RunnerCore {
   /** Remove everything an unfinished attempt of this acquisition wrote. */
   private discard(acquisitionId: string): void {
     this.exec(`DELETE FROM stage WHERE acquisition_id = ?`, acquisitionId);
-    this.exec(`DELETE FROM outbox WHERE acquisition_id = ? AND committed = 0`, acquisitionId);
+    this.exec(`DELETE FROM outbox WHERE acquisition_id = ? AND NOT ${COMMITTED}`, acquisitionId);
   }
 
   private exec(query: string, ...bindings: SqlStorageValue[]): void {

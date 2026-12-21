@@ -563,6 +563,71 @@ describe("collection engine: history per product and fewer round trips", () => {
   }, 60_000);
 });
 
+// Durable Objects hold in memory what a transaction overwrites, so one that rewrote a whole large product failed in
+// production with "out of memory: SQLITE_NOMEM": IMPIC's entities and DGT's land-use charter, every time.
+describe("collection engine: a large product that changed whole", () => {
+  const COUNT = SMALL_PRODUCT_ROWS + 5_000;
+  /** The most rows one stored blob of changes holds here, with room: far below the product. */
+  const BLOB_ROWS = 10_000;
+  const wide = "x".repeat(200);
+
+  /** A large product served and indexed, whose next snapshot changes every row and renames half of them. */
+  async function changedWhole(): Promise<KernelHarness> {
+    const h = await kernelHarness({ policy: policy({ maxOutputBytes: 64 * 1024 * 1024 }) });
+    h.source.records = rows(COUNT, () => `v1 ${wide}`);
+    const first = h.core.collectNow("manual");
+    h.core.markStarted(first.id, "first");
+    // The first attempt finds the product too large for memory and promotes it; the step's retry collects it.
+    await h.run(first.id).catch((error) => h.port.promote(error.productKey));
+    await h.run(first.id);
+    await h.deliver();
+    h.source.records = rows(COUNT, () => `v2 ${wide}`).map((item, index) => (index % 2 === 0 ? item : { ...item, entityKey: `renamed-${item.entityKey}` }));
+    h.transactionRows.length = 0;
+    return h;
+  }
+  const expectWhole = async (h: KernelHarness) => {
+    const served = await h.served();
+    expect(served).toHaveLength(COUNT);
+    expect(served.every((row) => String(row.value).startsWith("v2"))).toBe(true);
+    expect(served.filter((row) => String(row.id).startsWith("renamed-"))).toHaveLength(COUNT / 2);
+    expect(h.entry()?.rowCount).toBe(COUNT);
+  };
+
+  it("never overwrites it in one transaction, and commits its history without rewriting a stored blob", async () => {
+    const h = await changedWhole();
+    h.database.exec(`CREATE TEMP TRIGGER outbox_rewritten BEFORE UPDATE ON main.outbox BEGIN SELECT RAISE(ABORT, 'the commit rewrote stored history'); END`);
+    const acquisition = h.core.collectNow("manual");
+    h.core.markStarted(acquisition.id, "second");
+    const outcome = await h.run(acquisition.id);
+    h.database.exec(`DROP TRIGGER outbox_rewritten`);
+
+    expect(outcome).toMatchObject({ status: "succeeded", rows: COUNT, revisions: COUNT + COUNT / 2 });
+    expect(Math.max(...h.transactionRows)).toBeLessThan(BLOB_ROWS);
+    await expectWhole(h);
+    h.lake.length = 0;
+    await h.deliver();
+    expect(h.lakeRows("records")).toHaveLength(COUNT + COUNT / 2);
+    expect(h.database.prepare("SELECT COUNT(*) AS left FROM outbox_commits").get()).toEqual({ left: 0 });
+  });
+
+  it("finishes applying a committed batch whose publication was cut short, before anything else is collected", async () => {
+    const h = await changedWhole();
+    h.database.exec(`CREATE TEMP TRIGGER cut_short BEFORE DELETE ON main.entities BEGIN SELECT RAISE(ABORT, 'cut short'); END`);
+    const acquisition = h.core.collectNow("manual");
+    h.core.markStarted(acquisition.id, "second");
+    expect((await h.run(acquisition.id)).status).toBe("succeeded");
+    // Accepted, but still served as it was: half its changes are in the index and none are published.
+    expect((await h.served()).every((row) => String(row.value).startsWith("v1"))).toBe(true);
+    const next = h.core.collectNow("manual");
+    expect(() => h.core.begin(next.id)).toThrow(/still being published/);
+
+    h.database.exec(`DROP TRIGGER cut_short`);
+    await h.core.publishPending();
+    await expectWhole(h);
+    expect(h.core.begin(next.id).kind).toBe("run");
+  });
+});
+
 // The harness's SQLite refuses values over 2 MB, as Durable Objects do; these
 // products failed in production with "string or blob too big: SQLITE_TOOBIG".
 describe("collection engine: SQLite value limit", () => {

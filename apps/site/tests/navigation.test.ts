@@ -23,7 +23,7 @@ describe("the pages the site opens in place", () => {
     expect(sitePageOf(new URL(`${ORIGIN}/product/index.html?slug=x`), ORIGIN)).toBe("/product/");
     expect(sitePageOf(new URL(`${ORIGIN}/product?slug=x`), ORIGIN)).toBe("/product/");
     expect(sitePageOf(new URL(`${ORIGIN}/`), ORIGIN)).toBe("/");
-    for (const elsewhere of [`${ORIGIN}/docs`, `${ORIGIN}/api/products`, `${ORIGIN}/llms.txt`, `${ORIGIN}/catalogue/`, "https://example.com/catalog/"]) {
+    for (const elsewhere of [`${ORIGIN}/docs`, `${ORIGIN}/api/products`, `${ORIGIN}/llms.txt`, `${ORIGIN}/catalogue/`, `${ORIGIN}/pt/catalog/`, "https://example.com/catalog/"]) {
       expect(sitePageOf(new URL(elsewhere), ORIGIN), elsewhere).toBeUndefined();
     }
   });
@@ -33,6 +33,7 @@ describe("the pages the site opens in place", () => {
     expect(siteHref("/product/?slug=fuel-stations")).toBe("/product/?slug=fuel-stations");
     expect(siteHref("https://open-data.pt/product/?slug=fuel-stations")).toBe("/product/?slug=fuel-stations");
     expect(siteHref("https://open-data.pt")).toBe("/");
+    expect(siteHref("/pt/product/?slug=fuel-stations")).toBe("/product/?slug=fuel-stations");
     expect(siteHref("https://www.dgeg.gov.pt/")).toBe("https://www.dgeg.gov.pt/");
     expect(siteHref("mailto:someone@example.com")).toBe("mailto:someone@example.com");
     expect(siteHref("#sources")).toBe("#sources");

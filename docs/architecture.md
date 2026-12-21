@@ -65,9 +65,11 @@ sleeps for a week. The Workflow consumes the stream frame by frame with bounded 
    entry. Rows are ordered by entity key and chunks end where a key's hash says so, so one change
    rewrites one chunk and unchanged chunks are never uploaded again.
 4. Meaningful revisions become history rows in a runner outbox, about one megabyte per SQLite row.
-5. One transaction applies staged entity changes, commits the outbox, and advances the checkpoint.
-   The Registry then selects every current product of the feed at once; publication is retried until
-   it succeeds.
+5. One small transaction commits the outbox and advances the checkpoint. Publication then applies the
+   staged entity changes, one stored blob per transaction, and the Registry selects every current
+   product of the feed at once; publication is retried until it succeeds, and no collection begins
+   before it has. A transaction that overwrites a whole large product does not fit in a Durable
+   Object's memory (`SQLITE_NOMEM`), so nothing the size of a batch is rewritten in one.
 6. When the collection committed history, the Workflow delivers the outbox to Pipelines; whatever it
    leaves behind, the runner's alarm drains ten minutes later.
 

@@ -132,6 +132,10 @@ export function record(key: string, value: number | string, extra: JsonObject = 
 
 export interface KernelHarness {
   core: RunnerCore;
+  /** The runner's database, for what a test must see or forbid below the core. */
+  database: DatabaseSync;
+  /** Rows each transaction inserted, updated or deleted, in order. */
+  transactionRows: number[];
   port: RunnerPort;
   snapshots: MemorySnapshots;
   objects: ObjectStore;
@@ -164,11 +168,15 @@ export interface HarnessOptions {
 
 export async function kernelHarness(options: HarnessOptions = {}): Promise<KernelHarness> {
   const database = new DatabaseSync(":memory:");
+  const transactionRows: number[] = [];
+  const totalChanges = database.prepare("SELECT total_changes() AS total");
   const transaction = <T>(body: () => T): T => {
+    const before = Number(totalChanges.get()?.total);
     database.exec("BEGIN");
     try {
       const value = body();
       database.exec("COMMIT");
+      transactionRows.push(Number(totalChanges.get()?.total) - before);
       return value;
     } catch (error) {
       database.exec("ROLLBACK");
@@ -277,6 +285,8 @@ export async function kernelHarness(options: HarnessOptions = {}): Promise<Kerne
   const run = (acquisitionId: string, lake?: LakeSend) => runCollection(acquisitionId, lake ? { runner: port, gatekeeper, objects, lake } : { runner: port, gatekeeper, objects });
   const harness: KernelHarness = {
     core,
+    database,
+    transactionRows,
     port,
     snapshots,
     objects,

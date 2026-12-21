@@ -1,6 +1,5 @@
 import { createContext, startTransition, useEffect, useLayoutEffect, useState, type ComponentType } from "react";
-import { pagePath } from "@open-data-pt/api";
-import { SITE_PAGES, countPageView, placeWindow, preloadPages, reloadForUpdate, useSiteLocation } from "../lib/navigation";
+import { SITE_PAGES, countPageView, pageOf, placeWindow, preloadPages, reloadForUpdate, useSiteLocation } from "../lib/navigation";
 import { AskLauncher } from "./ask/AskLauncher";
 import { Shell } from "./Shell";
 
@@ -14,7 +13,7 @@ interface Shown {
   /** The location entry and page on screen. */
   entry: number;
   page: string;
-  /** The page's path, which names its section of the header. */
+  /** The page's English path, which names its section of the header. */
   path: string;
   Page: ComponentType;
   /** Counts the pages drawn; a new one is a new page, mounted afresh. */
@@ -30,7 +29,7 @@ interface Shown {
  */
 export function Site({ initial }: { initial: ComponentType }) {
   const location = useSiteLocation();
-  const [shown, setShown] = useState<Shown>(() => ({ entry: location.entry, page: location.page, path: pagePath(location.pathname), Page: initial, mount: 0 }));
+  const [shown, setShown] = useState<Shown>(() => ({ entry: location.entry, page: location.page, path: pageOf(location.pathname), Page: initial, mount: 0 }));
   const [agentModal, setAgentModal] = useState(false);
 
   useEffect(() => {
@@ -43,7 +42,7 @@ export function Site({ initial }: { initial: ComponentType }) {
       if (location.arrival === "history") placeWindow(location);
       return;
     }
-    const path = pagePath(location.pathname);
+    const path = pageOf(location.pathname);
     const page = SITE_PAGES.get(path);
     if (!page) {
       window.location.reload();
