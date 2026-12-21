@@ -30,9 +30,15 @@ have been blocked") for the site's root and every operator's folder, under our U
 browser's alike. Only a cached static file got through. It is their rule, not a change of page, so
 nothing in a request changes it, and it has not been checked from a Portuguese connection.
 
-To lift it, Card4B has to let our requests through their Cloudflare firewall: they name themselves
-`open-data.pt/1.0 (+https://open-data.pt)` and leave from Cloudflare Workers. The feeds stay on and
-retry a few times a day, so they recover by themselves.
+The likely reason is an incident at Card4B. On 18 December Barraqueiro Oeste
+[announced](https://barraqueiro-oeste.pt/wp-content/uploads/2026/12/info52_18_12_2026.pdf) that its app
+was unavailable because of an IT incident at its technology provider, with service to be restored in
+phases once security allows and no date given; Boa Viagem and Ribatejana posted notices about their apps
+the same day. The feeds stay on and retry a few times a day, so they recover by themselves if the portal
+opens again. If it comes back and still challenges us, ask Card4B to let our requests through: they name
+themselves `open-data.pt/1.0 (+https://open-data.pt)` and leave from Cloudflare Workers.
+
+The three operators' sites also say a new timetable search is being prepared, so MYINFO may be replaced.
 
 ## Quirks
 
