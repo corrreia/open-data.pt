@@ -14,7 +14,6 @@ export const FEED = defineFeed(IPMA_DEPLOYMENT, {
     cadenceSeconds: 900,
     timeoutSeconds: 60,
     maxBytes: IPMA_LIGHTNING_MAX_BYTES,
-    maxRecordBytes: 4 * 1024,
     maxRecords: 200_000,
     historyMode: "changes",
   },

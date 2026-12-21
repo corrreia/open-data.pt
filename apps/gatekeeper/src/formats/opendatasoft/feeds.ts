@@ -16,7 +16,6 @@ export function boundedReportingPeriodPolicy(cadenceSeconds: number): FeedPolicy
     timeoutSeconds: 180,
     maxBytes: 8 * MEBIBYTE,
     maxOutputBytes: 16 * MEBIBYTE,
-    maxRecordBytes: 512 * 1024,
     maxRecords: 20_000,
     historyMode: "changes",
   };

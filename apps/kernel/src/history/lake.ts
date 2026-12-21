@@ -45,9 +45,9 @@ export function lakeStreams(env: Env): LakeBindings {
 const MAX_SEND_ROWS = 1000;
 /**
  * Pipelines refuses a single message over 1 MB ("Individual message must not
- * exceed 1 MB"; the limits page names only the 5 MB request). A record may be up
- * to MAX_RECORD_BYTES and its row carries more around it, so a row is fitted to
- * this, with room for how the binding frames it.
+ * exceed 1 MB"; the limits page names only the 5 MB request), so a row is held to
+ * this, with room for how the binding frames it. The contract's MAX_RECORD_BYTES
+ * is set below it: a record that was accepted always has a row that fits.
  */
 export const LAKE_ROW_BYTES = 900_000;
 /** Pipelines accepts at most 5 MB per ingestion request; keep JSON framing overhead below it. */

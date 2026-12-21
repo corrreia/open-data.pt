@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { feedCollection, feedsOf } from "#/tests/catalog";
-import { NORMALIZED_PROTOCOL, collectNormalized, isJsonObject, parseJson, type CollectionRequest, type JsonObject } from "#/index";
+import { MAX_RECORD_BYTES, NORMALIZED_PROTOCOL, collectNormalized, isJsonObject, parseJson, type CollectionRequest, type JsonObject } from "#/index";
 
 const wanted = (process.env.LIVE_OGC ?? "")
   .split(",")
@@ -40,7 +40,7 @@ describe.runIf(wanted.length > 0)("OGC live collection", () => {
         limits: {
           sourceBytes: example.policy.maxBytes,
           outputBytes: example.policy.maxOutputBytes ?? Math.max(1024 * 1024, Math.min(16 * 1024 * 1024, example.policy.maxBytes * 4)),
-          recordBytes: example.policy.maxRecordBytes ?? 262_144,
+          recordBytes: MAX_RECORD_BYTES,
           records: example.policy.maxRecords ?? 1_000_000,
         },
         deadline: new Date(Date.now() + example.policy.timeoutSeconds * 1000).toISOString(),

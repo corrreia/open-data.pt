@@ -14,7 +14,6 @@ export const FEED = defineFeed(DATASTORE_DEPLOYMENT, {
     cadenceSeconds: 600,
     timeoutSeconds: 120,
     maxBytes: ACTIVE_FIRES_MAX_BYTES,
-    maxRecordBytes: 4 * 1024,
     maxRecords: 50_000,
     historyMode: "changes",
   },

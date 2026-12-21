@@ -184,8 +184,6 @@ export interface CollectionPolicyDefinition {
   maxBytes: number;
   /** Maximum normalized stream bytes accepted by the kernel. Default: min(16 MiB, 4 × maxBytes). */
   maxOutputBytes?: number;
-  /** Maximum serialized bytes for one normalized record or point. */
-  maxRecordBytes?: number;
   /** Maximum normalized rows in one logical slice. */
   maxRecords?: number;
   /**
@@ -314,6 +312,15 @@ export interface CollectionLimits {
 
 /** The most products one collection may declare. */
 export const MAX_PRODUCTS = 64;
+
+/**
+ * The largest serialized record or point a feed may hand over, in UTF-8 bytes:
+ * the one limit, for every feed. A revision is kept as one row of history and
+ * Pipelines refuses a message over 1 MB, so this is the kernel's budget for that
+ * row (`LAKE_ROW_BYTES`, 900,000) less room for the identities and clocks around
+ * the payload. The Gatekeeper fits a record to it; the kernel refuses one past it.
+ */
+export const MAX_RECORD_BYTES = 896_000;
 
 /** The longest line of a normalized stream: one record and its frame, or a header of product declarations. */
 export function frameBytesFor(limits: Pick<CollectionLimits, "outputBytes" | "recordBytes">): number {

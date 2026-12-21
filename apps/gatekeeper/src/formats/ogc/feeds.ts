@@ -7,7 +7,7 @@ export const WEEK = 604_800;
 export const MONTH = 2_592_000;
 
 /**
- * What one walk of a layer was measured to cost, in mebibytes and kibibytes.
+ * What one walk of a layer was measured to cost, in mebibytes.
  *
  * These are read numbers, not estimates. The service matters here: pygeoapi
  * pretty-prints its JSON and sends it uncompressed — asking for gzip returns
@@ -20,8 +20,6 @@ export interface LayerSize {
   source: number;
   /** Mebibytes of normalized rows the walk produces. */
   output: number;
-  /** Kibibytes of the largest single row, which sets the per-record ceiling. */
-  largestRow: number;
 }
 
 /** Measured at about five mebibytes a second across every layer read, which is what the deadlines below assume. */
@@ -43,9 +41,6 @@ export function measuredCollection(measured: LayerSize, cadenceSeconds: number):
     timeoutSeconds: Math.max(120, Math.ceil((measured.source / SOURCE_MIB_PER_SECOND) * 2)),
     maxBytes,
     maxOutputBytes: Math.max(MEBIBYTE, Math.ceil(measured.output * 1.34) * MEBIBYTE),
-    // Doubled, because one row growing is a correction to a boundary rather
-    // than a new feature, and capped at the megabyte the kernel stores whole.
-    maxRecordBytes: Math.min(MEBIBYTE, Math.max(64 * 1024, Math.ceil(measured.largestRow * 2) * 1024)),
     historyMode: "changes",
   };
 }

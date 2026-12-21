@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { NORMALIZED_PROTOCOL, collectNormalized, type CollectionRequest, type NormalizedCollector, type ResolvedFeed } from "@open-data-pt/gatekeeper";
+import { MAX_RECORD_BYTES, NORMALIZED_PROTOCOL, collectNormalized, type CollectionRequest, type NormalizedCollector, type ResolvedFeed } from "@open-data-pt/gatekeeper";
 import { readFrames } from "../apps/kernel/src/collection/frames";
-import { MAX_RECORD_BYTES } from "../apps/kernel/src/blob-budget";
 import { feedCollection, feedsOf } from "../apps/gatekeeper/tests/catalog";
 import type { DeclaredFeed } from "@open-data-pt/gatekeeper/catalog";
 
@@ -16,7 +15,6 @@ function sourceCollection(example: DeclaredFeed): Promise<{ resolved: ResolvedFe
 async function request(example: DeclaredFeed, resolved: ResolvedFeed): Promise<CollectionRequest> {
   const policy = example.policy;
   const outputBytes = policy.maxOutputBytes ?? Math.max(1_048_576, Math.min(16 * 1_048_576, policy.maxBytes * 4));
-  const recordBytes = Math.min(policy.maxRecordBytes ?? 256 * 1024, MAX_RECORD_BYTES);
   return {
     protocol: NORMALIZED_PROTOCOL,
     slug: example.slug,
@@ -25,7 +23,7 @@ async function request(example: DeclaredFeed, resolved: ResolvedFeed): Promise<C
     limits: {
       sourceBytes: policy.maxBytes,
       outputBytes,
-      recordBytes,
+      recordBytes: MAX_RECORD_BYTES,
       records: policy.maxRecords ?? 1_000_000,
     },
     deadline: new Date(Date.now() + policy.timeoutSeconds * 1000).toISOString(),

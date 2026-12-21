@@ -23,7 +23,6 @@ export const SNIT_WEEKLY_POLICY = {
   cadenceSeconds: WEEK,
   timeoutSeconds: 120,
   maxBytes: 4 * MEBIBYTE,
-  maxRecordBytes: 256 * 1024,
   maxRecords: 20_000,
   historyMode: "changes",
 } as const satisfies FeedPolicy;

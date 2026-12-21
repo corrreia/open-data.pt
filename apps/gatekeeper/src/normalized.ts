@@ -25,6 +25,7 @@ import {
   type TransformResult,
 } from "./index";
 import { assertSourceCheckpoint, hashSourceConfig, isJsonObject, isJsonString } from "@open-data-pt/contract";
+import { RecordFitter } from "./record-fit";
 import { limitBytes, readBoundedBytes, toByteStream } from "./stream";
 
 /**
@@ -274,6 +275,7 @@ function frameStream(
   const encoder = new TextEncoder();
   const rows = transform.rows[Symbol.asyncIterator]();
   const kinds = new Map(transform.products.map((product) => [product.productKey, product.kind]));
+  const fitter = new RecordFitter(request.slug, transform.products);
   let phase: "header" | "rows" | "done" = "header";
   let outputBytes = 0;
   let emitted = 0;
@@ -300,22 +302,25 @@ function frameStream(
           controller.close();
           return;
         }
-        const next = await rows.next();
-        if (!next.done) {
+        // A record that cannot be made to fit is left out, and the next one read: a pull must answer with a frame.
+        for (let next = await rows.next(); !next.done; next = await rows.next()) {
           const row = next.value;
           if (!productKeys.has(row.productKey)) throw new NormalizedInputError("Normalizer produced a row for an undeclared product");
           const expected = kinds.get(row.productKey);
-          emitted += 1;
           if (row.record !== undefined) {
             if (expected !== "record") throw new NormalizedInputError("Normalizer produced a record for a series product");
-            emit(controller, encodeRow("record", row.productKey, row.record, request, emitted));
+            const encoded = fitter.encode(row.productKey, row.record);
+            if (encoded === undefined) continue;
+            emitted += 1;
+            emit(controller, rowFrame("record", row.productKey, encoded, request, emitted));
           } else {
             if (expected !== "series") throw new NormalizedInputError("Normalizer produced a point for a record product");
-            emit(controller, encodeRow("point", row.productKey, row.point, request, emitted));
+            emitted += 1;
+            emit(controller, rowFrame("point", row.productKey, JSON.stringify(row.point), request, emitted));
           }
           return;
         }
-        const summary = transform.finish();
+        const summary = fitter.settle(transform.finish());
         const complete: Extract<NormalizedFrame, { type: "complete" }> = { type: "complete", quality: summary.quality };
         if (summary.products?.length) complete.products = summary.products;
         if (fetched.next) complete.nextCursor = fetched.next;
@@ -338,9 +343,8 @@ function frameStream(
   });
 }
 
-function encodeRow(type: "record" | "point", productKey: string, value: NormalizedRow["record"] | NormalizedRow["point"], request: CollectionRequest, rows: number): string {
+function rowFrame(type: "record" | "point", productKey: string, encoded: string, request: CollectionRequest, rows: number): string {
   if (rows > request.limits.records) throw new NormalizedInputError(`Normalized output exceeds ${request.limits.records} rows`);
-  const encoded = JSON.stringify(value);
   // UTF-16 length is a cheap upper-bound check first; exact bytes only when it matters.
   if (encoded.length * 3 > request.limits.recordBytes && new TextEncoder().encode(encoded).byteLength > request.limits.recordBytes) {
     throw new NormalizedInputError(`Normalized record exceeds ${request.limits.recordBytes} bytes`);

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  MAX_RECORD_BYTES,
   NORMALIZED_PROTOCOL,
   collectNormalized,
   feedCollector,
@@ -14,7 +15,6 @@ import {
 } from "@open-data-pt/gatekeeper";
 import { isNormalizedFrame } from "../packages/contract/src/validation";
 import { readFrames } from "../apps/kernel/src/collection/frames";
-import { MAX_RECORD_BYTES } from "../apps/kernel/src/blob-budget";
 import { jsonAs } from "./support";
 import { RUNNABLE, runtimeOf, type DeclaredFeed } from "@open-data-pt/gatekeeper/catalog";
 import { CARRIED, carriedLibraries, feedsOf } from "../apps/gatekeeper/tests/catalog";
@@ -53,7 +53,6 @@ const LIBRARIES: Array<{ libraries: GatekeeperLibraries; examples: readonly Decl
 function liveRequest(example: DeclaredFeed, resolved: ResolvedFeed): CollectionRequest {
   const policy = example.policy;
   const outputBytes = policy.maxOutputBytes ?? Math.max(MIB, Math.min(16 * MIB, policy.maxBytes * 4));
-  const recordBytes = Math.min(policy.maxRecordBytes ?? 256 * 1024, MAX_RECORD_BYTES);
   return {
     protocol: NORMALIZED_PROTOCOL,
     slug: example.slug,
@@ -62,7 +61,7 @@ function liveRequest(example: DeclaredFeed, resolved: ResolvedFeed): CollectionR
     limits: {
       sourceBytes: policy.maxBytes,
       outputBytes,
-      recordBytes,
+      recordBytes: MAX_RECORD_BYTES,
       records: policy.maxRecords ?? 1_000_000,
     },
     deadline: new Date(Date.now() + policy.timeoutSeconds * 1000).toISOString(),

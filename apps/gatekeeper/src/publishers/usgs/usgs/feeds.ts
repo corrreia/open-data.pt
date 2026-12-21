@@ -6,7 +6,6 @@ export const USGS_POLICY = {
   timeoutSeconds: 60,
   maxBytes: USGS_MAX_BYTES,
   maxOutputBytes: 12 * 1024 * 1024,
-  maxRecordBytes: 32 * 1024,
   maxRecords: 20_000,
   historyMode: "changes",
 } as const;

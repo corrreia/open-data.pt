@@ -4,7 +4,7 @@ import { catalogOf } from "@open-data-pt/gatekeeper/catalog";
 import { POLICY_CEILINGS, checkedCatalog } from "../apps/kernel/src/registry/vocabulary";
 import { CARRIED_NAMES, INSTALLED, carriedLibraries } from "../apps/gatekeeper/tests/catalog";
 
-const POLICY_FIELDS = ["cadenceSeconds", "timeoutSeconds", "maxBytes", "maxOutputBytes", "maxRecordBytes", "maxRecords"] as const;
+const POLICY_FIELDS = ["cadenceSeconds", "timeoutSeconds", "maxBytes", "maxOutputBytes", "maxRecords"] as const;
 
 /*
  * The catalog the Gatekeeper answers, checked the way the kernel checks it at the door. One malformed entry refuses the

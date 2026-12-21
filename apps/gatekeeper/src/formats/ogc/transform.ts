@@ -15,7 +15,7 @@ import {
   type StreamingTransform,
   type TransformContext,
 } from "#/index";
-import { boundingBox, representativePoint, simplifyGeometry } from "./geometry";
+import { boundingBox, representativePoint } from "./geometry";
 import { SeenIdentities } from "./identity";
 
 import type { OgcCollectionDescription, OgcProperty } from "./ogc";
@@ -27,30 +27,11 @@ import type { OgcCollectionDescription, OgcProperty } from "./ogc";
  * It is generous because this is the wire form, and pygeoapi pretty-prints. One
  * measured land-use parcel in Beja is 6.5 MB as the service sends it and 1.95 MB
  * once the indentation is gone — a factor of about three and a half. What may be
- * stored is bounded separately by `MAX_RECORD_BYTES`, against the compact form,
+ * stored is bounded separately by the contract's `MAX_RECORD_BYTES`, against the compact form,
  * so a generous reading budget here lets a large outline be seen and judged
  * rather than failing the whole collection on the way in.
  */
 export const MAX_FEATURE_BYTES = 32 * 1024 * 1024;
-/**
- * Largest single record published, in bytes: the kernel's own per-record
- * ceiling, since a record is stored whole in SQLite. A feature past it is
- * rejected as one row rather than failing the collection, which leaves the
- * product partial and therefore unable to retract what it did not carry.
- */
-export const MAX_RECORD_BYTES = 1024 * 1024;
-
-/**
- * How far an outline too large to store may be simplified, tried in turn, in
- * metres: the first that fits is kept. Some registers digitise a boundary at a
- * vertex every few centimetres (a 10,566 ha parcel of the land-use charter has
- * 223,686); a quarter of a metre takes that to 13,199 and changes its area by
- * less than a thousandth of a percent. A feature that does not fit at a metre
- * is left out as before.
- */
-const SIMPLIFY_METRES = [0.25, 0.5, 1];
-/** The field a simplified record carries: the tolerance its outline was simplified to. */
-const SIMPLIFIED_FIELD = "simplifiedToMetres";
 /**
  * The field a record carries when its outline stays at the source: the
  * feature's own page in the service, so the geometry this table does not hold
@@ -178,7 +159,6 @@ export class OgcTransformer {
     const featureBase = geometry === "include" ? undefined : featurePageBase(description.collectionUrl);
     let total = 0;
     let accepted = 0;
-    let simplified = 0;
     const identities = new SeenIdentities(MAX_IDENTITIES);
 
     async function* rows(): AsyncGenerator<NormalizedRow> {
@@ -198,7 +178,6 @@ export class OgcTransformer {
             }
           }
           const record = featureRecord(feature, properties, geometry, featureBase);
-          if (record?.payload[SIMPLIFIED_FIELD] !== undefined) simplified += 1;
           if (record) {
             // Validate the final identity too: the source may omit Feature.id and
             // use an identifying schema property, or mix the two representations.
@@ -234,8 +213,6 @@ export class OgcTransformer {
         // that the batch is not the whole membership and may not retract.
         const short = description.expected !== undefined && accepted < description.expected;
         const final: ProductFinalization = { productKey: PRODUCT_KEY, schema: collectionSchema(properties, geometry, total) };
-        // Declared only when some outline needed it: a field every record leaves empty says nothing.
-        if (simplified > 0 && final.schema) final.schema.fields.push({ id: SIMPLIFIED_FIELD, name: SIMPLIFIED_FIELD, type: "number", nullable: true, unit: "m" });
         if (short) final.completeness = "partial";
         return { quality: { acceptedRecords: accepted, rejectedRecords: total - accepted }, products: [final] };
       },
@@ -246,8 +223,8 @@ export class OgcTransformer {
 /**
  * One feature as a record. Its payload holds every property the collection has,
  * present or not, plus the geometry and its representative point when geometry
- * was requested. A feature without a usable identity, or one too large to
- * store, is left out and counted as rejected.
+ * was requested. A feature without a usable identity is left out and
+ * counted as rejected.
  */
 function featureRecord(feature: GeojsonFeature, properties: PreparedProperty[], geometry: GeometryMode, featureBase: string | undefined): CanonicalRecord | undefined {
   const key = entityKey(feature, properties);
@@ -272,28 +249,7 @@ function featureRecord(feature: GeojsonFeature, properties: PreparedProperty[], 
       payload.north = box?.[3] ?? null;
     }
   }
-  const record: CanonicalRecord = { entityKey: key, payload };
-  if (fits(record)) return record;
-  const outline = feature.geometry;
-  if (geometry !== "include" || !outline) return undefined;
-  for (const metres of SIMPLIFY_METRES) {
-    const simpler: CanonicalRecord = { entityKey: key, payload: { ...payload, geometry: simplifyGeometry(outline, metres), [SIMPLIFIED_FIELD]: metres } };
-    if (fits(simpler)) return simpler;
-  }
-  return undefined;
-}
-
-/**
- * Whether a record is within what the kernel stores whole. UTF-16 length is a
- * lower bound on UTF-8 bytes and `length * 3` an upper one, so only a record
- * between the two needs the exact count. Checking `length > limit` alone would
- * let a multi-byte record under the limit in characters through while being
- * over it in bytes, which the kernel would then refuse mid-stream instead of
- * this rejecting it cleanly.
- */
-function fits(record: CanonicalRecord): boolean {
-  const encoded = JSON.stringify(record);
-  return !(encoded.length * 3 > MAX_RECORD_BYTES && utf8Length(encoded) > MAX_RECORD_BYTES);
+  return { entityKey: key, payload };
 }
 
 /**
@@ -507,21 +463,6 @@ function isHttpUrl(value: string): boolean {
 
 function isTimestamp(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(value) && !Number.isNaN(Date.parse(value));
-}
-
-/** UTF-8 length of a string, without encoding it. */
-function utf8Length(text: string): number {
-  let bytes = 0;
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index);
-    if (code < 0x80) bytes += 1;
-    else if (code < 0x800) bytes += 2;
-    else if (code >= 0xd800 && code <= 0xdbff && index + 1 < text.length) {
-      bytes += 4;
-      index += 1;
-    } else bytes += 3;
-  }
-  return bytes;
 }
 
 function requiredString(value: JsonValue | undefined, label: string): string {

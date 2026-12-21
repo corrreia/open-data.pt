@@ -11,5 +11,5 @@ export {
   type OgcCollectionDescription,
   type OgcProperty,
 } from "./ogc";
-export { MAX_FEATURE_BYTES, MAX_RECORD_BYTES, OgcTransformer } from "./transform";
+export { MAX_FEATURE_BYTES, OgcTransformer } from "./transform";
 export { OGC_DEPLOYMENT } from "./deployment";

@@ -53,8 +53,6 @@ export const FEED = defineFeed(OGC_DEPLOYMENT, {
     timeoutSeconds: 1_800,
     maxBytes: 256 * MEBIBYTE,
     maxOutputBytes: 192 * MEBIBYTE,
-    // The largest parcel row measured is 723 bytes.
-    maxRecordBytes: 16 * 1024,
     maxRecords: 400_000,
     historyMode: "changes",
   } satisfies CollectionPolicyDefinition,

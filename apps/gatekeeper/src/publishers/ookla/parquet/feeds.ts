@@ -23,7 +23,6 @@ export const OOKLA_TILES_POLICY = {
   timeoutSeconds: 300,
   maxBytes: OOKLA_MAX_SOURCE_BYTES,
   maxOutputBytes: 64 * 1024 * 1024,
-  maxRecordBytes: 2048,
   maxRecords: 150_000,
   historyMode: "changes",
 } as const satisfies FeedPolicy;
