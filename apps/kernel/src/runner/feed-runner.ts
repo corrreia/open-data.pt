@@ -15,7 +15,10 @@ import {
   type CommitResult,
   type DeclaredProduct,
   type DeclareInput,
+  type IndexedPoint,
   type OutboxClaim,
+  type PointIdentity,
+  type PointLookup,
   type StagedRecord,
   type StageResult,
   type SweepResult,
@@ -31,7 +34,7 @@ const LEFTOVER_ALARM_BLOBS = 40;
 
 /**
  * A FeedRunner: one Durable Object per feed. It owns the feed's schedule,
- * checkpoint, product entries, large-product entity index, and history
+ * checkpoint, product entries, large-product entity and point indexes, and history
  * outbox. Collection itself runs in a Workflow; the runner only answers short
  * RPC calls, so waiting on sources is never billed as Durable Object duration.
  * It needs no operator: failures cool down and retry, a feed whose source
@@ -75,6 +78,14 @@ export class FeedRunner extends DurableObject<Env> {
 
   sweepRecords(acquisitionId: string, productKey: string, seen: Uint8Array, retract: boolean): SweepResult {
     return this.core.sweepRecords(acquisitionId, productKey, seen, retract);
+  }
+
+  lookupPoints(productKey: string, points: PointIdentity[]): PointLookup {
+    return this.core.lookupPoints(productKey, points);
+  }
+
+  stagePoints(acquisitionId: string, productKey: string, points: IndexedPoint[]): void {
+    this.core.stagePoints(acquisitionId, productKey, points);
   }
 
   appendOutbox(acquisitionId: string, table: LakeTable, rowsJson: string, rows: number): void {

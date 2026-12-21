@@ -47,7 +47,12 @@ import {
   type CommitResult,
   type DeclaredProduct,
   type DeclareInput,
+  type IndexedPoint,
+  type KnownPoint,
   type OutboxClaim,
+  type PointIdentity,
+  type PointIndexReach,
+  type PointLookup,
   type ProductCommit,
   type StagedRecord,
   type StageResult,
@@ -65,6 +70,8 @@ export interface RunnerPort {
   promote(productKey: string): Promise<void>;
   stageRecords(acquisitionId: string, productKey: string, rows: StagedRecord[]): Promise<StageResult>;
   sweepRecords(acquisitionId: string, productKey: string, seen: Uint8Array, retract: boolean): Promise<SweepResult>;
+  lookupPoints(productKey: string, points: PointIdentity[]): Promise<PointLookup>;
+  stagePoints(acquisitionId: string, productKey: string, points: IndexedPoint[]): Promise<void>;
   appendOutbox(acquisitionId: string, table: LakeTable, rowsJson: string, rows: number): Promise<void>;
   commit(acquisitionId: string, input: CommitInput): Promise<CommitResult>;
   unchanged(acquisitionId: string, checkpoint: SourceCheckpoint): Promise<void>;
@@ -660,7 +667,19 @@ function byNewestPoint(a: PointPosition, b: PointPosition): number {
   return b.eventTime.localeCompare(a.eventTime) || a.seriesKey.localeCompare(b.seriesKey);
 }
 
-/** Time-series products keep a bounded window of the newest points; corrections are revisions. */
+/** What a point says, as the point index remembers it. */
+function pointHash(point: SeriesPoint): string {
+  return digest(stableStringify({ value: point.value, unit: point.unit, dimensions: point.dimensions }));
+}
+
+/** Points looked up in, or staged for, the point index in one call. */
+const INDEX_BATCH = 2_000;
+
+/**
+ * Time-series products keep a bounded window of the newest points; corrections
+ * are revisions. A source read further back than the window is compared with
+ * the runner's index of the points the window has no room for.
+ */
 class SeriesWorker implements ProductWorker {
   private previous: Map<string, PointItem> | undefined;
   private previousWindow: SeriesWindow | undefined;
@@ -669,6 +688,17 @@ class SeriesWorker implements ProductWorker {
   private readonly next = new Map<string, PointItem>();
   private readonly changes = new RecentChanges<PointChangeItem>(WINDOW.pointChanges);
   private revisions = 0;
+  /** The oldest event time this collection read. */
+  private readFrom: string | undefined;
+  /** Points read past the window, waiting to be looked up. */
+  private readonly past = new Map<string, SeriesPoint>();
+  /** Past points this collection has already staged: a source may repeat one. */
+  private readonly settled = new Map<string, KnownPoint>();
+  /** Points that left the window, waiting to be staged for the index. */
+  private evicted: PointItem[] = [];
+  /** The newest event time of the points that left the window. */
+  private newestEvicted: string | undefined;
+  private readPast = false;
 
   constructor(private readonly base: WorkerBase) {}
 
@@ -703,8 +733,14 @@ class SeriesWorker implements ProductWorker {
     const previous = await this.load();
     const id = `${point.seriesKey}|${point.eventTime}`;
     const before = this.next.get(id) ?? previous.get(id);
-    // Live snapshots may repeat deep history: keep bounded overlap; older walks are backfill's job.
-    if (!before && this.pastWindow(point)) return;
+    if (this.readFrom === undefined || point.eventTime < this.readFrom) this.readFrom = point.eventTime;
+    if (!before && this.pastWindow(point)) {
+      if (!keepsChangeWindow(this.base)) return;
+      this.readPast = true;
+      this.past.set(id, point);
+      if (this.past.size >= INDEX_BATCH) await this.comparePast();
+      return;
+    }
     const changed =
       this.base.declared.baseline ||
       !before ||
@@ -712,6 +748,15 @@ class SeriesWorker implements ProductWorker {
       before.unit !== point.unit ||
       stableStringify(before.dimensions) !== stableStringify(point.dimensions);
     if (!changed) return;
+    this.next.set(id, await this.revise(id, point, before?.value ?? null));
+    if (this.next.size > WINDOW.points * 3) {
+      this.trim();
+      if (this.evicted.length >= INDEX_BATCH) await this.stageEvicted();
+    }
+  }
+
+  /** Record what this collection learned about a point. */
+  private async revise(id: string, point: SeriesPoint, previousValue: number | null): Promise<PointItem> {
     const item: PointItem = {
       seriesKey: point.seriesKey,
       eventTime: point.eventTime,
@@ -721,10 +766,8 @@ class SeriesWorker implements ProductWorker {
       observedAt: this.base.plan.observedAt,
     };
     const revision = revisionId(this.base.context, id, "");
-    this.changes.add({ ...item, id: revision, ingestedAt: this.base.plan.observedAt, acquisitionId: this.base.plan.acquisitionId, previousValue: before?.value ?? null });
+    this.changes.add({ ...item, id: revision, ingestedAt: this.base.plan.observedAt, acquisitionId: this.base.plan.acquisitionId, previousValue });
     this.revisions += 1;
-    this.next.set(id, item);
-    if (this.next.size > WINDOW.points * 3) this.trim();
     if (this.base.context.keepHistory) {
       await this.base.outbox.add("points", {
         batch_id: this.base.plan.acquisitionId,
@@ -743,10 +786,74 @@ class SeriesWorker implements ProductWorker {
         acquisition_id: this.base.plan.acquisitionId,
       });
     }
+    return item;
+  }
+
+  /**
+   * Compare the points read past the window with the index. One it does not
+   * hold is new when the index reaches back that far; further back it cannot
+   * tell, so the point is indexed without a revision and compared from then on.
+   */
+  private async comparePast(): Promise<void> {
+    if (this.past.size === 0) return;
+    const points = [...this.past.entries()];
+    this.past.clear();
+    const productKey = this.base.header.productKey;
+    const { from, known } = await this.base.ports.runner.lookupPoints(
+      productKey,
+      points.map(([, point]) => ({ seriesKey: point.seriesKey, eventTime: point.eventTime })),
+    );
+    const staged: IndexedPoint[] = [];
+    for (const [index, [id, point]] of points.entries()) {
+      const before = this.settled.get(id) ?? known[index];
+      const hash = pointHash(point);
+      if (before?.hash === hash) continue;
+      if (before || (from !== null && point.eventTime >= from)) await this.revise(id, point, before?.value ?? null);
+      this.settled.set(id, { hash, value: point.value });
+      staged.push({ seriesKey: point.seriesKey, eventTime: point.eventTime, hash, value: point.value });
+    }
+    if (staged.length > 0) await this.base.ports.runner.stagePoints(this.base.plan.acquisitionId, productKey, staged);
+  }
+
+  /** Hand the index the points that left the window. */
+  private async stageEvicted(): Promise<void> {
+    const points = this.evicted;
+    this.evicted = [];
+    for (let start = 0; start < points.length; start += INDEX_BATCH) {
+      const staged = points
+        .slice(start, start + INDEX_BATCH)
+        .map((point) => ({ seriesKey: point.seriesKey, eventTime: point.eventTime, hash: pointHash(point), value: point.value }));
+      await this.base.ports.runner.stagePoints(this.base.plan.acquisitionId, this.base.header.productKey, staged);
+    }
+  }
+
+  /**
+   * What is left for the index once every point was read, and how far back
+   * the read went. Points that left the window and are older than anything a
+   * complete read returned are not coming back, so they are not indexed; after
+   * a partial read they may be among what is missing.
+   */
+  private async finishIndex(dropped: PointItem[], complete: boolean): Promise<PointIndexReach | undefined> {
+    if (!keepsChangeWindow(this.base)) return undefined;
+    await this.comparePast();
+    for (const point of dropped) this.evict(point);
+    const from = this.readFrom;
+    if (complete) this.evicted = this.evicted.filter((point) => from !== undefined && point.eventTime >= from);
+    await this.stageEvicted();
+    if (from === undefined) return { from: null, complete };
+    const past = this.readPast || (this.newestEvicted !== undefined && this.newestEvicted >= from);
+    return { from: past ? from : null, complete };
+  }
+
+  private evict(point: PointItem): void {
+    this.evicted.push(point);
+    if (this.newestEvicted === undefined || point.eventTime > this.newestEvicted) this.newestEvicted = point.eventTime;
   }
 
   private trim(): void {
-    const kept = [...this.next.entries()].sort(([, a], [, b]) => byNewestPoint(a, b)).slice(0, WINDOW.points);
+    const ordered = [...this.next.entries()].sort(([, a], [, b]) => byNewestPoint(a, b));
+    const kept = ordered.slice(0, WINDOW.points);
+    if (keepsChangeWindow(this.base)) for (const [, point] of ordered.slice(WINDOW.points)) this.evict(point);
     this.next.clear();
     for (const [id, point] of kept) this.next.set(id, point);
   }
@@ -754,11 +861,18 @@ class SeriesWorker implements ProductWorker {
   async finish(rules: ProductRules): Promise<FinishedProduct> {
     await this.load();
     const { base } = this;
+    const ordered = [...this.next.values()].sort(byNewestPoint);
+    const points = ordered.slice(0, WINDOW.points);
+    const pointIndex = await this.finishIndex(ordered.slice(WINDOW.points), rules.completeness === "complete");
     const probe = nextEntry(base, rules, true);
     const changed = this.revisions > 0 || !this.previousWindow || metadataChanged(base.declared.previous, probe);
-    if (!changed) return { commit: { productKey: base.header.productKey, changed: false, entry: nextEntry(base, rules, false), mode: "series" }, revisions: this.revisions };
+    const finished = (entry: ProductIndexEntry): FinishedProduct => {
+      const commit: ProductCommit = { productKey: base.header.productKey, changed, entry, mode: "series" };
+      if (pointIndex) commit.pointIndex = pointIndex;
+      return { commit, revisions: this.revisions };
+    };
+    if (!changed) return finished(nextEntry(base, rules, false));
     const entry = nextEntry(base, rules, true);
-    const points = [...this.next.values()].sort(byNewestPoint).slice(0, WINDOW.points);
     const seriesKey = keys.series(base.plan.feed.id, entry.slug, entry.version);
     await base.ports.objects.write(seriesKey, { slug: entry.slug, updatedAt: base.plan.observedAt, points } satisfies SeriesWindow);
     entry.seriesKey = seriesKey;
@@ -773,7 +887,7 @@ class SeriesWorker implements ProductWorker {
       } satisfies SeriesChangesWindow);
       entry.seriesChangesKey = changesKey;
     }
-    return { commit: { productKey: base.header.productKey, changed: true, entry, mode: "series" }, revisions: this.revisions };
+    return finished(entry);
   }
 }
 

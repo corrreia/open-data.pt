@@ -75,6 +75,10 @@ A cleaned public view generated from one feed. A stable feed-local product key i
 
 For a record product larger than 20,000 rows, the FeedRunner's SQLite table of each entity's semantic hash and served JSON. Rows are compared against it in chunks; only changes are written. Smaller products are compared in memory against the rows they currently serve.
 
+## Point index
+
+For a series product whose source is read further back than the 5,000 points it serves, the FeedRunner's SQLite table of the hash and value of each point outside that window, back to the oldest event time the source returned and at most 100,000 points. It is what lets a correction to an old point be recorded. A partial read shows neither how far back the source goes nor what it left out, so it adds to the index without shortening it. A product read within its window has none.
+
 ## Chunk list
 
 The serving form of a current record product: the ordered list of immutable, content-addressed chunks of rows ordered by entity key, with boundaries chosen by key hashes. It is part of the product's index entry; the Registry stores it apart from the entry so that only a single-product read returns it. An unchanged chunk keeps its key and is never uploaded again. Only the selected version is served; what the previous version referenced and the new one does not is deleted an hour later.
@@ -97,7 +101,7 @@ What a public history response states about itself: when the lake begins, how fa
 
 ## Runner
 
-The FeedRunner Durable Object that owns one feed's schedule, checkpoint, product entries, entity index, staged changes, history outbox, acquisitions, and terminal status. It starts Workflow executors and answers their short calls; it never waits on a source itself. It wakes only when something is due: a run, a retry, a cooldown's end, the watchdog, undelivered history, or superseded objects to delete.
+The FeedRunner Durable Object that owns one feed's schedule, checkpoint, product entries, entity index, point index, staged changes, history outbox, acquisitions, and terminal status. It starts Workflow executors and answers their short calls; it never waits on a source itself. It wakes only when something is due: a run, a retry, a cooldown's end, the watchdog, undelivered history, or superseded objects to delete.
 
 ## Registry
 

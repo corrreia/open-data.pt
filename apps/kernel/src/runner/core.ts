@@ -39,13 +39,13 @@ import type { SqlExec } from "#/sqlite-reset";
 /**
  * Everything one FeedRunner Durable Object owns, as plain logic over its
  * SQLite database: schedule and checkpoint, acquisitions, product entries,
- * the entity index of large record products, staged changes, and the history
- * outbox. The Durable Object is a thin wrapper; collection work runs elsewhere
+ * the entity index of large record products, the point index of series read past
+ * their window, staged changes, and the history outbox. The Durable Object is a thin wrapper; collection work runs elsewhere
  * (a Workflow) and reaches this core through small RPC calls.
  */
 
 export const RUNNER_SCHEMA_BASELINE = 202;
-export const RUNNER_SCHEMA_VERSION = 205;
+export const RUNNER_SCHEMA_VERSION = 206;
 /** Products up to this many rows are compared in memory by the executor; larger ones use the SQLite entity index. */
 export const SMALL_PRODUCT_ROWS = 20_000;
 const MAX_RETRY_BACKOFF_SECONDS = 15 * 60;
@@ -79,6 +79,11 @@ export const MAX_FAILURE_WAIT_SECONDS = 6 * 60 * 60;
 /** How long a failed run waits to try again while the data it would replace is still within its cadence. */
 export const FRESH_DATA_RETRY_MS = 24 * 60 * 60_000;
 const LOOKUP_BATCH = 2_000;
+/**
+ * The most points one series product's index keeps. The largest source reads about 49,000 points whole
+ * (BPstat's consumer prices); past this the oldest go, and corrections to them are no longer recorded.
+ */
+export const MAX_INDEXED_POINTS = 100_000;
 /** An outbox row is history to deliver once its acquisition committed; until then it belongs to an attempt that may still fail. */
 const COMMITTED = `acquisition_id IN (SELECT acquisition_id FROM outbox_commits)`;
 /** Superseded serving objects are deleted this long after they stop being selectable: an edge-cached read may still name them. */
@@ -219,6 +224,37 @@ export interface ProductCommit {
   mode: "small" | "large" | "series";
   /** Large record products with staged changes to apply. */
   staged?: boolean;
+  /** What a series read says of its point index. Absent, the product keeps none. */
+  pointIndex?: PointIndexReach;
+}
+
+/** How far a series read went, for the point index. */
+export interface PointIndexReach {
+  /** The oldest event time read, or null when nothing was read past the window. */
+  from: string | null;
+  /** Whether every point the source returned was read: only then does a point's absence say anything. */
+  complete: boolean;
+}
+
+/** Which point of a series product: its series and its event time. */
+export interface PointIdentity {
+  seriesKey: string;
+  eventTime: string;
+}
+
+/** A point the index holds: the hash of what it says, and its value. */
+export interface KnownPoint {
+  hash: string;
+  value: number;
+}
+
+export interface IndexedPoint extends PointIdentity, KnownPoint {}
+
+export interface PointLookup {
+  /** From this event time on, a point neither the window nor the index holds is new. Null before the first read past the window. */
+  from: string | null;
+  /** What the index holds of each point asked about, in the order asked. */
+  known: Array<KnownPoint | null>;
 }
 
 export interface CommitInput {
@@ -308,6 +344,12 @@ export class RunnerCore {
           checksum: "5d0c1f7be2a94c6830b7e19fd246",
           apply: () => this.migrateFrom204(),
         },
+        {
+          id: 206,
+          name: "point-index",
+          checksum: "c41f0b7de2959a6830d7714be6a2",
+          apply: () => this.createPointIndex(),
+        },
       ],
       createBaseline: () => this.createSchema203(),
     });
@@ -344,6 +386,12 @@ export class RunnerCore {
       else this.exec(`INSERT INTO garbage (object_key, publication_id, delete_after) SELECT object_key, ?, delete_after FROM garbage_203`, publicationId);
       this.exec(`DROP TABLE garbage_203`);
     }
+  }
+
+  private createPointIndex(): void {
+    this.exec(`CREATE TABLE IF NOT EXISTS points (
+      product_key TEXT NOT NULL, event_time TEXT NOT NULL, series_key TEXT NOT NULL, hash TEXT NOT NULL, value REAL NOT NULL,
+      PRIMARY KEY (product_key, event_time, series_key)) WITHOUT ROWID`);
   }
 
   /**
@@ -750,6 +798,33 @@ export class RunnerCore {
     return { changes: changes.newestFirst(), revisions, removed };
   }
 
+  /** What the index of a series product holds of these points, all past the product's served window. */
+  lookupPoints(productKey: string, points: PointIdentity[]): PointLookup {
+    const from = this.getState<string>(indexedFromKey(productKey)) ?? null;
+    const known = points.map((): KnownPoint | null => null);
+    for (let start = 0; start < points.length; start += LOOKUP_BATCH) {
+      const slice = points.slice(start, start + LOOKUP_BATCH).map((point) => [point.eventTime, point.seriesKey]);
+      for (const row of this.rows<{ at: number; hash: string; value: number }>(
+        `SELECT j.key AS at, p.hash AS hash, p.value AS value FROM json_each(?) j
+         CROSS JOIN points p ON p.product_key = ? AND p.event_time = json_extract(j.value, '$[0]') AND p.series_key = json_extract(j.value, '$[1]')`,
+        JSON.stringify(slice),
+        productKey,
+      )) {
+        known[start + row.at] = { hash: row.hash, value: row.value };
+      }
+    }
+    return { from, known };
+  }
+
+  /** Points for the index, applied when the collection commits; a later one replaces an earlier one. */
+  stagePoints(acquisitionId: string, productKey: string, points: IndexedPoint[]): void {
+    this.transaction(() => {
+      for (const blob of jsonArrays(points.map((point) => JSON.stringify([point.eventTime, point.seriesKey, point.hash, point.value])))) {
+        this.exec(`INSERT INTO stage (acquisition_id, product_key, body) VALUES (?, ?, ?)`, acquisitionId, productKey, blob.json);
+      }
+    });
+  }
+
   /** A blob of history rows the executor prepared (small products and series). */
   appendOutbox(acquisitionId: string, table: LakeTable, rowsJson: string, rows: number): void {
     if (rows <= 0) return;
@@ -789,6 +864,7 @@ export class RunnerCore {
         this.setState("publication", publication);
       }
       for (const product of input.products) {
+        if (!history) this.indexPoints(acquisitionId, product);
         this.saveProduct(product, history, publication?.id);
       }
       if (!history)
@@ -1376,6 +1452,57 @@ export class RunnerCore {
     }
   }
 
+  /**
+   * Apply a series product's staged points to its index, and let go of the
+   * points older than anything the source still returned: they come back, if
+   * ever, as points to index and not as new ones. A product read within its
+   * window has no index. A partial read shows neither, so an index it finds
+   * is added to and otherwise kept as it was.
+   */
+  private indexPoints(acquisitionId: string, product: ProductCommit): void {
+    const { productKey, pointIndex } = product;
+    const before = this.getState<string>(indexedFromKey(productKey));
+    const kept = pointIndex && !pointIndex.complete ? before : undefined;
+    const reach = kept ?? pointIndex?.from ?? undefined;
+    if (reach === undefined) {
+      if (before !== undefined) this.dropPoints(productKey);
+      return;
+    }
+    const staged = this.rows<{ seq: number }>(`SELECT seq FROM stage WHERE acquisition_id = ? AND product_key = ? ORDER BY seq`, acquisitionId, productKey);
+    for (const { seq } of staged) {
+      this.exec(
+        `INSERT INTO points (product_key, event_time, series_key, hash, value)
+         SELECT ?, json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]'), json_extract(j.value, '$[3]')
+         FROM stage s, json_each(s.body) j WHERE s.seq = ?
+         ON CONFLICT(product_key, event_time, series_key) DO UPDATE SET hash = excluded.hash, value = excluded.value`,
+        productKey,
+        seq,
+      );
+    }
+    if (kept === undefined) this.exec(`DELETE FROM points WHERE product_key = ? AND event_time < ?`, productKey, reach);
+    // A read that brought nothing to index says nothing of what a full index let go.
+    let from = staged.length === 0 && before !== undefined && before > reach ? before : reach;
+    if (staged.length > 0) {
+      const cut = this.rows<{ event_time: string }>(
+        `SELECT event_time FROM points WHERE product_key = ? ORDER BY event_time DESC, series_key DESC LIMIT 1 OFFSET ?`,
+        productKey,
+        MAX_INDEXED_POINTS,
+      )[0]?.event_time;
+      if (cut !== undefined) {
+        this.exec(`DELETE FROM points WHERE product_key = ? AND event_time <= ?`, productKey, cut);
+        const oldest = this.rows<{ at: string | null }>(`SELECT MIN(event_time) AS at FROM points WHERE product_key = ?`, productKey)[0]?.at ?? "9999";
+        if (oldest > from) from = oldest;
+        console.warn(JSON.stringify({ event: "point_index_full", feedId: this.requireFeed().id, productKey, from }));
+      }
+    }
+    if (before !== from) this.setState(indexedFromKey(productKey), from);
+  }
+
+  private dropPoints(productKey: string): void {
+    this.exec(`DELETE FROM points WHERE product_key = ?`, productKey);
+    this.deleteState(indexedFromKey(productKey));
+  }
+
   /** The entity keys one staged blob touches. */
   private stagedKeys(seq: number): string[] {
     return this.rows<{ key: string }>(`SELECT json_extract(j.value, '$[0]') AS key FROM stage s, json_each(s.body) j WHERE s.seq = ?`, seq).map((row) => row.key);
@@ -1433,6 +1560,7 @@ export class RunnerCore {
       // A retired product's serving objects are no longer selectable once the Registry publishes without it.
       this.discardObjects(this.productObjectKeys(key), publicationId);
       this.exec(`DELETE FROM entities WHERE product_key = ?`, key);
+      this.dropPoints(key);
       this.exec(`DELETE FROM products WHERE product_key = ?`, key);
     }
   }
@@ -1762,6 +1890,11 @@ function objectKeysOf(entry: ProductIndexEntry): string[] {
   for (const key of [entry.changesKey, entry.seriesKey, entry.seriesChangesKey]) if (key) found.push(key);
   found.push(...parquetKeys(entry));
   return found;
+}
+
+/** The state key of the event time a series product's point index reaches back to. */
+function indexedFromKey(productKey: string): string {
+  return `indexed-from:${productKey}`;
 }
 
 function collectionKey(acquisitionId: string): string {

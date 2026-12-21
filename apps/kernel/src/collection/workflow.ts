@@ -64,6 +64,8 @@ function runnerPort(stub: DurableObjectStub<FeedRunner>, owner: string): RunnerP
     promote: (productKey) => stub.promote(productKey),
     stageRecords: (id, productKey, rows) => stub.stageRecords(id, productKey, rows),
     sweepRecords: (id, productKey, seen, retract) => stub.sweepRecords(id, productKey, seen, retract),
+    lookupPoints: (productKey, points) => stub.lookupPoints(productKey, points),
+    stagePoints: (id, productKey, points) => stub.stagePoints(id, productKey, points),
     appendOutbox: (id, table, rowsJson, rows) => stub.appendOutbox(id, table, rowsJson, rows),
     commit: (id, input) => stub.commit(id, input),
     unchanged: (id, checkpoint) => stub.unchanged(id, checkpoint),
