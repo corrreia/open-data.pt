@@ -30,7 +30,6 @@ export const FEED = defineFeed(WFS_DEPLOYMENT, {
     timeoutSeconds: 180,
     maxBytes: WFS_MAX_BYTES,
     maxOutputBytes: 64 * 1024 * 1024,
-    maxRecordBytes: 1024 * 1024,
     maxRecords: 5000,
     historyMode: "changes",
   },

@@ -583,7 +583,7 @@ describe("durable acceptance, publication and history delivery", () => {
 
 describe("exclusive history outbox claims", () => {
   it("gives concurrent Workflow and alarm drainers disjoint oldest pages", async () => {
-    const h = await kernelHarness({ history: null, policy: policy({ maxRecordBytes: 600_000 }) });
+    const h = await kernelHarness({ history: null });
     h.source.records = Array.from({ length: 10 }, (_, index) => record(`k${index}`, index, { padding: "x".repeat(450_000) }));
     const acquisition = h.core.collectNow("manual");
     h.core.markStarted(acquisition.id, "claim-pages");

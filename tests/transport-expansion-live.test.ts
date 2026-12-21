@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectNormalized, NORMALIZED_PROTOCOL, type CollectionRequest, type ResolvedFeed } from "@open-data-pt/gatekeeper";
+import { collectNormalized, MAX_RECORD_BYTES, NORMALIZED_PROTOCOL, type CollectionRequest, type ResolvedFeed } from "@open-data-pt/gatekeeper";
 import { readFrames } from "../apps/kernel/src/collection/frames";
 import { feedCollection, feedsOf } from "../apps/gatekeeper/tests/catalog";
 import type { DeclaredFeed } from "@open-data-pt/gatekeeper/catalog";
@@ -92,7 +92,7 @@ function requestFor(example: DeclaredFeed, resolved: ResolvedFeed): CollectionRe
       sourceBytes: policy.maxBytes,
       outputBytes: policy.maxOutputBytes ?? 16 * 1024 * 1024,
       records: policy.maxRecords ?? 1_000_000,
-      recordBytes: policy.maxRecordBytes ?? 256 * 1024,
+      recordBytes: MAX_RECORD_BYTES,
     },
   };
 }

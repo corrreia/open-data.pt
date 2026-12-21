@@ -18,7 +18,7 @@ export const FEED = defineFeed(OGC_DEPLOYMENT, {
     pageSize: "140",
     maxPages: "6",
   },
-  policy: measuredCollection({ source: 57, output: 14, largestRow: 338 }, WEEK),
+  policy: measuredCollection({ source: 57, output: 14 }, WEEK),
   staleAfterSeconds: 2 * WEEK,
   /** Every week: the srup_rede_ferroviaria layer walked page by page from DGT's OGC API, every feature with its outline. */
   fetch: ({ config, library, fetch }) => collectOgcFeed(config, library.hosts, fetch),

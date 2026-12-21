@@ -6,7 +6,6 @@ export const FIRMS_POLICY = {
   timeoutSeconds: 60,
   maxBytes: FIRMS_MAX_BYTES,
   maxOutputBytes: 12 * 1024 * 1024,
-  maxRecordBytes: 16 * 1024,
   maxRecords: 20_000,
   historyMode: "changes",
 } as const;

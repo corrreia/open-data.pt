@@ -11,7 +11,6 @@ const COLLECTION = {
   timeoutSeconds: 900,
   maxBytes: SNIRH_MAX_BYTES,
   maxOutputBytes: 16 * 1024 * 1024,
-  maxRecordBytes: 4 * 1024,
   maxRecords: 150_000,
   historyMode: "changes",
 } as const;

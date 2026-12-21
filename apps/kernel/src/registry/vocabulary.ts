@@ -33,7 +33,6 @@ export const POLICY_CEILINGS = {
   timeoutSeconds: 1_800,
   maxBytes: 768 * 1024 * 1024,
   maxOutputBytes: 192 * 1024 * 1024,
-  maxRecordBytes: 1024 * 1024,
   maxRecords: 1_000_000,
 } as const;
 
@@ -191,7 +190,6 @@ function checkedPolicy(value: JsonValue | undefined, subject: string): Collectio
     historyMode,
   };
   if (value.maxOutputBytes !== undefined) policy.maxOutputBytes = boundedWhole(value.maxOutputBytes, "maxOutputBytes", subject, POLICY_CEILINGS.maxOutputBytes);
-  if (value.maxRecordBytes !== undefined) policy.maxRecordBytes = boundedWhole(value.maxRecordBytes, "maxRecordBytes", subject, POLICY_CEILINGS.maxRecordBytes);
   if (value.maxRecords !== undefined) policy.maxRecords = boundedWhole(value.maxRecords, "maxRecords", subject, POLICY_CEILINGS.maxRecords);
   if (value.withoutHistory !== undefined) {
     const without = value.withoutHistory;

@@ -17,7 +17,6 @@ export const FEED = defineFeed(PEERINGDB_DEPLOYMENT, {
     timeoutSeconds: 60,
     maxBytes: 1024 * 1024,
     maxOutputBytes: 2 * 1024 * 1024,
-    maxRecordBytes: 16 * 1024,
     maxRecords: 1000,
     historyMode: "changes",
   },

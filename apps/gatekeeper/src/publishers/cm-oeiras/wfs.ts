@@ -19,7 +19,6 @@ export const OEIRAS_POLICY: FeedPolicy = {
   timeoutSeconds: 180,
   maxBytes: WFS_MAX_BYTES,
   maxOutputBytes: 48 * 1024 * 1024,
-  maxRecordBytes: 256 * 1024,
   maxRecords: 20_000,
   historyMode: "changes",
 };

@@ -44,7 +44,6 @@ export const DGT_WEEKLY_POLICY: FeedPolicy = {
   timeoutSeconds: 300,
   maxBytes: WFS_MAX_BYTES,
   maxOutputBytes: 48 * 1024 * 1024,
-  maxRecordBytes: 512 * 1024,
   maxRecords: 20_000,
   historyMode: "changes",
 };

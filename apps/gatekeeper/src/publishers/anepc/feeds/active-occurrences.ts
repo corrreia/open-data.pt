@@ -17,7 +17,6 @@ export const FEED = defineFeed(ANEPC_DEPLOYMENT, {
     timeoutSeconds: 30,
     maxBytes: ANEPC_MAX_BYTES,
     maxOutputBytes: 12 * 1024 * 1024,
-    maxRecordBytes: 64 * 1024,
     maxRecords: 2000,
     historyMode: "changes",
   },

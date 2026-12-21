@@ -1,6 +1,16 @@
 import { appendFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { NORMALIZED_PROTOCOL, collectNormalized, isJsonObject, isNormalizedFrame, parseJson, type CollectionRequest, type NormalizedFrame, type ResolvedFeed } from "#/index";
+import {
+  MAX_RECORD_BYTES,
+  NORMALIZED_PROTOCOL,
+  collectNormalized,
+  isJsonObject,
+  isNormalizedFrame,
+  parseJson,
+  type CollectionRequest,
+  type NormalizedFrame,
+  type ResolvedFeed,
+} from "#/index";
 import { feedCollection, feedsOf } from "#/tests/catalog";
 import type { DeclaredFeed } from "#/catalog/index";
 
@@ -88,7 +98,7 @@ function request(example: DeclaredFeed, resolved: ResolvedFeed): CollectionReque
     limits: {
       sourceBytes: collection.maxBytes,
       outputBytes: collection.maxOutputBytes ?? 16 * 1024 * 1024,
-      recordBytes: collection.maxRecordBytes ?? 512 * 1024,
+      recordBytes: MAX_RECORD_BYTES,
       records: collection.maxRecords ?? 20_000,
     },
   };
