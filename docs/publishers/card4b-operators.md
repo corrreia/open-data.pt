@@ -23,7 +23,8 @@ key, and its example feeds.
 
 **Refused since 17 December 2026.** All sixteen feeds last read on the night of 13 to 14 December. The
 portal timed out on 12 and 13 December and again from the 15th; from the evening of the 17th every
-collection fails in about a second instead. Checked on 21 December from a data centre in the United
+collection fails in about a second instead: the Gatekeeper's log has Cloudflare's `522` until then and
+`403` with `cf-mitigated: challenge` since. Checked on 21 December from a data centre in the United
 States: `myinfo.4cloud.pt` now answers through Cloudflare, and its firewall returns `403` ("Sorry, you
 have been blocked") for the site's root and every operator's folder, under our User-Agent and under a
 browser's alike. Only a cached static file got through. It is their rule, not a change of page, so

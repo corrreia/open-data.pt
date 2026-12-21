@@ -323,7 +323,10 @@ export function transformParliament(body: ReadableStream<Uint8Array>, context: T
     }
     if (document.feed === "activities") {
       for (const [section, key] of Object.entries({ Audiencias: "audiences", Debates: "debates", Deslocacoes: "visits", Eventos: "events" })) {
-        for (const value of requiredArray(envelope[section], section)) yield emit(activityRow(object(value, section), key, document.legislature));
+        for (const value of requiredArray(envelope[section], section)) {
+          const row = activityRow(object(value, section), key, document.legislature);
+          if (row) yield emit(row);
+        }
       }
     }
   }
@@ -384,9 +387,7 @@ function mainRow(item: JsonObject, feed: ParliamentFeed, legislature: string): B
       return { key: "professional-profiles", record: record(identifier(item.CadId, "professional profile id"), payload) };
     }
     case "petitions": {
-      // Parliament's export leaves a row with every field null where a petition was withdrawn from it: nothing to
-      // name or date, so it is no petition, and it must not fail the 230 real ones beside it. An empty object is no such row.
-      if (Object.keys(item).length > 0 && Object.values(item).every((value) => value === null)) return undefined;
+      if (isWithdrawnRow(item)) return undefined;
       requireLegislature(item.PetLeg, legislature);
       const key = identifier(item.PetId, "petition id");
       const entered = sourceDate(item.PetDataEntrada);
@@ -454,7 +455,17 @@ function mainRow(item: JsonObject, feed: ParliamentFeed, legislature: string): B
   }
 }
 
-function activityRow(item: JsonObject, key: string, legislature: string): BuiltRow {
+/**
+ * Parliament's export leaves a row with every field null where a record was withdrawn from it: nothing to name or
+ * date, so it is no record, and it must not fail the real ones beside it. An empty object is no such row.
+ */
+function isWithdrawnRow(item: JsonObject): boolean {
+  const values = Object.values(item);
+  return values.length > 0 && values.every((value) => value === null);
+}
+
+function activityRow(item: JsonObject, key: string, legislature: string): BuiltRow | undefined {
+  if (isWithdrawnRow(item)) return undefined;
   requireLegislature(item.Legislatura, legislature);
   if (key === "hearings" || key === "audiences") {
     const hearing = key === "hearings";
@@ -863,7 +874,9 @@ function requireArrayPath(root: JsonObject, path: readonly string[]): void {
   requiredArray(value, path.join("."));
 }
 function requireLegislature(value: JsonValue | undefined, expected: string): void {
-  if (text(value) !== expected) throw invalidResponse("Parliament payload does not match the selected legislature");
+  const stated = text(value);
+  // The value goes to the Gatekeeper's log: a row that states none and a row of another legislature are different faults.
+  if (stated !== expected) throw invalidResponse(`Parliament payload does not match the selected legislature: ${stated === null ? "none stated" : stated.slice(0, 40)}`);
 }
 function count(value: JsonValue | undefined): number | null {
   if (value === null || value === undefined || value === "") return null;

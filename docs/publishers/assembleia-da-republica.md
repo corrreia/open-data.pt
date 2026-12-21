@@ -53,9 +53,10 @@ their group, and head counts only where Parliament gives them. Unanimous votes a
 committee votes carry no per-group detail at all, so their position lists are empty. That is the
 source, not a gap in the collection.
 
-**Activities also breaks after it is read.** Between 17 and 21 December six collections of
-`parliament-activities-xvii-feed` got past the refusal and then failed with "ReadableStream received
-over RPC disconnected prematurely", all three attempts of each. The Gatekeeper's stream broke off while
-the document was being normalized, so lifting the refusal alone will not bring this feed back. The same
-error came on 15 and 27 October and 23 November, and cleared by itself. The reason is only in the
-Gatekeeper's log, under `collection_stream_failed`; it is not known yet.
+**Rows without a legislature.** Between 17 and 21 December 2026 six collections of
+`parliament-activities-xvii-feed` got past the refusal and then broke off while being normalized. The
+one logged says why: after 399 hearings, a row "does not match the selected legislature". Their export
+leaves a row with every field null where a record is withdrawn; petitions had one before, and such rows
+are skipped in petitions and in every activity section. The December row itself was not seen, so that it
+was one of these is an inference. A row with content that states no legislature, or another, still fails
+the collection, and the log now says which.
