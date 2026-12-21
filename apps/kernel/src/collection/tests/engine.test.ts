@@ -283,6 +283,40 @@ describe("collection engine: series and history", () => {
     expect(h.entry("readings")?.rowCount).toBe(3);
   });
 
+  it("does not record a point again when the full window ends partway through its instant", async () => {
+    const h = await kernelHarness();
+    h.source.kind = "series";
+    const at = (hour: number) => new Date(Date.UTC(2026, 0, 1, hour)).toISOString();
+    // 300 series over 17 hours: the window holds 5,000 of the 5,100 points and ends inside the first hour.
+    const points = (hours: number) =>
+      Array.from({ length: hours * 300 }, (_, index) => ({
+        seriesKey: `s${String(index % 300).padStart(3, "0")}`,
+        eventTime: at(Math.floor(index / 300)),
+        value: index,
+        unit: "C",
+        dimensions: {},
+      }));
+    h.source.points = points(17);
+    expect((await h.collect()).revisions).toBe(5_100);
+    expect(h.entry("readings")?.rowCount).toBe(5_000);
+    expect((await h.collect()).status).toBe("unchanged");
+    h.source.points = points(18);
+    expect((await h.collect()).revisions).toBe(300);
+    expect((await h.collect()).status).toBe("unchanged");
+    expect(h.lakeRows("points")).toHaveLength(5_400);
+  });
+
+  it("records a new series at the oldest instant of a window that still has room", async () => {
+    const h = await kernelHarness();
+    h.source.kind = "series";
+    const point = (seriesKey: string) => ({ seriesKey, eventTime: "2026-09-10T01:00:00.000Z", value: 1, unit: "C", dimensions: {} });
+    h.source.points = [point("a")];
+    expect((await h.collect()).revisions).toBe(1);
+    h.source.points = [point("a"), point("b")];
+    expect((await h.collect()).revisions).toBe(1);
+    expect(h.lakeRows("points").map((row) => row.series_key)).toEqual(["a", "b"]);
+  });
+
   it("walks history into the lake only, by itself after the first live success, and completes on explicit exhaustion", async () => {
     const h = await kernelHarness();
     await baseline(h, 2);
