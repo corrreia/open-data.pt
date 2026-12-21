@@ -16,7 +16,7 @@ export const FEED = defineFeed(ARCGIS_DEPLOYMENT, {
     layer: "0",
   },
   // Every river's line, whole, is 18 MB of GeoJSON (November 2026).
-  policy: { ...APA_POLICY, timeoutSeconds: 120, maxBytes: 48 * 1024 * 1024, maxOutputBytes: 64 * 1024 * 1024, maxRecordBytes: 1024 * 1024 },
+  policy: { ...APA_POLICY, timeoutSeconds: 120, maxBytes: 48 * 1024 * 1024, maxOutputBytes: 64 * 1024 * 1024 },
   staleAfterSeconds: 172_800,
   /** Once a day: APA's INSPIRE river water-body layer, its metadata and every feature page. */
   fetch: ({ config, validator, library, fetch }) => collectArcgisFeed(config, validator, library.hosts, fetch),

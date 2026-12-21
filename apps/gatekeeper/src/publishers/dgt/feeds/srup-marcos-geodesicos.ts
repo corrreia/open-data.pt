@@ -21,7 +21,7 @@ export const FEED = defineFeed(OGC_DEPLOYMENT, {
     maxPages: "18",
     properties: "designacao,tipologia,municipio,dtccs",
   },
-  policy: measuredCollection({ source: 97, output: 25, largestRow: 3 }, WEEK),
+  policy: measuredCollection({ source: 97, output: 25 }, WEEK),
   staleAfterSeconds: 2 * WEEK,
   /** Every week: the srup_marcos_geod layer walked page by page from DGT's OGC API, every feature with its outline. */
   fetch: ({ config, library, fetch }) => collectOgcFeed(config, library.hosts, fetch),

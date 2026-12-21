@@ -9,13 +9,6 @@
 export const BLOB_BYTES = 900_000;
 
 /**
- * The largest single record the kernel accepts, whatever a policy asks. A
- * record is stored whole in the entity index and in its history row, and JSON
- * escaping can grow it, so it stays at half the SQLite value limit.
- */
-export const MAX_RECORD_BYTES = 1024 * 1024;
-
-/**
  * The largest batch of rows staged to the runner in one call. It is one RPC
  * argument, and a Durable Object refuses a serialized call over 32 MiB, so a
  * batch counted only in rows fails as soon as a product's rows are large: a

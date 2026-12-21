@@ -18,7 +18,7 @@ export const FEED = defineFeed(ARCGIS_DEPLOYMENT, {
     format: "json",
   },
   // 2,500 project areas, about 28 MB in ten pages of 250 (November 2026), the largest area 0.9 MB.
-  policy: { ...APA_POLICY, timeoutSeconds: 180, maxBytes: 48 * 1024 * 1024, maxOutputBytes: 64 * 1024 * 1024, maxRecordBytes: 1024 * 1024 },
+  policy: { ...APA_POLICY, timeoutSeconds: 180, maxBytes: 48 * 1024 * 1024, maxOutputBytes: 64 * 1024 * 1024 },
   staleAfterSeconds: 172_800,
   /** Once a day: layer 41 of the AIA_externo MapServer on sniambgeoogc.apambiente.pt — its metadata, then every feature page by page. */
   fetch: ({ config, validator, library, fetch }) => collectArcgisFeed(config, validator, library.hosts, fetch),

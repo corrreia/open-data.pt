@@ -50,6 +50,11 @@ feed epoch and drops it when either changes. Adapters hand the shared collector 
 that can be read row by row (CSV, NDJSON, JSON arrays, GeoJSON features, GTFS ZIP entries) stream,
 and everything else is buffered under a 16 MiB cap. Source bodies never leave the Gatekeeper.
 
+A record may be at most 896,000 bytes (`MAX_RECORD_BYTES`), for every feed: a revision is one row of
+history, and Pipelines refuses a message over 1 MB. The shared collector fits a larger record whatever
+its format. Its outlines are simplified to 0.25, 0.5 or 1 metre, and it says which in
+`simplifiedToMetres`; one that still does not fit is left out, which makes the product partial.
+
 ## Collection
 
 Each FeedRunner owns one feed's schedule and state, and starts one Workflow instance per acquisition.

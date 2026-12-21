@@ -1,4 +1,5 @@
 import {
+  MAX_RECORD_BYTES,
   NormalizedInputError,
   historyCursorKey,
   isJsonObject,
@@ -29,7 +30,7 @@ import {
 import { digest } from "#/hash";
 import { assertLakeRowFits, validateLakeRow, type LakeTable } from "#/history/lake";
 import { keys, parquetKeys, WINDOW, type ChangeItem, type ObjectStore } from "#/serving/object-store";
-import { BLOB_BYTES, jsonArrays, MAX_RECORD_BYTES, SMALL_PRODUCT_BYTES, utf8Length } from "#/blob-budget";
+import { BLOB_BYTES, jsonArrays, SMALL_PRODUCT_BYTES, utf8Length } from "#/blob-budget";
 import { RecentChanges, recordRevision, retractionRevision, type PreparedRecord, type RecordContext } from "#/collection/records";
 import { migrateDurableSchema, type SynchronousTransaction } from "#/durability/migrations";
 import { runnerPublicationId, type RunnerPublication, type RunnerPublicationReceipt, type RunnerSnapshot } from "#/durability/runner-snapshot";
@@ -603,8 +604,6 @@ export class RunnerCore {
     const backfill = history ? this.getState<BackfillState>("backfill") : undefined;
     if (history && !backfill) throw new NormalizedInputError("History acquisition has no backfill walk");
     const outputBytes = policy.maxOutputBytes ?? Math.max(1024 * 1024, Math.min(16 * 1024 * 1024, policy.maxBytes * 4));
-    // A record is stored whole in SQLite (entity index, history outbox), so no policy may exceed MAX_RECORD_BYTES.
-    const recordBytes = Math.min(policy.maxRecordBytes ?? 256 * 1024, MAX_RECORD_BYTES);
     const plan: CollectionPlan = {
       kind: "run",
       acquisitionId,
@@ -618,7 +617,7 @@ export class RunnerCore {
       limits: {
         sourceBytes: policy.maxBytes,
         outputBytes,
-        recordBytes,
+        recordBytes: MAX_RECORD_BYTES,
         records: policy.maxRecords ?? 1_000_000,
       },
     };

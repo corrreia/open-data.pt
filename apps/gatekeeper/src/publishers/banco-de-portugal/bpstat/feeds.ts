@@ -8,7 +8,6 @@ export const DAILY_STATISTICS = {
   timeoutSeconds: 180,
   maxBytes: 2 * MEBIBYTE,
   maxOutputBytes: 32 * MEBIBYTE,
-  maxRecordBytes: 512 * 1024,
   maxRecords: 100_000,
   historyMode: "changes",
 } as const;
@@ -20,7 +19,6 @@ function selectedSeriesPolicy(cadenceSeconds: number): FeedPolicy {
     timeoutSeconds: 120,
     maxBytes: 2 * 1024 * 1024,
     maxOutputBytes: 8 * 1024 * 1024,
-    maxRecordBytes: 64 * 1024,
     maxRecords: 10_000,
     historyMode: "changes",
   };

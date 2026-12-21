@@ -20,7 +20,6 @@ export const FEED = defineFeed(IPMA_DEPLOYMENT, {
     cadenceSeconds: 604_800,
     timeoutSeconds: 60,
     maxBytes: IPMA_WARNING_AREAS_MAX_BYTES,
-    maxRecordBytes: 512 * 1024,
     historyMode: "changes",
   },
   staleAfterSeconds: 2 * 604_800 + 86_400,

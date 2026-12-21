@@ -4,7 +4,6 @@ const COLLECTION = {
   timeoutSeconds: 60,
   maxBytes: IODA_MAX_BYTES,
   maxOutputBytes: 4 * IODA_MAX_BYTES,
-  maxRecordBytes: 16 * 1024,
   // One product per feed, and every change to an outage's duration or a
   // corrected signal point is worth keeping.
   historyMode: "changes",

@@ -19,7 +19,7 @@ export const FEED = defineFeed(OGC_DEPLOYMENT, {
     pageSize: "100",
     maxPages: "34",
   },
-  policy: measuredCollection({ source: 506, output: 122, largestRow: 671 }, WEEK),
+  policy: measuredCollection({ source: 506, output: 122 }, WEEK),
   staleAfterSeconds: 1_209_600,
   /** Every week: the CAOP's freguesias collection walked page by page from DGT's OGC API, every feature with its outline. */
   fetch: ({ config, library, fetch }) => collectOgcFeed(config, library.hosts, fetch),

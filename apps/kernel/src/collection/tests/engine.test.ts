@@ -1,7 +1,7 @@
-import type { Completeness } from "@open-data-pt/contract";
+import { MAX_RECORD_BYTES, type Completeness } from "@open-data-pt/contract";
 import { describe, expect, it } from "vitest";
 import { PromotionRequired, collectionStep, failureFrom, openableUrl, type CollectingGatekeeper } from "#/collection/engine";
-import { MAX_RECORD_BYTES, STAGE_BYTES } from "#/blob-budget";
+import { STAGE_BYTES } from "#/blob-budget";
 import { BACKFILL_START_DELAY_MS, SMALL_PRODUCT_ROWS } from "#/runner/core";
 import { LAKE_ROW_BYTES } from "#/history/lake";
 import { kernelHarness, policy, record, type KernelHarness } from "#/tests/kernel-harness";
@@ -421,30 +421,34 @@ describe("collection engine: history per product and fewer round trips", () => {
 // The harness's SQLite refuses values over 2 MB, as Durable Objects do; these
 // products failed in production with "string or blob too big: SQLITE_TOOBIG".
 describe("collection engine: SQLite value limit", () => {
-  it("fails a source-owned _omitted record before current serving, checkpoint, or outbox commit", async () => {
-    const h = await kernelHarness({ history: null, policy: policy({ maxRecordBytes: 1024 * 1024, maxOutputBytes: 16 * 1024 * 1024 }) });
-    h.source.records = [record("a", 1)];
+  it("leaves out a record too large to keep, goes on with the rest of the feed, and retracts nothing", async () => {
+    const h = await kernelHarness({ policy: policy({ maxOutputBytes: 16 * 1024 * 1024 }) });
+    h.source.records = [record("a", 1), record("b", 1), record("gone", 1)];
     await h.collect();
-    const entry = h.entry();
-    const checkpoint = h.core.runtime().checkpoint;
-    const historyRows = h.lakeRows().length;
-    h.source.records = [record("a", 2, { _omitted: "source-owned", geometry: "ã".repeat(460_000) })];
-    const acquisition = h.core.collectNow("manual");
-    h.core.markStarted(acquisition.id, "oversized-record");
-    const error = await h.run(acquisition.id).catch((failure: Error) => failure);
-    if (!(error instanceof Error)) throw new Error("Expected oversized record failure");
-    expect(error.message).toMatch(/Pipeline rows/);
-    h.core.fail(acquisition.id, failureFrom(error));
+    h.source.records = [record("a", 2, { notes: "ã".repeat(460_000) }), record("b", 2)];
+    expect((await h.collect()).status).toBe("succeeded");
+    expect(h.entry()?.completeness).toBe("partial");
+    const served = new Map((await h.served()).map((row) => [row.name, row.value]));
+    expect(served).toEqual(
+      new Map([
+        ["Entity a", 1],
+        ["Entity b", 2],
+        ["Entity gone", 1],
+      ]),
+    );
+  });
 
-    expect(h.entry()).toEqual(entry);
-    expect(h.core.runtime().checkpoint).toEqual(checkpoint);
-    expect(h.core.committedOutboxRows()).toBe(0);
-    expect(h.lakeRows()).toHaveLength(historyRows);
-    expect((await h.served())[0]?.value).toBe(1);
+  it("keeps the history of the largest record a feed may hand over", async () => {
+    const h = await kernelHarness({ keepLake: true, policy: policy({ maxOutputBytes: 16 * 1024 * 1024 }) });
+    const room = MAX_RECORD_BYTES - JSON.stringify(record("a", "")).length;
+    h.source.records = [record("a", "x".repeat(room))];
+    expect((await h.collect()).status).toBe("succeeded");
+    expect(h.entry()).toMatchObject({ rowCount: 1, completeness: "complete" });
+    expect(h.lakeRows("records")).toHaveLength(1);
   });
 
   it("fails an oversized point before current serving, checkpoint, or outbox commit", async () => {
-    const h = await kernelHarness({ history: null, policy: policy({ maxRecordBytes: 1024 * 1024, maxOutputBytes: 16 * 1024 * 1024 }) });
+    const h = await kernelHarness({ history: null, policy: policy({ maxOutputBytes: 16 * 1024 * 1024 }) });
     h.source.kind = "series";
     h.source.points = [{ seriesKey: "temp", eventTime: "2026-09-10T01:00:00.000Z", value: 10, unit: "C", dimensions: {} }];
     await h.collect();
@@ -464,7 +468,7 @@ describe("collection engine: SQLite value limit", () => {
     h.core.markStarted(acquisition.id, "oversized-point");
     const error = await h.run(acquisition.id).catch((failure: Error) => failure);
     if (!(error instanceof Error)) throw new Error("Expected oversized point failure");
-    expect(error.message).toMatch(/Pipeline rows/);
+    expect(error.message).toMatch(/record exceeds/);
     h.core.fail(acquisition.id, failureFrom(error));
 
     expect(h.entry("readings")).toEqual(entry);
@@ -474,9 +478,9 @@ describe("collection engine: SQLite value limit", () => {
   });
 
   it("stores large accented rows that fit the Pipeline row budget without a history blob over 2 MB", async () => {
-    const h = await kernelHarness({ keepLake: true, policy: policy({ maxRecordBytes: 1024 * 1024, maxOutputBytes: 16 * 1024 * 1024 }) });
-    // About 898,000 bytes per row but 449,000 characters: two must still be split by UTF-8 bytes.
-    h.source.records = Array.from({ length: 3 }, (_, index) => record(`k${index}`, "ã".repeat(449_000)));
+    const h = await kernelHarness({ keepLake: true, policy: policy({ maxOutputBytes: 16 * 1024 * 1024 }) });
+    // About 894,000 bytes per row but 447,000 characters: two must still be split by UTF-8 bytes.
+    h.source.records = Array.from({ length: 3 }, (_, index) => record(`k${index}`, "ã".repeat(447_000)));
     expect((await h.collect()).status).toBe("succeeded");
     expect(h.entry()).toMatchObject({ rowCount: 3 });
     expect(h.lakeRows("records")).toHaveLength(3);
