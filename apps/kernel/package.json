@@ -13,7 +13,7 @@
     "hyparquet-writer": "^0.16.10",
     "isbot": "^5.2.2",
     "ts-referer-parser": "^1.1.0",
-    "zod": "^4.6.5"
+    "zod": "^4.6.6"
   },
   "imports": {
     "#/tests/*": "./tests/*.ts",
