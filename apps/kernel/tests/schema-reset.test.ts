@@ -164,6 +164,21 @@ describe("checked durable migrations", () => {
     expect(userTables(sqliteStorage(database))).toContain("accepted_publications");
   });
 
+  it("adds the point index to a Runner at production schema 204 without touching its products", async () => {
+    const database = new DatabaseSync(":memory:");
+    const core = runner(database);
+    core.migrate();
+    core.configure(await feed());
+    database.prepare("INSERT INTO products (product_key, slug, mode, entry_json) VALUES ('things', 'things', 'small', ?)").run(JSON.stringify(entry()));
+    database.exec("DROP TABLE points; DELETE FROM schema_migrations WHERE id = 205; UPDATE meta SET value = '204' WHERE key = 'schema_version'");
+
+    const migrated = runner(database);
+    migrated.migrate();
+
+    expect(migrated.productPlans().map((product) => product.entry)).toEqual([entry()]);
+    expect(migrated.lookupPoints("things", [{ seriesKey: "s", eventTime: "2026-09-10T00:00:00.000Z" }])).toEqual({ from: null, known: [null] });
+  });
+
   it("migrates a Runner from production schema 202 without losing feed, products, committed outbox, garbage, checkpoint, or acquisitions", async () => {
     const database = new DatabaseSync(":memory:");
     const core = runner(database);

@@ -2,7 +2,7 @@ import type { Completeness } from "@open-data-pt/contract";
 import { describe, expect, it } from "vitest";
 import { PromotionRequired, collectionStep, failureFrom, openableUrl, type CollectingGatekeeper } from "#/collection/engine";
 import { MAX_RECORD_BYTES, STAGE_BYTES } from "#/blob-budget";
-import { BACKFILL_START_DELAY_MS, SMALL_PRODUCT_ROWS } from "#/runner/core";
+import { BACKFILL_START_DELAY_MS, MAX_INDEXED_POINTS, SMALL_PRODUCT_ROWS } from "#/runner/core";
 import { LAKE_ROW_BYTES } from "#/history/lake";
 import { kernelHarness, policy, record, type KernelHarness } from "#/tests/kernel-harness";
 
@@ -304,6 +304,85 @@ describe("collection engine: series and history", () => {
     expect((await h.collect()).revisions).toBe(300);
     expect((await h.collect()).status).toBe("unchanged");
     expect(h.lakeRows("points")).toHaveLength(5_400);
+  });
+
+  describe("a source read past the 5,000 points a series serves", () => {
+    const at = (hour: number) => new Date(Date.UTC(2026, 0, 1, hour)).toISOString();
+    const reading = (hour: number, value = hour) => ({ seriesKey: "s", eventTime: at(hour), value, unit: "C", dimensions: {} });
+    const readings = (from: number, to: number) => Array.from({ length: to - from }, (_, index) => reading(from + index));
+    async function series(points: ReturnType<typeof reading>[]): Promise<KernelHarness> {
+      const h = await kernelHarness();
+      h.source.kind = "series";
+      h.source.points = points;
+      expect((await h.collect()).revisions).toBe(points.length);
+      return h;
+    }
+    const reach = (h: KernelHarness, hour: number) => h.core.lookupPoints("readings", [{ seriesKey: "s", eventTime: at(hour) }]);
+
+    it("records a correction to a point older than the window once, with the value it replaces", async () => {
+      const h = await series(readings(0, 6_000));
+      h.source.points = [reading(0, -1), ...readings(1, 6_000)];
+      expect((await h.collect()).revisions).toBe(1);
+      expect(h.lakeRows("points").at(-1)).toMatchObject({ event_time: at(0), value: -1 });
+      const window = await h.objects.read<{ changes: Array<{ eventTime: string; previousValue: number | null }> }>(h.entry("readings")!.seriesChangesKey!);
+      expect(window?.changes[0]).toMatchObject({ eventTime: at(0), previousValue: 0 });
+      expect((await h.collect()).status).toBe("unchanged");
+    });
+
+    it("keeps comparing the points that leave the window as newer ones arrive", async () => {
+      const h = await series(readings(0, 6_000));
+      h.source.points = readings(0, 6_100);
+      expect((await h.collect()).revisions).toBe(100);
+      h.source.points = readings(0, 6_100).map((point) => (point.eventTime === at(1_050) ? { ...point, value: -1 } : point));
+      expect((await h.collect()).revisions).toBe(1);
+    });
+
+    it("records an old point the source had left out", async () => {
+      const h = await series(readings(0, 6_000).filter((point) => point.eventTime !== at(10)));
+      h.source.points = readings(0, 6_000);
+      expect((await h.collect()).revisions).toBe(1);
+      expect(h.lakeRows("points").at(-1)).toMatchObject({ event_time: at(10) });
+    });
+
+    it("indexes without recording what it cannot tell is new, then records its corrections", async () => {
+      const h = await series(readings(1_000, 6_500));
+      // As a feed collected before the index existed, or a source that now answers further back.
+      h.source.points = readings(0, 6_500);
+      expect((await h.collect()).revisions).toBe(0);
+      h.source.points = [reading(0, -1), ...readings(1, 6_500)];
+      expect((await h.collect()).revisions).toBe(1);
+    });
+
+    it("lets go of points the source no longer returns, and of the index once it reads within the window", async () => {
+      const h = await series(readings(0, 6_000));
+      expect(reach(h, 0)).toMatchObject({ from: at(0), known: [{ value: 0 }] });
+      h.source.points = readings(500, 6_000);
+      await h.collect();
+      expect(reach(h, 0)).toEqual({ from: at(500), known: [null] });
+      expect(reach(h, 500).known).toMatchObject([{ value: 500 }]);
+      h.source.points = readings(5_000, 6_001);
+      await h.collect();
+      expect(reach(h, 500)).toEqual({ from: null, known: [null] });
+    });
+
+    it("forgets what an attempt that failed had staged", async () => {
+      const h = await series(readings(0, 6_000));
+      h.source.points = [reading(0, -1), ...readings(1, 6_000)];
+      const commit = h.port.commit;
+      h.port.commit = async () => {
+        throw new Error("connection lost");
+      };
+      await expect(h.collect()).rejects.toThrow("connection lost");
+      h.port.commit = commit;
+      expect(reach(h, 0).known).toMatchObject([{ value: 0 }]);
+    });
+
+    it("bounds the index, dropping the oldest points and what it says of them", async () => {
+      const h = await series(readings(0, MAX_INDEXED_POINTS + 5_010));
+      expect(reach(h, 9)).toEqual({ from: at(10), known: [null] });
+      expect(reach(h, 10).known).toMatchObject([{ value: 10 }]);
+      expect((await h.collect()).revisions).toBe(0);
+    }, 60_000);
   });
 
   it("records a new series at the oldest instant of a window that still has room", async () => {

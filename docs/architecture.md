@@ -82,7 +82,7 @@ budget, and accepted history is never deleted to relieve pressure.
 
 - **Durable Object SQLite:** feed definitions with their policies, the product index with each record product's
   chunk list, status and recent activity (Registry); schedule, checkpoint, product entries, the
-  entity index of large products, staged changes, the history outbox and acquisitions (each
+  entity index of large products, the point index of series read past their window, staged changes, the history outbox and acquisitions (each
   FeedRunner).
 - **R2 `open-data-pt-data`:** content-addressed record chunks and bounded series and change windows.
   Only the selected version is served: whatever the previous version referenced and the new one does
