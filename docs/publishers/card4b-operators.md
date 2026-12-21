@@ -21,6 +21,18 @@ Public, no credentials, but the allowlist is unusual: because every operator sha
 (`BarraqueiroOeste,BoaViagem,Ribatejana,mare`). Adding an operator is one name there, one publisher
 key, and its example feeds.
 
+**Refused since 17 December 2026.** All sixteen feeds last read on the night of 13 to 14 December. The
+portal timed out on 12 and 13 December and again from the 15th; from the evening of the 17th every
+collection fails in about a second instead. Checked on 21 December from a data centre in the United
+States: `myinfo.4cloud.pt` now answers through Cloudflare, and its firewall returns `403` ("Sorry, you
+have been blocked") for the site's root and every operator's folder, under our User-Agent and under a
+browser's alike. Only a cached static file got through. It is their rule, not a change of page, so
+nothing in a request changes it, and it has not been checked from a Portuguese connection.
+
+To lift it, Card4B has to let our requests through their Cloudflare firewall: they name themselves
+`open-data.pt/1.0 (+https://open-data.pt)` and leave from Cloudflare Workers. The feeds stay on and
+retry a few times a day, so they recover by themselves.
+
 ## Quirks
 
 The landing page carries the whole stop network inline — Barraqueiro Oeste's is 2.3 MB — so the
