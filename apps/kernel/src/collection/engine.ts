@@ -652,11 +652,20 @@ class LargeRecordWorker implements ProductWorker {
   }
 }
 
+/** What a series window is ordered by. */
+type PointPosition = Pick<SeriesPoint, "eventTime" | "seriesKey">;
+
+/** The order of a series window: newest first, then by series key. */
+function byNewestPoint(a: PointPosition, b: PointPosition): number {
+  return b.eventTime.localeCompare(a.eventTime) || a.seriesKey.localeCompare(b.seriesKey);
+}
+
 /** Time-series products keep a bounded window of the newest points; corrections are revisions. */
 class SeriesWorker implements ProductWorker {
   private previous: Map<string, PointItem> | undefined;
   private previousWindow: SeriesWindow | undefined;
-  private floor: string | undefined;
+  /** The last point of the window compared against. */
+  private oldest: PointItem | undefined;
   private readonly next = new Map<string, PointItem>();
   private readonly changes = new RecentChanges<PointChangeItem>(WINDOW.pointChanges);
   private revisions = 0;
@@ -669,8 +678,21 @@ class SeriesWorker implements ProductWorker {
     this.previousWindow = key ? await this.base.ports.objects.read<SeriesWindow>(key) : undefined;
     this.previous = new Map((this.previousWindow?.points ?? []).map((point) => [`${point.seriesKey}|${point.eventTime}`, point]));
     for (const [id, point] of this.previous) this.next.set(id, point);
-    this.floor = this.previousWindow?.points.at(-1)?.eventTime;
+    this.oldest = this.previousWindow?.points.at(-1);
     return this.previous;
+  }
+
+  /**
+   * Whether a point the window does not hold lies past its end. A full window
+   * may end partway through an instant: the points of that instant it had no
+   * room for were recorded when they first came, so they are past it too. A
+   * window with room holds every point of its oldest instant, so another one
+   * at that instant is new.
+   */
+  private pastWindow(point: SeriesPoint): boolean {
+    if (!this.oldest || !this.previousWindow) return false;
+    if (this.previousWindow.points.length >= WINDOW.points) return byNewestPoint(point, this.oldest) > 0;
+    return point.eventTime < this.oldest.eventTime;
   }
 
   async pushRecord(): Promise<void> {
@@ -682,7 +704,7 @@ class SeriesWorker implements ProductWorker {
     const id = `${point.seriesKey}|${point.eventTime}`;
     const before = this.next.get(id) ?? previous.get(id);
     // Live snapshots may repeat deep history: keep bounded overlap; older walks are backfill's job.
-    if (!before && this.floor && point.eventTime < this.floor) return;
+    if (!before && this.pastWindow(point)) return;
     const changed =
       this.base.declared.baseline ||
       !before ||
@@ -724,7 +746,7 @@ class SeriesWorker implements ProductWorker {
   }
 
   private trim(): void {
-    const kept = [...this.next.entries()].sort(([, a], [, b]) => b.eventTime.localeCompare(a.eventTime) || a.seriesKey.localeCompare(b.seriesKey)).slice(0, WINDOW.points);
+    const kept = [...this.next.entries()].sort(([, a], [, b]) => byNewestPoint(a, b)).slice(0, WINDOW.points);
     this.next.clear();
     for (const [id, point] of kept) this.next.set(id, point);
   }
@@ -736,7 +758,7 @@ class SeriesWorker implements ProductWorker {
     const changed = this.revisions > 0 || !this.previousWindow || metadataChanged(base.declared.previous, probe);
     if (!changed) return { commit: { productKey: base.header.productKey, changed: false, entry: nextEntry(base, rules, false), mode: "series" }, revisions: this.revisions };
     const entry = nextEntry(base, rules, true);
-    const points = [...this.next.values()].sort((a, b) => b.eventTime.localeCompare(a.eventTime) || a.seriesKey.localeCompare(b.seriesKey)).slice(0, WINDOW.points);
+    const points = [...this.next.values()].sort(byNewestPoint).slice(0, WINDOW.points);
     const seriesKey = keys.series(base.plan.feed.id, entry.slug, entry.version);
     await base.ports.objects.write(seriesKey, { slug: entry.slug, updatedAt: base.plan.observedAt, points } satisfies SeriesWindow);
     entry.seriesKey = seriesKey;
