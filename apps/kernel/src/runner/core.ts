@@ -221,8 +221,16 @@ export interface ProductCommit {
   mode: "small" | "large" | "series";
   /** Large record products with staged changes to apply. */
   staged?: boolean;
-  /** For a series the source was read past the window of: the oldest event time of that read. Absent, the product needs no point index. */
-  indexedFrom?: string;
+  /** What a series read says of its point index. Absent, the product keeps none. */
+  pointIndex?: PointIndexReach;
+}
+
+/** How far a series read went, for the point index. */
+export interface PointIndexReach {
+  /** The oldest event time read, or null when nothing was read past the window. */
+  from: string | null;
+  /** Whether every point the source returned was read: only then does a point's absence say anything. */
+  complete: boolean;
 }
 
 /** Which point of a series product: its series and its event time. */
@@ -1415,12 +1423,16 @@ export class RunnerCore {
    * Apply a series product's staged points to its index, and let go of the
    * points older than anything the source still returned: they come back, if
    * ever, as points to index and not as new ones. A product read within its
-   * window has no index.
+   * window has no index. A partial read shows neither, so an index it finds
+   * is added to and otherwise kept as it was.
    */
   private indexPoints(acquisitionId: string, product: ProductCommit): void {
-    const { productKey, indexedFrom } = product;
-    if (indexedFrom === undefined) {
-      if (this.getState<string>(indexedFromKey(productKey)) !== undefined) this.dropPoints(productKey);
+    const { productKey, pointIndex } = product;
+    const before = this.getState<string>(indexedFromKey(productKey));
+    const kept = pointIndex && !pointIndex.complete ? before : undefined;
+    const reach = kept ?? pointIndex?.from ?? undefined;
+    if (reach === undefined) {
+      if (before !== undefined) this.dropPoints(productKey);
       return;
     }
     const staged = this.rows<{ seq: number }>(`SELECT seq FROM stage WHERE acquisition_id = ? AND product_key = ? ORDER BY seq`, acquisitionId, productKey);
@@ -1434,10 +1446,9 @@ export class RunnerCore {
         seq,
       );
     }
-    this.exec(`DELETE FROM points WHERE product_key = ? AND event_time < ?`, productKey, indexedFrom);
-    const before = this.getState<string>(indexedFromKey(productKey));
+    if (kept === undefined) this.exec(`DELETE FROM points WHERE product_key = ? AND event_time < ?`, productKey, reach);
     // A read that brought nothing to index says nothing of what a full index let go.
-    let from = staged.length === 0 && before !== undefined && before > indexedFrom ? before : indexedFrom;
+    let from = staged.length === 0 && before !== undefined && before > reach ? before : reach;
     if (staged.length > 0) {
       const cut = this.rows<{ event_time: string }>(
         `SELECT event_time FROM points WHERE product_key = ? ORDER BY event_time DESC, series_key DESC LIMIT 1 OFFSET ?`,
@@ -1446,7 +1457,8 @@ export class RunnerCore {
       )[0]?.event_time;
       if (cut !== undefined) {
         this.exec(`DELETE FROM points WHERE product_key = ? AND event_time <= ?`, productKey, cut);
-        from = this.rows<{ at: string | null }>(`SELECT MIN(event_time) AS at FROM points WHERE product_key = ?`, productKey)[0]?.at ?? "9999";
+        const oldest = this.rows<{ at: string | null }>(`SELECT MIN(event_time) AS at FROM points WHERE product_key = ?`, productKey)[0]?.at ?? "9999";
+        if (oldest > from) from = oldest;
         console.warn(JSON.stringify({ event: "point_index_full", feedId: this.requireFeed().id, productKey, from }));
       }
     }

@@ -365,6 +365,38 @@ describe("collection engine: series and history", () => {
       expect(reach(h, 500)).toEqual({ from: null, known: [null] });
     });
 
+    it("keeps the index through a partial read, which does not show how far back the source goes", async () => {
+      const h = await series(readings(0, 6_000));
+      h.source.rejected = 1;
+      // Within the window, with new points pushing the oldest ones out of it.
+      h.source.points = readings(5_000, 6_100);
+      expect((await h.collect()).revisions).toBe(100);
+      expect(reach(h, 0)).toMatchObject({ from: at(0), known: [{ value: 0 }] });
+      expect(reach(h, 1_050).known).toMatchObject([{ value: 1_050 }]);
+      // Past the window, but not as far back as the index.
+      h.source.points = [reading(500, -1), ...readings(501, 6_100)];
+      expect((await h.collect()).revisions).toBe(1);
+      expect(reach(h, 0)).toMatchObject({ from: at(0), known: [{ value: 0 }] });
+
+      h.source.rejected = 0;
+      h.source.points = readings(0, 6_100).map((point, hour) => (hour === 0 || hour === 500 || hour === 1_050 ? { ...point, value: -1 } : point));
+      expect((await h.collect()).revisions).toBe(2);
+      h.source.points = readings(5_000, 6_100);
+      await h.collect();
+      expect(reach(h, 0)).toEqual({ from: null, known: [null] });
+    });
+
+    it("starts an index from a partial read past the window, and none from one within it", async () => {
+      const h = await series(readings(0, 5_000));
+      h.source.rejected = 1;
+      h.source.points = readings(4_000, 5_100);
+      expect((await h.collect()).revisions).toBe(100);
+      expect(reach(h, 50)).toEqual({ from: null, known: [null] });
+      h.source.points = readings(0, 5_100);
+      expect((await h.collect()).revisions).toBe(0);
+      expect(reach(h, 50)).toMatchObject({ from: at(0), known: [{ value: 50 }] });
+    });
+
     it("forgets what an attempt that failed had staged", async () => {
       const h = await series(readings(0, 6_000));
       h.source.points = [reading(0, -1), ...readings(1, 6_000)];

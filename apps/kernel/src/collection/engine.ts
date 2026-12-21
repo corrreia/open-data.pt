@@ -51,6 +51,7 @@ import {
   type KnownPoint,
   type OutboxClaim,
   type PointIdentity,
+  type PointIndexReach,
   type PointLookup,
   type ProductCommit,
   type StagedRecord,
@@ -695,6 +696,8 @@ class SeriesWorker implements ProductWorker {
   private readonly settled = new Map<string, KnownPoint>();
   /** Points that left the window, waiting to be staged for the index. */
   private evicted: PointItem[] = [];
+  /** The newest event time of the points that left the window. */
+  private newestEvicted: string | undefined;
   private readPast = false;
 
   constructor(private readonly base: WorkerBase) {}
@@ -822,27 +825,35 @@ class SeriesWorker implements ProductWorker {
         .map((point) => ({ seriesKey: point.seriesKey, eventTime: point.eventTime, hash: pointHash(point), value: point.value }));
       await this.base.ports.runner.stagePoints(this.base.plan.acquisitionId, this.base.header.productKey, staged);
     }
-    if (points.length > 0) this.readPast = true;
   }
 
   /**
    * What is left for the index once every point was read, and how far back
-   * it then reaches. Points that left the window and are older than anything
-   * the source returned are not coming back, so they are not indexed.
+   * the read went. Points that left the window and are older than anything a
+   * complete read returned are not coming back, so they are not indexed; after
+   * a partial read they may be among what is missing.
    */
-  private async finishIndex(dropped: PointItem[]): Promise<string | undefined> {
-    const from = this.readFrom;
-    if (from === undefined || !keepsChangeWindow(this.base)) return undefined;
+  private async finishIndex(dropped: PointItem[], complete: boolean): Promise<PointIndexReach | undefined> {
+    if (!keepsChangeWindow(this.base)) return undefined;
     await this.comparePast();
-    this.evicted = [...this.evicted, ...dropped].filter((point) => point.eventTime >= from);
+    for (const point of dropped) this.evict(point);
+    const from = this.readFrom;
+    if (complete) this.evicted = this.evicted.filter((point) => from !== undefined && point.eventTime >= from);
     await this.stageEvicted();
-    return this.readPast ? from : undefined;
+    if (from === undefined) return { from: null, complete };
+    const past = this.readPast || (this.newestEvicted !== undefined && this.newestEvicted >= from);
+    return { from: past ? from : null, complete };
+  }
+
+  private evict(point: PointItem): void {
+    this.evicted.push(point);
+    if (this.newestEvicted === undefined || point.eventTime > this.newestEvicted) this.newestEvicted = point.eventTime;
   }
 
   private trim(): void {
     const ordered = [...this.next.entries()].sort(([, a], [, b]) => byNewestPoint(a, b));
     const kept = ordered.slice(0, WINDOW.points);
-    if (keepsChangeWindow(this.base)) for (const [, point] of ordered.slice(WINDOW.points)) this.evicted.push(point);
+    if (keepsChangeWindow(this.base)) for (const [, point] of ordered.slice(WINDOW.points)) this.evict(point);
     this.next.clear();
     for (const [id, point] of kept) this.next.set(id, point);
   }
@@ -852,12 +863,12 @@ class SeriesWorker implements ProductWorker {
     const { base } = this;
     const ordered = [...this.next.values()].sort(byNewestPoint);
     const points = ordered.slice(0, WINDOW.points);
-    const indexedFrom = await this.finishIndex(ordered.slice(WINDOW.points));
+    const pointIndex = await this.finishIndex(ordered.slice(WINDOW.points), rules.completeness === "complete");
     const probe = nextEntry(base, rules, true);
     const changed = this.revisions > 0 || !this.previousWindow || metadataChanged(base.declared.previous, probe);
     const finished = (entry: ProductIndexEntry): FinishedProduct => {
       const commit: ProductCommit = { productKey: base.header.productKey, changed, entry, mode: "series" };
-      if (indexedFrom !== undefined) commit.indexedFrom = indexedFrom;
+      if (pointIndex) commit.pointIndex = pointIndex;
       return { commit, revisions: this.revisions };
     };
     if (!changed) return finished(nextEntry(base, rules, false));

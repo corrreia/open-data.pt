@@ -77,7 +77,7 @@ For a record product larger than 20,000 rows, the FeedRunner's SQLite table of e
 
 ## Point index
 
-For a series product whose source is read further back than the 5,000 points it serves, the FeedRunner's SQLite table of the hash and value of each point outside that window, back to the oldest event time the source returned and at most 100,000 points. It is what lets a correction to an old point be recorded. A product read within its window has none.
+For a series product whose source is read further back than the 5,000 points it serves, the FeedRunner's SQLite table of the hash and value of each point outside that window, back to the oldest event time the source returned and at most 100,000 points. It is what lets a correction to an old point be recorded. A partial read shows neither how far back the source goes nor what it left out, so it adds to the index without shortening it. A product read within its window has none.
 
 ## Chunk list
 
