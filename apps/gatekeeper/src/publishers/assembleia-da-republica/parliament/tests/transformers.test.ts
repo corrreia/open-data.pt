@@ -277,6 +277,27 @@ describe("Parliament streaming normalization", () => {
     await expect(run("petitions", data)).rejects.toThrow("legislature");
   });
 
+  it.each([
+    ["Audicoes", "hearings"],
+    ["Audiencias", "audiences"],
+    ["Debates", "debates"],
+    ["Deslocacoes", "visits"],
+    ["Eventos", "events"],
+  ])("skips an all-null row in %s, and still fails one that states no legislature or another one", async (section, key) => {
+    const withRow = (row: JsonObject) => {
+      const data = object(fixture("activities"));
+      const rows = array(data[section]);
+      return { ...data, [section]: [row, ...rows] };
+    };
+    const first = object(array(object(fixture("activities"))[section])[0]);
+    const placeholder = Object.fromEntries(Object.keys(first).map((name) => [name, null]));
+    const result = await run("activities", withRow(placeholder));
+    expect(result.records.get(key)).toHaveLength(array(object(fixture("activities"))[section]).length);
+    await expect(run("activities", withRow({}))).rejects.toThrow("legislature: none stated");
+    await expect(run("activities", withRow({ ...first, Legislatura: null }))).rejects.toThrow("legislature: none stated");
+    await expect(run("activities", withRow({ ...first, Legislatura: "XVI" }))).rejects.toThrow("legislature: XVI");
+  });
+
   it("fails malformed source dates and truncated documents rather than completing an authoritative snapshot", async () => {
     const data = array(fixture("petitions"));
     object(data[0]).PetDataEntrada = "2026-02-30";

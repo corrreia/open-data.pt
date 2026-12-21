@@ -28,6 +28,14 @@ private contacts are not republished.
 Public, no credentials. The legislature is part of each feed's configuration (`legislature: "XVII"`),
 so a new legislature is new feeds with new slugs, not a change to these.
 
+**Refused from most places since mid-December 2026.** The first refusals were on 15 December, and since
+the 18th most collections fail within one to three seconds, while a few still read: committees on the
+18th and 20th, petitions on the 21st. Checked on 21 December from a data centre in the United States:
+`www.parlamento.pt` answers `403` ("Access denied") for its home page, `robots.txt` and all seven
+directory pages, under our User-Agent and under a browser's alike. That a few collections pass suggests
+a rule about where a request comes from, as [SNIRH](apa.md) has, but no location has been confirmed.
+Parliament has to lift it; the feeds keep retrying.
+
 ## Quirks
 
 **Their download server sends no validators.** No ETag, no useful `Last-Modified`, so nothing tells us
@@ -44,3 +52,11 @@ declares `cpuMs: 120_000` and the feed a 600-second timeout and 32 MB of output.
 their group, and head counts only where Parliament gives them. Unanimous votes and some procedural
 committee votes carry no per-group detail at all, so their position lists are empty. That is the
 source, not a gap in the collection.
+
+**Rows without a legislature.** Between 17 and 21 December 2026 six collections of
+`parliament-activities-xvii-feed` got past the refusal and then broke off while being normalized. The
+one logged says why: after 399 hearings, a row "does not match the selected legislature". Their export
+leaves a row with every field null where a record is withdrawn; petitions had one before, and such rows
+are skipped in petitions and in every activity section. The December row itself was not seen, so that it
+was one of these is an inference. A row with content that states no legislature, or another, still fails
+the collection, and the log now says which.
