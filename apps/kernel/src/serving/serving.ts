@@ -3,7 +3,7 @@ import { asObject, asString, isJsonArray, isJsonNumber, isJsonObject, type Canon
 
 import type { ChunkObject } from "#/serving/chunks";
 import type { ProductDetail, ProductView } from "#/registry/registry";
-import { NotFoundError } from "#/api/errors";
+import { NotFoundError, StorageUnavailableError } from "#/api/errors";
 import type { Feed } from "#/registry/feed-model";
 import type { ChangesWindow, ObjectStore, SeriesChangesWindow, SeriesWindow } from "#/serving/object-store";
 import type { Vocabulary } from "#/registry/vocabulary";
@@ -70,8 +70,33 @@ export interface ProductCatalog {
   getProduct(slug: string): Promise<ProductDetail | undefined>;
 }
 
-/** A page never reads more than this many chunks, even when a filter rejects most rows. */
-const MAX_CHUNKS_PER_PAGE = 8;
+/**
+ * How much of a product one records page may read while a filter rejects its rows. A page reads
+ * on, chunk after chunk, until it has `limit` rows or the product ends, and stops early only here,
+ * with a cursor where it stopped.
+ *
+ * Eight chunks used to be the whole budget, and a filter on one municipality of the 234,768-row
+ * CRUS (about 115 chunks) answered eleven empty pages before its first row: clients and agents read
+ * an empty page as "no such records" and stopped. These numbers let a page cover such a product in
+ * one request, and still bound the request whatever the filter:
+ * - chunks: every chunk is one R2 read, a subrequest and a Class B operation. 256 is a fortieth of
+ *   the 10,000 subrequests a Workers Paid invocation may make
+ *   (https://developers.cloudflare.com/workers/platform/limits/#subrequests).
+ * - chars: parsing chunk text is the CPU a page spends, and its wall time. 256 Mi characters is
+ *   more than the whole CRUS (some 160 million), or about 128 of the largest chunks
+ *   (CHUNK_LIMITS.maxChars): a second or two of JSON parsing against the kernel's 120,000 ms CPU
+ *   limit (wrangler.jsonc).
+ * Memory does not grow with the budget: rows that fail the filter are dropped as each chunk is
+ * read, and only READ_AHEAD chunks' text is held besides the one being filtered.
+ */
+export const RECORD_SCAN_BUDGET = { chunks: 256, chars: 256 * 1024 * 1024 } as const;
+
+/**
+ * Chunks a filtered page keeps in flight once it has read past its first: R2 latency, not parsing,
+ * is most of a chunk's cost, so a scan of a hundred chunks takes about a quarter of the time. At most
+ * this many reads are wasted when the page fills; an unfiltered page never reads ahead.
+ */
+const READ_AHEAD = 4;
 
 /**
  * Public reads. A request looks its product up once, in the Registry, which
@@ -94,9 +119,9 @@ export class Serving {
   }
 
   /**
-   * One page of records. Filters are applied while reading chunks, and a page
-   * still reads at most MAX_CHUNKS_PER_PAGE chunks, so a selective filter can
-   * return fewer rows than asked together with a cursor to continue.
+   * One page of records. Filters are applied while reading chunks, and a page reads on past chunks
+   * with no match until it has `limit` rows or the product ends. Only a page that spends its
+   * RECORD_SCAN_BUDGET first comes back short, or empty, with a cursor to continue from.
    */
   async records(product: ProductDetail, input: RecordQuery): Promise<RecordPage> {
     const matches = rowMatcher(product.schema, input.filters);
@@ -106,13 +131,30 @@ export class Serving {
     if (cursor && cursor.version !== product.version) {
       throw new InvalidQueryError(`cursor belongs to version ${cursor.version}, and the product is now at version ${product.version}; start again without a cursor`);
     }
+    const filtered = matches !== undefined || input.validAt !== undefined;
     const data: JsonObject[] = [];
-    let chunk = cursor?.chunk ?? 0;
+    const first = cursor?.chunk ?? 0;
+    const end = Math.min(chunks.length, first + RECORD_SCAN_BUDGET.chunks);
+    const reads = new Map<number, Promise<string>>();
+    const read = (index: number) => {
+      let text = reads.get(index);
+      if (!text) {
+        text = this.chunkText(chunks[index]!.key);
+        // A read ahead that the page never reaches must not fail the request unseen; the one awaited still throws.
+        void text.catch(() => undefined);
+        reads.set(index, text);
+      }
+      return text;
+    };
+    let chunk = first;
     let offset = cursor?.offset ?? 0;
-    let reads = 0;
-    while (chunk < chunks.length && data.length < input.limit && reads < MAX_CHUNKS_PER_PAGE) {
-      const rows = await this.chunkRows(chunks[chunk]!.key);
-      reads += 1;
+    let chars = 0;
+    while (chunk < end && data.length < input.limit && chars < RECORD_SCAN_BUDGET.chars) {
+      if (filtered && chunk > first) for (let ahead = chunk + 1; ahead < Math.min(end, chunk + 1 + READ_AHEAD); ahead += 1) void read(ahead);
+      const text = await read(chunk);
+      reads.delete(chunk);
+      chars += text.length;
+      const rows = chunkRowsOf(text);
       while (offset < rows.length && data.length < input.limit) {
         const { _hash: _h, ...record } = rows[offset]!;
         offset += 1;
@@ -133,7 +175,8 @@ export class Serving {
   async changes(product: ProductDetail, input: ChangeQuery) {
     if (!product.changesKey) return [];
     const window = await this.objects.read<ChangesWindow>(product.changesKey);
-    let changes = window?.changes ?? [];
+    if (!window) throw new StorageUnavailableError("The selected changes object is unavailable; retry shortly");
+    let changes = window.changes;
     const knownAt = input.knownAt;
     if (knownAt) changes = changes.filter((change) => instant(change.observedAt) <= instant(knownAt));
     return changes.slice(0, input.limit);
@@ -142,13 +185,15 @@ export class Serving {
   async series(product: ProductDetail, input: SeriesQuery) {
     if (!product.seriesKey) return [];
     const window = await this.objects.read<SeriesWindow>(product.seriesKey);
-    return filterPoints(window?.points ?? [], input).slice(0, input.limit);
+    if (!window) throw new StorageUnavailableError("The selected series object is unavailable; retry shortly");
+    return filterPoints(window.points, input).slice(0, input.limit);
   }
 
   async seriesChanges(product: ProductDetail, input: SeriesQuery) {
     if (!product.seriesChangesKey) return [];
     const window = await this.objects.read<SeriesChangesWindow>(product.seriesChangesKey);
-    return filterPoints(window?.changes ?? [], input).slice(0, input.limit);
+    if (!window) throw new StorageUnavailableError("The selected series changes object is unavailable; retry shortly");
+    return filterPoints(window.changes, input).slice(0, input.limit);
   }
 
   /**
@@ -157,6 +202,7 @@ export class Serving {
    * known at the end, so `numberMatched` is left out.
    */
   async allRecords(product: ProductDetail, filters?: RowFilters): Promise<ReadableStream<Uint8Array>> {
+    await this.ensureChunks(product);
     const matches = rowMatcher(product.schema, filters);
     const matched = matches ? "" : `"numberMatched":${servedRows(product)},`;
     return this.streamRows(
@@ -181,6 +227,7 @@ export class Serving {
     const latitudeField = product.schema.fields.find((field) => field.type === "latitude")?.name;
     const longitudeField = product.schema.fields.find((field) => field.type === "longitude")?.name;
     if (!geometryField && !(latitudeField && longitudeField)) throw new NotFoundError("Product has no geometry or coordinate fields");
+    await this.ensureChunks(product);
     const matches = rowMatcher(product.schema, filters);
     // Filtered, the number of matching features is only known at the end.
     const matched = matches ? "" : `"numberMatched":${servedRows(product)},`;
@@ -240,7 +287,10 @@ export class Serving {
       const publisher = vocabulary.publisherRef(key, origin);
       return { "@type": "foaf:Agent", "foaf:name": publisher.name, "foaf:homepage": publisher.url, "foaf:depiction": publisher.logo };
     };
-    const products = await this.listProducts();
+    const views = await this.catalog.listProducts();
+    // Record products are also one Parquet file each; a series is not.
+    const records = new Set(views.filter((view) => view.kind === "record").map((view) => view.slug));
+    const products = views.map(publicProduct);
     return {
       "@context": { dcat: "http://www.w3.org/ns/dcat#", dct: "http://purl.org/dc/terms/", prov: "http://www.w3.org/ns/prov#", foaf: "http://xmlns.com/foaf/0.1/" },
       "@id": `${origin}/api/catalog.dcat.json`,
@@ -261,17 +311,47 @@ export class Serving {
           "dct:provenance": feed ? `Generated from ${feed.title} through the ${feed.library} library` : undefined,
           "dcat:distribution": [
             { "@type": "dcat:Distribution", "dct:format": "application/json", "dcat:accessURL": `${origin}/api/products/${encodeURIComponent(product.slug)}/${endpoint}` },
+            ...(records.has(product.slug)
+              ? [
+                  {
+                    "@type": "dcat:Distribution",
+                    "dct:format": "application/vnd.apache.parquet",
+                    "dcat:mediaType": "https://www.iana.org/assignments/media-types/application/vnd.apache.parquet",
+                    "dcat:downloadURL": `${origin}/api/products/${encodeURIComponent(product.slug)}.parquet`,
+                  },
+                ]
+              : []),
           ],
         };
       }),
     };
   }
 
-  private async chunkRows(key: string): Promise<JsonObject[]> {
-    const chunk = await this.objects.read<ChunkObject>(key);
-    if (!chunk) throw new NotFoundError("A chunk of this product is missing; retry shortly");
-    return chunk.rows;
+  /**
+   * A streamed response cannot change its status after its first bytes. Check
+   * each selected object without materializing it, so absence is a 503 rather
+   * than a truncated 200 and preflight memory stays bounded.
+   */
+  private async ensureChunks(product: ProductDetail): Promise<void> {
+    for (const chunk of product.chunks ?? []) {
+      if (!(await this.objects.exists(chunk.key))) throw new StorageUnavailableError("A selected chunk of this product is unavailable; retry shortly");
+    }
   }
+
+  private async chunkRows(key: string): Promise<JsonObject[]> {
+    return chunkRowsOf(await this.chunkText(key));
+  }
+
+  private async chunkText(key: string): Promise<string> {
+    const text = await this.objects.readText(key);
+    if (text === undefined) throw new StorageUnavailableError("A selected chunk of this product is unavailable; retry shortly");
+    return text;
+  }
+}
+
+function chunkRowsOf(text: string): JsonObject[] {
+  // SAFETY: chunk objects are written only by writeChunk, as `{"rows":[...]}` of JSON objects.
+  return (JSON.parse(text) as ChunkObject).rows;
 }
 
 /**

@@ -2,17 +2,16 @@ import { Badge, Breadcrumbs, Button, LayerCard, Link, Loader, Tabs, Tooltip } fr
 import { ArrowClockwiseIcon, ArrowRightIcon, CheckCircleIcon, CircleNotchIcon, ClockIcon, CompassIcon, MinusCircleIcon, XCircleIcon, type Icon } from "@phosphor-icons/react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Countdown, ErrorNote, Eyebrow, Kv, PageHead, RelativeTime, RoleBadge, ToneBadge, bodyRows, cardRows } from "../components/common";
-import { mountPage } from "../components/mount";
 import { ChangesView, CorrectionsView, EventHistoryView } from "../components/product/HistoryViews";
 import { SchemaView } from "../components/product/SchemaView";
 import { RecordsView } from "../components/product/RecordsView";
 import { ChunkBoundary } from "../components/ChunkBoundary";
-import { Shell } from "../components/Shell";
 import { ApiError, apiGet, productPath } from "../lib/api";
 import { PublisherMark } from "../components/PublisherMark";
 import { ROLE, freshness, licenceHref, openableUrl, publisherHref, throughOf } from "../lib/catalog";
 import { fmt } from "../lib/format";
 import { localHref } from "../lib/locale";
+import { navigate, replaceAddress } from "../lib/navigation";
 import { newIssue } from "../lib/project";
 import { invalidate, useQuery } from "../lib/query";
 import type { Acquisition, AcquisitionStatus, Feed, Product } from "../lib/types";
@@ -22,8 +21,6 @@ import { LOADING, PRODUCT } from "../text/product";
 const MapView = lazy(() => import("../components/product/MapView"));
 const SeriesView = lazy(() => import("../components/product/SeriesView"));
 const ApiView = lazy(() => import("../components/product/ApiView"));
-
-const slug = new URLSearchParams(window.location.search).get("slug");
 
 interface RunLook {
   icon: Icon;
@@ -74,6 +71,8 @@ function Description({ text }: { text: string }) {
 }
 
 function ProductPage() {
+  // Read as the page opens: the same page shows another dataset once a link changes the address.
+  const [slug] = useState(() => new URLSearchParams(window.location.search).get("slug"));
   const product = useQuery(slug ? `product:${slug}` : null, () => apiGet<Product>(productPath(slug ?? "")));
   const feedId = product.data?.feedId;
   const feed = useQuery(feedId ? `feed:${feedId}` : null, () => apiGet<{ data: Feed }>(`/api/feeds/${encodeURIComponent(feedId ?? "")}`).then((result) => result.data));
@@ -84,7 +83,7 @@ function ProductPage() {
   const [tab, setTab] = useState<string | undefined>(() => window.location.hash.slice(1) || undefined);
   const openTab = (value: string) => {
     setTab(value);
-    history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${value}`);
+    replaceAddress(`${window.location.pathname}${window.location.search}#${value}`);
   };
   const [refreshKey, setRefreshKey] = useState(0);
   const version = useRef<number | undefined>(undefined);
@@ -139,32 +138,32 @@ function ProductPage() {
   if (missing) {
     document.title = PRODUCT.notFoundTitle;
     return (
-      <Shell section="product">
+      <>
         <PageHead eyebrow={PRODUCT.eyebrow} title={slug ? PRODUCT.noDatasetHere : PRODUCT.noDatasetChosen}>
           {slug ? PRODUCT.nothingNamed(slug) : PRODUCT.chooseOne}
         </PageHead>
         <div>
-          <Button variant="primary" icon={<CompassIcon />} onClick={() => window.location.assign(localHref("/catalog/"))}>
+          <Button variant="primary" icon={<CompassIcon />} onClick={() => navigate(localHref("/catalog/"))}>
             {PRODUCT.openCatalog}
           </Button>
         </div>
-      </Shell>
+      </>
     );
   }
   if (product.error) {
     document.title = PRODUCT.unavailableTitle;
     return (
-      <Shell section="product">
+      <>
         <PageHead eyebrow={PRODUCT.eyebrow} title={PRODUCT.couldNotLoad} />
         <ErrorNote error={product.error} what={PRODUCT.theDataset} onRetry={() => void product.refetch()} />
-      </Shell>
+      </>
     );
   }
   if (!data) {
     return (
-      <Shell section="product">
+      <>
         <Pending />
-      </Shell>
+      </>
     );
   }
 
@@ -176,7 +175,7 @@ function ProductPage() {
   const source = openableUrl(feed.data?.sourceUrl);
 
   return (
-    <Shell section="product">
+    <>
       <header className="grid gap-4 pt-2">
         <Breadcrumbs size="sm">
           <Breadcrumbs.Link href={localHref("/catalog/")}>{PRODUCT.catalog}</Breadcrumbs.Link>
@@ -430,7 +429,7 @@ function ProductPage() {
           </Step>
         </ol>
       </section>
-    </Shell>
+    </>
   );
 }
 
@@ -458,4 +457,4 @@ function Step({ n, label, title, last = false, children }: { n: number; label: s
   );
 }
 
-mountPage(<ProductPage />);
+export default ProductPage;

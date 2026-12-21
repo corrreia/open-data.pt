@@ -15,6 +15,7 @@ export const FEED = defineFeed(OGC_DEPLOYMENT, {
     host: DGT_HOST,
     collection: "srup_rede_viaria",
     geometry: "include",
+    cursorField: "fid",
     pageSize: "97",
     maxPages: "35",
   },

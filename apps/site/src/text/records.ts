@@ -56,6 +56,7 @@ export const RECORDS = inLocale({
     footerAll: (count: string) => `All ${count} records`,
     footerFirst: (shown: string, total: string) => `First ${shown} of ${total} records`,
     selectRow: "select a row for every field",
+    parquet: "Every current record as one Parquet file",
   },
   pt: {
     loadingAll: (count: string) => `A carregar todos os ${count} registos…`,
@@ -74,6 +75,7 @@ export const RECORDS = inLocale({
     footerAll: (count: string) => `Todos os ${count} registos`,
     footerFirst: (shown: string, total: string) => `Primeiros ${shown} de ${total} registos`,
     selectRow: "escolha uma linha para ver todos os campos",
+    parquet: "Todos os registos atuais num só ficheiro Parquet",
   },
 });
 

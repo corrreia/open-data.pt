@@ -65,11 +65,13 @@ export const runFromAcquisition = (acquisition: Acquisition): RunRow => ({
   error: acquisition.error,
 });
 
-/** Scheduled runs are the norm; only a manual run or a history backfill is worth naming. */
-export const triggerKind = (trigger: string): "manual" | "history" | "schedule" => (trigger === "manual" ? "manual" : trigger === "history" ? "history" : "schedule");
+const TRIGGERS = new Map<string, string>(Object.entries(OPERATIONS.trigger));
 
-/** The trigger in the page's words. */
-export const triggerLabel = (trigger: string) => OPERATIONS.trigger[triggerKind(trigger)];
+/** Scheduled runs are the norm; any other is worth naming in the live log. */
+export const isScheduled = (trigger: string) => trigger === "scheduled";
+
+/** The trigger in the page's words; one the site has no word for reads as the kernel names it. */
+export const triggerLabel = (trigger: string) => TRIGGERS.get(trigger) ?? trigger;
 
 /** What a run left behind, in a few words. */
 export function runOutcome(run: RunRow) {

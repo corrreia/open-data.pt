@@ -8,8 +8,8 @@
  */
 import { UNSTATED_LICENCE, type JsonObject, type JsonValue } from "@open-data-pt/contract";
 import type { SiteHost } from "#/pages/discovery";
-import { topicName, type Feed as CatalogFeed, type Product as CatalogProduct, type Term } from "@open-data-pt/api";
-import { every, pagePath, read, readIfFound } from "#/pages/markdown";
+import { pagePath, sitePageAt, topicName, type Feed as CatalogFeed, type Product as CatalogProduct, type Term } from "@open-data-pt/api";
+import { every, read, readIfFound } from "#/pages/markdown";
 
 const SITE_NAME = "open-data.pt";
 
@@ -35,14 +35,12 @@ const LANGUAGE_TAG = { en: "en", pt: "pt-PT" } satisfies { [language in Language
 const OG_LOCALE = { en: "en_GB", pt: "pt_PT" } satisfies { [language in Language]: string };
 
 /**
- * The words of the head that are not the page's own. A page file carries its English title and
- * description; a Portuguese page takes them from here.
+ * The words of the head that are not a page's own title and description, which the site's list of
+ * pages carries in both languages (`SITE_PAGES`).
  */
 interface HeadWords {
   homeHeading: string;
-  /** Each page's title and description, by path; English pages read theirs from the file. */
-  pages: Map<string, { title: string; description: string }>;
-  /** What the page says without JavaScript, when it says it in another language than the file. */
+  /** What the page says without JavaScript, when it says it in another language than the shell. */
   noscript: string;
   source: (publisher: string) => string;
   publisher: (name: string) => string;
@@ -55,7 +53,6 @@ interface HeadWords {
 const WORDS = {
   en: {
     homeHeading: "Public data from Portugal, in one place",
-    pages: new Map<string, { title: string; description: string }>(),
     noscript: "",
     source: (publisher: string) => `From ${publisher}, as free JSON with no key.`,
     publisher: (name: string) => `Public data that ${name} publishes, collected by open-data.pt and served as free JSON with no key.`,
@@ -66,53 +63,6 @@ const WORDS = {
   },
   pt: {
     homeHeading: "Dados públicos de Portugal, num só lugar",
-    pages: new Map([
-      [
-        "/",
-        { title: "open-data.pt", description: "Dados públicos portugueses, das instituições que os publicam, reunidos num só lugar e servidos por uma API gratuita e sem chave." },
-      ],
-      [
-        "/catalog/",
-        {
-          title: "Catálogo",
-          description: "Todos os conjuntos de dados que o open-data.pt recolhe, filtráveis por tema, entidade publicadora, tipo de dados, frequência de atualização e formato.",
-        },
-      ],
-      ["/publisher/", { title: "Entidades publicadoras", description: "As instituições e os operadores cujos dados públicos o open-data.pt recolhe, e o que cada um publica." }],
-      [
-        "/licence/",
-        {
-          title: "Licenças",
-          description: "Os termos em que cada conjunto de dados do open-data.pt é servido, tal como a entidade publicadora os declara, e todos os conjuntos de dados em cada um.",
-        },
-      ],
-      ["/product/", { title: "Conjunto de dados", description: "Uma tabela de dados do open-data.pt: os registos, o mapa ou o gráfico, o esquema, o histórico e a origem." }],
-      ["/start/", { title: "Começar", description: "Como usar o open-data.pt: uma API JSON gratuita e sem chave sobre dados públicos portugueses." }],
-      ["/status/", { title: "Estado", description: "O histórico horário da recolha dos conjuntos de dados do open-data.pt nos últimos 3 dias." }],
-      [
-        "/analytics/",
-        {
-          title: "Estatísticas",
-          description: "Como o open-data.pt é usado: pedidos ao site, à API e ao servidor MCP, por cliente, conjunto de dados e país. Sem cookies e sem endereços IP.",
-        },
-      ],
-      ["/operations/", { title: "Operações", description: "Todas as fontes, todas as recolhas, as regras que seguem e os recursos que o open-data.pt consome." }],
-      [
-        "/contribute/",
-        {
-          title: "Contribuir",
-          description: "Como ajudar o open-data.pt: sugerir uma fonte, acrescentar um conjunto de dados ou avisar de um que esteja avariado. O código é aberto.",
-        },
-      ],
-      [
-        "/aup/",
-        {
-          title: "Utilização aceitável",
-          description:
-            "O que pode fazer com os dados que o open-data.pt republica, o que pedimos a quem usa a API e como uma entidade publicadora nos contacta para corrigir uma licença ou pedir a remoção.",
-        },
-      ],
-    ]),
     noscript: 'O open-data.pt precisa de JavaScript para as suas páginas. A API funciona sem ele: <a href="/api/products">/api/products</a>.',
     source: (publisher: string) => `Publicado por ${publisher}, em JSON gratuito e sem chave.`,
     publisher: (name: string) => `Dados públicos publicados por ${name}, recolhidos pelo open-data.pt e servidos em JSON gratuito e sem chave.`,
@@ -159,18 +109,17 @@ interface Named {
 }
 
 /**
- * The page's HTML with its title, description, canonical link, links to the page in each language,
- * Open Graph and X card tags, and structured data set for this URL. A Portuguese page (/pt/…) also
- * gets its language and its Portuguese words.
+ * The site's one HTML shell, made this URL's page: its title, description, canonical link, links to
+ * the page in each language, Open Graph and X card tags, and structured data. A Portuguese page
+ * (/pt/…) also gets its language and its Portuguese words.
  */
 export async function withPageMeta(html: string, url: URL, host: SiteHost): Promise<string> {
   const language = languageOf(url.pathname);
   const path = pagePath(englishPath(url.pathname));
   const words = WORDS[language];
-  const own = words.pages.get(path);
-  const title = own ? (path === "/" ? own.title : `${own.title} · ${SITE_NAME}`) : decode(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? SITE_NAME);
-  const description = own?.description ?? decode(/<meta name="description" content="([^"]*)"/.exec(html)?.[1] ?? "");
-  const meta = await pageMeta(url, path, language, title, description, host);
+  const page = sitePageAt(path);
+  const own = language === "pt" ? page?.pt : page;
+  const meta = await pageMeta(url, path, language, own?.title ?? SITE_NAME, own?.description ?? "", host);
   // Replacer functions, so a "$" in a product's title is text, not a replacement pattern.
   const rewritten = html
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escape(meta.title)}</title>`)
@@ -255,6 +204,7 @@ function dataset(product: CatalogProduct, feed: CatalogFeed | undefined, canonic
   const downloads: JsonObject[] = [
     { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: product.role === "time-series" ? `${api}/series?limit=1000` : `${api}/records/all` },
     ...(geographic ? [{ "@type": "DataDownload", encodingFormat: "application/geo+json", contentUrl: `${api}.geojson` }] : []),
+    ...(product.role === "time-series" ? [] : [{ "@type": "DataDownload", encodingFormat: "application/vnd.apache.parquet", contentUrl: `${api}.parquet` }]),
   ];
   const variables = product.schema.fields.slice(0, MAX_VARIABLES).map((field) => {
     const variable: JsonObject = { "@type": "PropertyValue", name: field.name };
@@ -337,4 +287,3 @@ function headTags(meta: PageMeta, origin: string): string {
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-const decode = (text: string) => text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");

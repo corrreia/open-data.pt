@@ -87,7 +87,7 @@ export const SERIES = inLocale({
     unitGroup: "Unidade",
     noUnit: "Sem unidade",
     loadingShort: "A carregar",
-    pointsIn: (points: string, series: string) => `${points} pontos em ${series} séries`,
+    pointsIn: (points: string, series: string) => `${points} ${points === "1" ? "ponto" : "pontos"} em ${series} ${series === "1" ? "série" : "séries"}`,
     since: (date: string) => `desde ${date}`,
     loadingSpan: "A carregar este período…",
     nothingInSpan: "Nada neste período",

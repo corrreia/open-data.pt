@@ -2,8 +2,6 @@ import { LayerCard, LinkButton } from "@cloudflare/kumo";
 import { BugIcon, LightbulbIcon, PlusCircleIcon, StackIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { PageHead, SectionHead, bodyRows, cardRows } from "../components/common";
-import { mountPage } from "../components/mount";
-import { Shell } from "../components/Shell";
 import { CONTRIBUTING, REPOSITORY, newIssue } from "../lib/project";
 import { CONTRIBUTE, type WayText } from "../text/contribute";
 
@@ -25,7 +23,7 @@ const WAYS: Way[] = [
 
 function Contribute() {
   return (
-    <Shell section="contribute">
+    <>
       <PageHead eyebrow={CONTRIBUTE.eyebrow} title={CONTRIBUTE.title}>
         {CONTRIBUTE.intro}
       </PageHead>
@@ -89,8 +87,8 @@ function Contribute() {
           )}
         </p>
       </section>
-    </Shell>
+    </>
   );
 }
 
-mountPage(<Contribute />);
+export default Contribute;

@@ -1,5 +1,8 @@
+import { API_ROUTES, AcquisitionSchema, CoverageSchema, FeedSchema, HistoryPageSchema, ProblemSchema, ProductSchema } from "@open-data-pt/api";
+import { z } from "zod";
+
 export function openApiDocument(origin: string) {
-  return {
+  const document = {
     openapi: "3.1.0",
     info: {
       title: "open-data.pt API",
@@ -29,9 +32,9 @@ export function openApiDocument(origin: string) {
       {
         name: "Products",
         description: [
-          "Read a product's current rows or points, and its past. `/records`, `/records/all` and the GeoJSON export filter with `where` and `bbox`; `/series` serves a time-series product's recent window.",
+          "Read a product's current rows or points, and its past. `/records`, `/records/all` and the GeoJSON export filter with `where` and `bbox`; `{slug}.parquet` is every current record as one Parquet file; `/series` serves a time-series product's recent window.",
           "",
-          "History is queryable. `/events` and `/series/range` answer what was true over an event-time window, as known now or at any past `knownAt`; `/changes/range` and `/series/changes/range` list every revision the platform learned over a knowledge-time window, corrections included. A window is at most 366 days, pages follow deterministic cursors, and every answer states its freshness and its coverage, including when the lake begins. Arbitrary SQL is not exposed.",
+          "History is queryable. `/events` and `/series/range` answer what was true over an event-time window, as known now or at any past `knownAt`; `/changes/range` and `/series/changes/range` list every revision the platform learned over a knowledge-time window, corrections included. A window is at most 366 days. A cursor is valid only for the endpoint, product, window, filters and snapshot that issued it; if it is rejected, restart from the first page. Every answer states its freshness and its coverage, including when the lake begins. Arbitrary SQL is not exposed.",
           "",
           "A window that ended more than an hour ago is cached for a day; everything else for 10 to 300 seconds, a quarter of the feed's cadence.",
         ].join("\n"),
@@ -68,7 +71,7 @@ export function openApiDocument(origin: string) {
           tags: ["Platform"],
           summary: "How open-data.pt is used: requests to the site, the API and the MCP server, by client, route, dataset and country",
           description:
-            "Counts from Cloudflare Workers Analytics Engine, one data point per request, kept for 90 days. No IP address, cookie or visitor identifier is recorded. `surface` is `web` (pages), `api` (API requests from outside this site), `mcp` (MCP messages), `mcp-read` (API reads made by MCP code runs), `docs` (the API reference and OpenAPI document) or `discovery` (sitemap and .well-known documents). Clients are classified by User-Agent into `browser`, `library`, `ai-agent`, `crawler` and `unknown`. The API reads this site's own pages make are not counted, since the page view already is. Cached for 30 minutes.",
+            "Counts from Cloudflare Workers Analytics Engine, one data point per request, kept for 90 days. No IP address, cookie or visitor identifier is recorded. `surface` is `web` (pages), `api` (API requests from outside this site), `mcp` (MCP messages), `mcp-read` (API reads made by MCP code runs), `ask` (model steps of this site's own agent), `ask-read` (API reads made by that agent's code), `docs` (the API reference and OpenAPI document) or `discovery` (sitemap and .well-known documents). Clients are classified by User-Agent into `browser`, `library`, `ai-agent`, `crawler` and `unknown`. The API reads this site's own pages make are not counted, since the page view already is, except the agent's. Cached for 30 minutes.",
           parameters: [
             {
               name: "days",
@@ -81,7 +84,7 @@ export function openApiDocument(origin: string) {
           responses: {
             "200": jsonResponse("Request counts over the window", {
               type: "object",
-              required: ["days", "resolution", "from", "to", "retentionDays", "timeline", "clients", "routes", "subjects", "countries", "referrers", "outcomes", "mcp"],
+              required: ["days", "resolution", "from", "to", "retentionDays", "timeline", "clients", "routes", "subjects", "countries", "referrers", "outcomes", "mcp", "ask"],
               properties: {
                 days: { type: "integer" },
                 resolution: { type: "string", enum: ["hour", "day"] },
@@ -111,6 +114,11 @@ export function openApiDocument(origin: string) {
                 mcp: countsOf({
                   call: { type: "string", description: "JSON-RPC method, with the tool for tools/call." },
                   client: { type: "string", description: "The MCP client's own name, on initialize." },
+                }),
+                ask: countsOf({
+                  turn: { type: "string", enum: ["question", "step"], description: "`question` begins one; `step` is a model call after tool results." },
+                  model: { type: "string", description: "The Workers AI model asked, on the visitor's own account." },
+                  status: { type: "string", description: "The answer's status class, such as 2xx, 4xx or 429." },
                 }),
               },
             }),
@@ -245,6 +253,33 @@ export function openApiDocument(origin: string) {
           },
         },
       },
+      "/api/products/{slug}.parquet": {
+        get: {
+          operationId: "getProductParquet",
+          tags: ["Products"],
+          summary: "Download every current record of a product as one Parquet file",
+          description: [
+            "The product's current version as Apache Parquet: an `id` column, then one column per schema field, then the row's clocks (`_event_time`, `_valid_from`, `_valid_to`, `_source_published_at`, `_source_sequence`, `_observed_at`).",
+            "Numbers, latitudes and longitudes are DOUBLE, booleans BOOLEAN, dates DATE, date-times UTC TIMESTAMP (milliseconds), categories dictionary-encoded strings, JSON fields JSON text, and every other field a string. A value that is not of its field's type is left null and counted in the `dropped_values` metadata entry.",
+            "A `geometry` field is WKB described by GeoParquet 1.1 `geo` metadata (lon/lat, OGC:CRS84), so DuckDB, GDAL/QGIS and GeoPandas read it as geometry.",
+            "The file's key-value metadata carries `product`, `title`, `version`, `updated_at`, `licence`, `licence_id`, `licence_url`, `attribution`, `publisher`, `publisher_url`, `source` and `api`.",
+            "The first request for a version writes the file; later ones read it, and byte ranges are served (`Accept-Ranges: bytes`), so DuckDB can read it over HTTP. A `time-series` product has no file: read it with `/series` or its summaries. Counts against the stricter rate limit.",
+          ].join("\n\n"),
+          parameters: [pathParameter("slug", "Stable product slug")],
+          responses: {
+            "200": {
+              description: "The whole Parquet file",
+              headers: { ETag: { description: "Changes with the product version and its terms", schema: { type: "string" } } },
+              content: { "application/vnd.apache.parquet": { schema: { type: "string", format: "binary" } } },
+            },
+            "206": { description: "The byte range asked for with `Range`", content: { "application/vnd.apache.parquet": { schema: { type: "string", format: "binary" } } } },
+            "404": responseRef("NotFound"),
+            "413": responseRef("TooLarge"),
+            "416": { description: "The range starts past the end of the file" },
+            ...reads(),
+          },
+        },
+      },
       "/api/products/{slug}/records/all": {
         get: {
           operationId: "listAllProductRecords",
@@ -270,11 +305,14 @@ export function openApiDocument(origin: string) {
           tags: ["Products"],
           summary: "Read the current reference, state, summary, or event records",
           description:
-            "A page reads a bounded number of chunks. With a selective filter a page can hold fewer rows than `limit`, or none, and still carry `nextCursor`; follow it until it is absent.",
+            "A cursor belongs to the exact product version that issued it. If the product updates before the next page, the API answers 400 and the walk must restart without a cursor; this prevents pages from silently mixing versions. A filtered page (`where`, `bbox` or `validAt`) reads on through the product until it holds `limit` rows or the product ends, up to a bounded amount of work per request. A page that reaches that bound before it fills comes back with fewer rows than `limit`, or with none, and still carries `nextCursor`: an empty `data` with a `nextCursor` is not the end and does not mean nothing matches. Follow `nextCursor` until it is absent. Filtered pages count against the stricter rate limit.",
           parameters: [
             pathParameter("slug", "Stable product slug"),
             integerParameter("limit", 50, 1, 500),
-            queryParameter("cursor", "Opaque continuation key from the previous response."),
+            queryParameter(
+              "cursor",
+              "Opaque continuation key from the previous response's `nextCursor`. A filtered page can be short or empty and still carry one; keep following it until a response has none.",
+            ),
             timeParameter("validAt", "Only records valid at this RFC 3339 time."),
             whereParameter(),
             bboxParameter(),
@@ -354,7 +392,7 @@ export function openApiDocument(origin: string) {
         get: {
           operationId: "listProductChangeRange",
           tags: ["Products"],
-          summary: "Read every revision ingested in a knowledge-time window, newest first",
+          summary: "Read every revision learned in a knowledge-time window, newest first",
           description: "Record products return record revisions. Time-series products return point revisions, as `/series/changes/range` does, and accept `seriesKey`.",
           parameters: [
             ...historyWindow("knowledge-time"),
@@ -389,7 +427,7 @@ export function openApiDocument(origin: string) {
         get: {
           operationId: "listProductSeriesChangeRange",
           tags: ["Products"],
-          summary: "Read every point revision ingested in a knowledge-time window: new points and corrections, newest first",
+          summary: "Read every point revision learned in a knowledge-time window: new points and corrections, newest first",
           parameters: [
             ...historyWindow("knowledge-time"),
             queryParameter("seriesKey", "Optional series key."),
@@ -779,6 +817,7 @@ export function openApiDocument(origin: string) {
       responses: {
         BadRequest: problemResponse("An invalid or unknown query parameter"),
         NotFound: problemResponse("No such product or feed, or it is not public"),
+        TooLarge: problemResponse("The product is too large to write as one file in one request; read it as JSON from /records/all"),
         TooManyRequests: problemResponse("Too many uncached requests from this client, or every history query slot is busy", {
           "Retry-After": { description: "Seconds to wait", schema: { type: "integer" } },
         }),
@@ -788,10 +827,77 @@ export function openApiDocument(origin: string) {
           { "X-Request-Id": { description: "Quote it when reporting the failure", schema: { type: "string" } } },
         ),
         HistoryUnavailable: problemResponse("History queries are not enabled on this deployment"),
+        StorageUnavailable: problemResponse("Selected internal storage is temporarily unavailable; retry after Retry-After", {
+          "Retry-After": { description: "Seconds to wait", schema: { type: "integer" } },
+        }),
         AnalyticsUnavailable: problemResponse("Usage analytics are not enabled on this deployment (503), or Analytics Engine did not answer (502)"),
       },
     },
-  } as const;
+  };
+  // SAFETY: the literal above is the OpenAPI structure MutableOpenApi describes; the helper only replaces route metadata,
+  // query bounds and schemas on paths that the literal already declares.
+  applyRouteContract(document as MutableOpenApi);
+  return document;
+}
+
+interface MutableOpenApiParameter {
+  name: string;
+  in: string;
+  required: boolean;
+  schema: SchemaObject;
+}
+
+interface MutableOpenApiOperation {
+  operationId: string;
+  tags: string[];
+  summary: string;
+  parameters: MutableOpenApiParameter[];
+  responses: Record<string, { content?: Record<string, { schema: SchemaObject }> }>;
+}
+
+interface MutableOpenApi {
+  paths: Record<string, { get: MutableOpenApiOperation }>;
+  components: { schemas: Record<string, SchemaObject> };
+}
+
+/** Route guards, response validation and the generated document share one route table. */
+function applyRouteContract(document: MutableOpenApi): void {
+  for (const route of API_ROUTES) {
+    const item = document.paths[route.path];
+    if (!item) throw new Error(`OpenAPI has no path for ${route.path}`);
+    item.get.operationId = route.openapi.operationId;
+    item.get.tags = [...route.openapi.tags];
+    item.get.summary = route.openapi.summary;
+    const pathParameters = item.get.parameters.filter((parameter) => parameter.in !== "query");
+    const queryParameters = route.query.map((definition) => {
+      const parameter = item.get.parameters.find((candidate) => candidate.in === "query" && candidate.name === definition.name);
+      if (!parameter) throw new Error(`OpenAPI ${route.path} has no ${definition.name} query parameter`);
+      let integerSchema: SchemaObject | undefined;
+      if (definition.integer) {
+        integerSchema = {
+          type: "integer",
+          default: definition.integer.default,
+          minimum: definition.integer.minimum,
+          maximum: definition.integer.maximum,
+        };
+        if (definition.integer.values) integerSchema.enum = [...definition.integer.values];
+      }
+      return { ...parameter, required: definition.required === true, schema: integerSchema ?? parameter.schema };
+    });
+    item.get.parameters = [...pathParameters, ...queryParameters];
+  }
+  // SAFETY: Zod 4 emits JSON Schema, which is the OpenAPI 3.1 Schema Object dialect used here.
+  document.components.schemas.Product = z.toJSONSchema(ProductSchema) as SchemaObject;
+  // SAFETY: same boundary as above.
+  document.components.schemas.Feed = z.toJSONSchema(FeedSchema) as SchemaObject;
+  // SAFETY: same boundary as above.
+  document.components.schemas.Acquisition = z.toJSONSchema(AcquisitionSchema) as SchemaObject;
+  // SAFETY: same boundary as above.
+  document.components.schemas.Coverage = z.toJSONSchema(CoverageSchema) as SchemaObject;
+  // SAFETY: same boundary as above. Endpoint-specific routes further constrain each row.
+  document.components.schemas.HistoryPage = z.toJSONSchema(HistoryPageSchema(z.looseObject({}))) as SchemaObject;
+  // SAFETY: same boundary as above.
+  document.components.schemas.Problem = z.toJSONSchema(ProblemSchema) as SchemaObject;
 }
 
 export function scalarReferenceHtml(nonce: string): string {
@@ -838,7 +944,7 @@ function responseRef(name: string) {
 
 /** Answers every read can give besides its own. */
 function reads() {
-  return { "400": responseRef("BadRequest"), "429": responseRef("TooManyRequests"), "500": responseRef("ServerError") };
+  return { "400": responseRef("BadRequest"), "429": responseRef("TooManyRequests"), "500": responseRef("ServerError"), "503": responseRef("StorageUnavailable") };
 }
 
 /** Answers every history window can give besides its own. */

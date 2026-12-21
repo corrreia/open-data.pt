@@ -1,6 +1,6 @@
 # The site's words
 
-Every page is in English at its usual address and in European Portuguese under `/pt/`. The kernel serves both from the same build: it strips `/pt`, serves the same file, and rewrites its `lang`, title, description and preview tags (`apps/kernel/src/pages/page-meta.ts`). The page reads its language from the address (`src/lib/locale.ts`).
+Every page is in English at its usual address and in European Portuguese under `/pt/`. The kernel serves both from the same build: it strips `/pt`, serves the same file, and rewrites its `lang`, title, description and preview tags (`apps/kernel/src/pages/page-meta.ts`). The titles and descriptions are in `SITE_PAGES` (`packages/api/src/pages.ts`), in both languages. The page reads its language from the address (`src/lib/locale.ts`): links within a language open in place, and one to the other language loads the site anew.
 
 Each part of the site keeps its words in a file here, English and Portuguese side by side:
 

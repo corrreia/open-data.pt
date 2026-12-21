@@ -18,7 +18,7 @@ export const OPERATIONS = inLocale({
     retrying: (failures: number) => `Retrying (${failures})`,
     /** A run's outcome. */
     runStatus: { queued: "Queued", running: "Running", unchanged: "Unchanged", succeeded: "Published", failed: "Failed" },
-    trigger: { manual: "manual", history: "history", schedule: "schedule" },
+    trigger: { manual: "manual", history: "history", scheduled: "schedule" },
     sourceUnchanged: "Source unchanged",
     rows: (count: number) => plural(count, "row"),
     changes: (count: number) => plural(count, "change"),
@@ -111,7 +111,7 @@ export const OPERATIONS = inLocale({
     },
     retrying: (failures: number) => `A tentar de novo (${failures})`,
     runStatus: { queued: "Em fila", running: "A decorrer", unchanged: "Sem alterações", succeeded: "Publicada", failed: "Falhou" },
-    trigger: { manual: "manual", history: "histórico", schedule: "agendada" },
+    trigger: { manual: "manual", history: "histórico", scheduled: "agendada" },
     sourceUnchanged: "Origem sem alterações",
     rows: (count: number) => plural(count, "linha"),
     changes: (count: number) => plural(count, "alteração", "alterações"),

@@ -2,10 +2,8 @@ import { Button, ClipboardText, LayerCard, LinkButton, TableOfContents, useTable
 import { ArrowRightIcon, BracketsCurlyIcon, CheckIcon, CopyIcon, GiftIcon, KeyIcon, SealCheckIcon } from "@phosphor-icons/react";
 import { useMemo, type ReactNode } from "react";
 import { PageHead, RoleBadge, SectionHead, bodyRows, cardRows } from "../components/common";
-import { mountPage } from "../components/mount";
 import { CommandBlock, useCopy } from "../components/ops/CommandBlock";
 import { useHashLanding } from "../components/ops/useHashLanding";
-import { Shell } from "../components/Shell";
 import { productHref } from "../lib/api";
 import { ROLE, fetchProducts } from "../lib/catalog";
 import { fmt } from "../lib/format";
@@ -207,7 +205,7 @@ function Start() {
   const seriesSlug = series ?? "{slug}";
 
   return (
-    <Shell section="start">
+    <>
       <div className="grid gap-8">
         <PageHead
           eyebrow={START.eyebrow}
@@ -392,8 +390,8 @@ function Start() {
           </TableOfContents>
         </aside>
       </div>
-    </Shell>
+    </>
   );
 }
 
-mountPage(<Start />);
+export default Start;

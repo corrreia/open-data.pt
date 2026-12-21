@@ -2,12 +2,15 @@ import type { ReactNode } from "react";
 import { fmt } from "../lib/format";
 import { inLocale } from "../lib/locale";
 
+/** The agent's name on Portuguese pages, as its button says it. */
+const ASK_NAME = "Perguntar aos dados";
+
 /** The analytics page: who uses open-data.pt, for what, from where and when. */
 export const ANALYTICS = inLocale({
   en: {
     windows: { "1": "24 hours", "7": "7 days", "30": "30 days", "90": "90 days" },
     overLast: (days: number) => (days === 1 ? "over the last 24 hours" : `over the last ${days} days`),
-    views: { all: "Everything", web: "Website", api: "API", mcp: "MCP" },
+    views: { all: "Everything", web: "Website", api: "API", mcp: "MCP", ask: "Ask the data" },
     /** MCP's JSON-RPC methods in words. */
     calls: {
       initialize: "Connected",
@@ -22,13 +25,14 @@ export const ANALYTICS = inLocale({
       web: "Page views",
       api: "API requests",
       mcp: "MCP messages",
+      ask: "Agent model steps",
       browsers: "Browsers",
       scripts: "Scripts and apps",
       machines: "AI agents and crawlers",
     },
     kinds: { browser: "Browser", library: "Script", "ai-agent": "AI agent", crawler: "Crawler", unknown: "Unknown" },
     mediums: { search: "Search", social: "Social", email: "Email", chatbot: "AI assistant", paid: "Ad" },
-    surfaces: { web: "website", api: "API", "mcp-read": "MCP" },
+    surfaces: { web: "website", api: "API", "mcp-read": "MCP", "ask-read": "Ask the data" },
     /** What a topic, publisher or licence row is, by the page it was read on. */
     subjectTags: { catalog: "catalog", publisher: "publisher", licence: "licence" },
     torNetwork: "Tor network",
@@ -37,8 +41,9 @@ export const ANALYTICS = inLocale({
     title: "How open-data.pt is used",
     intro: (retentionDays: number, apiLink: ReactNode) => (
       <>
-        Requests to the website, the API and the MCP server, counted as they are answered. No cookies, no IP addresses and no visitor identifiers are kept: only what was asked for,
-        by what kind of client, from which country. The numbers are refreshed every half hour and go back {retentionDays} days. The same data is at {apiLink}.
+        Requests to the website, the API, the MCP server and the site&rsquo;s own agent, Ask the data, counted as they are answered. No cookies, no IP addresses and no visitor
+        identifiers are kept: only what was asked for, by what kind of client, from which country. The numbers are refreshed every half hour and go back {retentionDays} days. The
+        same data is at {apiLink}.
       </>
     ),
     whatToShow: "What to show",
@@ -52,10 +57,14 @@ export const ANALYTICS = inLocale({
     fromOutside: "from outside this website",
     mcpMessages: "MCP messages",
     mcpReadsNote: (reads: string) => `and ${reads} API reads from MCP code runs`,
+    agentQuestions: "Questions to the agent",
+    agentQuestionsNote: (steps: string, reads: string) => `Ask the data: ${steps} model steps, ${reads} API reads`,
     peopleAndMachines: "People and machines",
     peopleNote: (machines: number) => `from browsers; ${machines}% from AI agents and crawlers`,
     requests: "Requests",
     messages: "Messages",
+    modelSteps: "Model steps",
+    modelStepsNote: "a question takes one, and one more after each tool call",
     clients: "Clients",
     kindsNote: (kinds: string) => `${kinds} kinds`,
     edgeCache: "Served from the edge cache",
@@ -64,18 +73,24 @@ export const ANALYTICS = inLocale({
     markdownNote: "pages fetched by agents asking for text/markdown",
     codeRunReads: "API reads from code runs",
     codeRunReadsNote: "each code run can read several",
+    questionsAnswered: "Questions answered",
+    questionsAnsweredNote: (reads: string) => `${reads} API reads by the code the model wrote`,
     serverErrors: "Server errors",
-    errorShare: (percent: string, web: boolean) => `${percent}% of ${web ? "page views" : "requests"}`,
+    errorShare: (percent: string, of: "views" | "steps" | "requests") => `${percent}% of ${{ views: "page views", steps: "model steps", requests: "requests" }[of]}`,
     whoEyebrow: "Who",
     whoTitle: "Clients",
     whoBody: "Named from each request’s User-Agent. Scripts are HTTP libraries and command-line tools; AI agents fetch for an assistant or train one.",
     kindsOfClient: "Kinds of client",
     mcpCalls: "MCP calls",
     mcpCallsNote: "What assistants asked the MCP server for, and the names clients gave when they connected.",
+    agentModels: "Agent models",
+    agentModelsNote: "Questions answered by each Workers AI model, run on the visitor's own Cloudflare account.",
+    agentModelsEmpty: "Nobody asked the agent in this window.",
     whatEyebrow: "What",
     whatTitle: "Datasets and routes",
     whatMcp: "What MCP code runs read from the API.",
-    whatAll: "Datasets opened on the website, read through the API or read by MCP code runs.",
+    whatAsk: "What the agent's code read from the API.",
+    whatAll: "Datasets opened on the website, read through the API, or read by MCP code runs and the site's agent.",
     whatMost: "What was asked for most.",
     datasets: "Datasets",
     pages: "Pages",
@@ -93,7 +108,7 @@ export const ANALYTICS = inLocale({
     whenEyebrow: "When",
     perHour: "Requests per hour",
     perDay: "Requests per day",
-    whenAll: "Page views, API requests and MCP messages.",
+    whenAll: "Page views, API requests, MCP messages and the agent's model steps.",
     whenKinds: "By kind of client.",
     utcDays: " Days are UTC days.",
     localHours: " Hours in your local time.",
@@ -108,7 +123,7 @@ export const ANALYTICS = inLocale({
   pt: {
     windows: { "1": "24 horas", "7": "7 dias", "30": "30 dias", "90": "90 dias" },
     overLast: (days: number) => (days === 1 ? "nas últimas 24 horas" : `nos últimos ${days} dias`),
-    views: { all: "Tudo", web: "Site", api: "API", mcp: "MCP" },
+    views: { all: "Tudo", web: "Site", api: "API", mcp: "MCP", ask: ASK_NAME },
     calls: {
       initialize: "Ligou-se",
       "notifications/initialized": "Ligação confirmada",
@@ -122,13 +137,14 @@ export const ANALYTICS = inLocale({
       web: "Visualizações de páginas",
       api: "Pedidos à API",
       mcp: "Mensagens MCP",
+      ask: "Passos do modelo do agente",
       browsers: "Navegadores",
       scripts: "Scripts e aplicações",
       machines: "Agentes de IA e rastreadores",
     },
     kinds: { browser: "Navegador", library: "Script", "ai-agent": "Agente de IA", crawler: "Rastreador", unknown: "Desconhecido" },
     mediums: { search: "Pesquisa", social: "Redes sociais", email: "Email", chatbot: "Assistente de IA", paid: "Anúncio" },
-    surfaces: { web: "site", api: "API", "mcp-read": "MCP" },
+    surfaces: { web: "site", api: "API", "mcp-read": "MCP", "ask-read": ASK_NAME },
     subjectTags: { catalog: "tema", publisher: "entidade", licence: "licença" },
     torNetwork: "Rede Tor",
     unknown: "Desconhecido",
@@ -136,8 +152,9 @@ export const ANALYTICS = inLocale({
     title: "Como o open-data.pt é usado",
     intro: (retentionDays: number, apiLink: ReactNode) => (
       <>
-        Pedidos ao site, à API e ao servidor MCP, contados à medida que são respondidos. Não guardamos cookies, endereços IP nem identificadores de visitantes: só o que foi pedido,
-        por que tipo de cliente e de que país. Os números são atualizados a cada meia hora e recuam {retentionDays} dias. Os mesmos dados estão em {apiLink}.
+        Pedidos ao site, à API, ao servidor MCP e ao agente do próprio site («{ASK_NAME}»), contados à medida que são respondidos. Não guardamos cookies, endereços IP nem
+        identificadores de visitantes: só o que foi pedido, por que tipo de cliente e de que país. Os números são atualizados a cada meia hora e recuam {retentionDays} dias. Os
+        mesmos dados estão em {apiLink}.
       </>
     ),
     whatToShow: "O que mostrar",
@@ -151,10 +168,14 @@ export const ANALYTICS = inLocale({
     fromOutside: "de fora deste site",
     mcpMessages: "Mensagens MCP",
     mcpReadsNote: (reads: string) => `e ${reads} leituras da API por código executado via MCP`,
+    agentQuestions: "Perguntas ao agente",
+    agentQuestionsNote: (steps: string, reads: string) => `${ASK_NAME}: ${steps} passos do modelo, ${reads} leituras da API`,
     peopleAndMachines: "Pessoas e máquinas",
     peopleNote: (machines: number) => `de navegadores; ${machines}% de agentes de IA e rastreadores`,
     requests: "Pedidos",
     messages: "Mensagens",
+    modelSteps: "Passos do modelo",
+    modelStepsNote: "uma pergunta usa um, e mais um depois de cada chamada a uma ferramenta",
     clients: "Clientes",
     kindsNote: (kinds: string) => `${kinds} tipos`,
     edgeCache: "Servidos pela cache da rede",
@@ -163,8 +184,11 @@ export const ANALYTICS = inLocale({
     markdownNote: "páginas obtidas por agentes que pedem text/markdown",
     codeRunReads: "Leituras da API por código executado",
     codeRunReadsNote: "cada execução de código pode ler várias",
+    questionsAnswered: "Perguntas respondidas",
+    questionsAnsweredNote: (reads: string) => `${reads} leituras da API pelo código que o modelo escreveu`,
     serverErrors: "Erros do servidor",
-    errorShare: (percent: string, web: boolean) => `${percent}% ${web ? "das visualizações de páginas" : "dos pedidos"}`,
+    errorShare: (percent: string, of: "views" | "steps" | "requests") =>
+      `${percent}% ${{ views: "das visualizações de páginas", steps: "dos passos do modelo", requests: "dos pedidos" }[of]}`,
     whoEyebrow: "Quem",
     whoTitle: "Clientes",
     whoBody:
@@ -172,10 +196,14 @@ export const ANALYTICS = inLocale({
     kindsOfClient: "Tipos de cliente",
     mcpCalls: "Chamadas MCP",
     mcpCallsNote: "O que os assistentes pediram ao servidor MCP e os nomes que os clientes deram ao ligar-se.",
+    agentModels: "Modelos do agente",
+    agentModelsNote: "Perguntas respondidas por cada modelo do Workers AI, executado na conta Cloudflare do próprio visitante.",
+    agentModelsEmpty: "Ninguém fez perguntas ao agente neste período.",
     whatEyebrow: "O quê",
     whatTitle: "Conjuntos de dados e rotas",
     whatMcp: "O que o código executado via MCP leu da API.",
-    whatAll: "Conjuntos de dados abertos no site, lidos através da API ou lidos por código executado via MCP.",
+    whatAsk: "O que o código do agente leu da API.",
+    whatAll: "Conjuntos de dados abertos no site, lidos através da API ou lidos por código executado via MCP e pelo agente do site.",
     whatMost: "O que foi mais pedido.",
     datasets: "Conjuntos de dados",
     pages: "Páginas",
@@ -193,7 +221,7 @@ export const ANALYTICS = inLocale({
     whenEyebrow: "Quando",
     perHour: "Pedidos por hora",
     perDay: "Pedidos por dia",
-    whenAll: "Visualizações de páginas, pedidos à API e mensagens MCP.",
+    whenAll: "Visualizações de páginas, pedidos à API, mensagens MCP e passos do modelo do agente.",
     whenKinds: "Por tipo de cliente.",
     utcDays: " Os dias são dias UTC.",
     localHours: " As horas estão na sua hora local.",

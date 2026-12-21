@@ -13,7 +13,7 @@ import { DataTable, type Column } from "../DataTable";
 import { RowDialog } from "../product/RecordDialog";
 import { ErrorNote, RelativeTime, SectionHead } from "../common";
 import { OPERATIONS } from "../../text/operations";
-import { RunBadge, acquisitionsKey, fetchAcquisitions, fetchDay, runFromAcquisition, runOutcome, runStatus, triggerKind, triggerLabel, type RunRow } from "./runs";
+import { RunBadge, acquisitionsKey, fetchAcquisitions, fetchDay, isScheduled, runFromAcquisition, runOutcome, runStatus, triggerLabel, type RunRow } from "./runs";
 
 const LIVE_ROWS = 40;
 const DAY_LIMIT = 1000;
@@ -47,7 +47,6 @@ function LiveLog({ runs, lookup }: { runs: RunRow[]; lookup: FeedLookup }) {
     <ol className="max-h-[34rem] divide-y divide-kumo-hairline overflow-y-auto">
       {runs.map((run) => {
         const outcome = runOutcome(run);
-        const trigger = triggerKind(run.trigger);
         return (
           <li key={run.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 px-4 py-2.5 sm:grid-cols-[8.5rem_7rem_minmax(0,1fr)]">
             <RelativeTime value={run.at} className="whitespace-nowrap pt-0.5 font-mono text-xs text-kumo-subtle" />
@@ -56,7 +55,7 @@ function LiveLog({ runs, lookup }: { runs: RunRow[]; lookup: FeedLookup }) {
             </span>
             <span className="col-span-2 min-w-0 text-sm sm:col-span-1">
               <FeedName feedId={run.feedId} lookup={lookup} />
-              {trigger !== "schedule" ? <span className="ml-2 font-mono text-xs text-kumo-subtle">{triggerLabel(run.trigger)}</span> : null}
+              {!isScheduled(run.trigger) ? <span className="ml-2 font-mono text-xs text-kumo-subtle">{triggerLabel(run.trigger)}</span> : null}
               {outcome ? (
                 <span title={outcome} className={`block truncate text-xs ${run.error ? "text-kumo-danger" : "text-kumo-subtle"}`}>
                   {outcome}

@@ -15,6 +15,8 @@ export const FEED = defineFeed(OGC_DEPLOYMENT, {
     host: DGT_HOST,
     collection: "srup_rede_eletrica",
     geometry: "include",
+    // DGT now refuses offsets at 1,000; walk by its increasing source identity instead.
+    cursorField: "fid",
     pageSize: "500",
     maxPages: "7",
   },

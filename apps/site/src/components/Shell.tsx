@@ -12,15 +12,15 @@ import {
   ScalesIcon,
   type Icon,
 } from "@phosphor-icons/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
 import { fetchFeeds, fetchProducts } from "../lib/catalog";
 import { LANGUAGE_TAG, LOCALE, localHref, otherLanguageHref } from "../lib/locale";
 import { REPOSITORY } from "../lib/project";
 import { SHELL } from "../text/shell";
 import { prefetch } from "../lib/query";
-import { AskLauncher } from "./ask/AskLauncher";
 import { Mark } from "./Mark";
 import { SearchPalette } from "./SearchPalette";
+import { AgentModal } from "./Site";
 
 export type Section = "home" | "catalog" | "publishers" | "licences" | "status" | "analytics" | "start" | "operations" | "product" | "contribute" | "aup";
 
@@ -89,7 +89,7 @@ function isTypingIn(target: EventTarget | null) {
 export function Shell({ section, children }: { section: Section; children: ReactNode }) {
   const [searching, setSearching] = useState(false);
   // The agent's panel fills a phone's screen and is modal there; like the palette, it takes the page out of reach.
-  const [agentModal, setAgentModal] = useState(false);
+  const agentModal = useContext(AgentModal);
 
   // ⌘K or Ctrl+K anywhere, or "/" outside a text field, opens the search.
   useEffect(() => {
@@ -124,6 +124,16 @@ export function Shell({ section, children }: { section: Section; children: React
         <a className="skip-link" href="#content">
           {SHELL.skip}
         </a>
+        {/* A strip above the header for one piece of news; it scrolls away with the page and is taken out when the news is old. */}
+        <aside aria-label={SHELL.announcement} className="border-b border-kumo-line bg-kumo-tint">
+          <p className="mx-auto w-full max-w-7xl px-4 py-1.5 text-center text-sm text-kumo-default sm:px-6">
+            <span className="mr-2 rounded-sm bg-kumo-brand px-1.5 py-0.5 text-xs font-semibold text-white">{SHELL.beta}</span>
+            {SHELL.weather}{" "}
+            <a href="https://weather.open-data.pt/" className="font-medium whitespace-nowrap text-kumo-link underline">
+              {SHELL.openWeather}
+            </a>
+          </p>
+        </aside>
         {/* Sticky from md up; on phones the two-row header scrolls away instead of covering a third of the screen. */}
         <header className="relative z-40 border-b md:sticky md:top-0 border-kumo-line bg-[color-mix(in_srgb,var(--color-kumo-canvas)_88%,transparent)] backdrop-blur-md">
           <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 sm:px-6">
@@ -173,7 +183,12 @@ export function Shell({ section, children }: { section: Section; children: React
           </div>
         </header>
 
-        <main id="content" className="mx-auto grid w-full min-w-0 max-w-7xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-14 px-4 pb-24 pt-6 sm:px-6">
+        {/* Focus lands here when a link opens another page in place, as it would at the top of a new page. */}
+        <main
+          id="content"
+          tabIndex={-1}
+          className="mx-auto grid w-full min-w-0 max-w-7xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-14 px-4 pb-24 pt-6 outline-none sm:px-6"
+        >
           {children}
         </main>
 
@@ -220,7 +235,6 @@ export function Shell({ section, children }: { section: Section; children: React
       </div>
       <NavDrawer current={current} />
       <SearchPalette open={searching} onOpenChange={setSearching} />
-      <AskLauncher onModalChange={setAgentModal} />
     </Sidebar.Provider>
   );
 }

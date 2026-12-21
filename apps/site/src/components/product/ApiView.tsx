@@ -39,7 +39,10 @@ function endpointsFor(product: Product): Endpoint[] {
       { title: API_VIEW.windowCorrections, path: `${base}/series/changes/range?${changeSpan}&limit=500`, description: API_VIEW.windowCorrectionsText },
     );
   } else {
-    list.push({ title: API_VIEW.currentRecords, path: `${base}/records?limit=50`, description: API_VIEW.currentRecordsText });
+    list.push(
+      { title: API_VIEW.currentRecords, path: `${base}/records?limit=50`, description: API_VIEW.currentRecordsText },
+      { title: "Parquet", path: `${base}.parquet`, description: API_VIEW.parquetText },
+    );
     const filterable = product.schema.fields.find((field) => ["category", "identifier", "string"].includes(field.type));
     if (filterable)
       list.push({
@@ -83,7 +86,7 @@ export default function ApiView({ product }: { product: Product }) {
   const example = endpoints[1] ?? endpoints[0];
   return (
     <div className="grid gap-5">
-      <p className="text-sm text-kumo-subtle">{API_VIEW.intro}</p>
+      <p className="text-sm text-kumo-subtle">{API_VIEW.intro(product.role !== "time-series")}</p>
       <div className="grid gap-3">
         {endpoints.map((endpoint) => (
           <LayerCard key={endpoint.title}>

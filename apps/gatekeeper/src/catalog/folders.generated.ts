@@ -57,6 +57,7 @@ import { PUBLISHER as stcp } from "#/publishers/stcp/index";
 import { PUBLISHER as tcb } from "#/publishers/tcb/index";
 import { PUBLISHER as tub_braga } from "#/publishers/tub-braga/index";
 import { PUBLISHER as tubabike } from "#/publishers/tubabike/index";
+import { PUBLISHER as turismo_de_portugal } from "#/publishers/turismo-de-portugal/index";
 import { PUBLISHER as usgs } from "#/publishers/usgs/index";
 
 /** One publisher folder: its key, and what its `index.ts` declares, feeds and all. */
@@ -123,5 +124,6 @@ export const PUBLISHER_FOLDERS: readonly PublisherFolder[] = [
   { id: "tcb", publisher: tcb },
   { id: "tub-braga", publisher: tub_braga },
   { id: "tubabike", publisher: tubabike },
+  { id: "turismo-de-portugal", publisher: turismo_de_portugal },
   { id: "usgs", publisher: usgs },
 ];

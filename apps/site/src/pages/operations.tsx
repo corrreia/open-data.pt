@@ -3,12 +3,10 @@ import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { DataTable, type Column } from "../components/DataTable";
 import { Countdown, ErrorNote, PageHead, RelativeTime, SectionHead } from "../components/common";
-import { mountPage } from "../components/mount";
 import { Activity, type FeedLookup } from "../components/ops/Activity";
 import { HealthBadge, HealthWord, feedHealth, healthLabel, type Health } from "../components/ops/health";
 import { RunBadge, acquisitionsKey, fetchAcquisitions, runStatus, triggerLabel } from "../components/ops/runs";
 import { useHashLanding } from "../components/ops/useHashLanding";
-import { Shell } from "../components/Shell";
 import { RowDialog } from "../components/product/RecordDialog";
 import { productHref } from "../lib/api";
 import { fetchFeeds, fetchProducts, formatOf } from "../lib/catalog";
@@ -427,7 +425,7 @@ function Operations() {
   useHashLanding(Boolean(feeds.data && products.data));
 
   return (
-    <Shell section="operations">
+    <>
       <div className="grid gap-6">
         <PageHead eyebrow={OPERATIONS.eyebrow} title={OPERATIONS.title}>
           {OPERATIONS.intro(
@@ -460,8 +458,8 @@ function Operations() {
       <Activity lookup={lookup} />
       <FeedsSection feeds={feedList} productsByFeed={lookup.productsByFeed} loading={feeds.loading} />
       <AcquisitionsSection feeds={feedList} feedsById={lookup.feedsById} />
-    </Shell>
+    </>
   );
 }
 
-mountPage(<Operations />);
+export default Operations;

@@ -18,6 +18,7 @@ import {
   type ChatMessage,
 } from "../../lib/ask";
 import { localHref } from "../../lib/locale";
+import { siteHref, useSiteLocation } from "../../lib/navigation";
 import { ASK } from "../../text/ask";
 
 // The agent's panel. Charts and maps load only when an answer has one.
@@ -127,7 +128,8 @@ const lisbonToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/L
 
 /** Answers render as Markdown; links to this site stay in the tab, and the conversation follows; others open a new one. */
 const MARKDOWN: Components = {
-  a: ({ href, children }) => {
+  a: ({ href: written, children }) => {
+    const href = written === undefined ? undefined : siteHref(written);
     const external = href !== undefined && /^https?:/.test(href) && !href.startsWith(window.location.origin);
     return (
       <a href={href} className={LINK} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
@@ -316,7 +318,9 @@ function Chat({ session, accounts, open, onSignedOut, onRunning }: ChatProps) {
       return;
     }
     setCleared(undefined);
-    if (!transcript.current.length) transcript.current.push({ role: "system", content: systemPrompt(lisbonToday()) });
+    // Written anew for each question: the visitor may have changed the site's language since the last one, and the day may have turned.
+    const instructions: ChatMessage = { role: "system", content: systemPrompt(lisbonToday()) };
+    transcript.current = [instructions, ...transcript.current.filter((message) => message.role !== "system")];
     transcript.current.push({ role: "user", content: withPage(text, document.title, `${window.location.pathname}${window.location.search}`) });
     const index = retrying ? exchanges.length - 1 : exchanges.length;
     setExchanges((current) => [...(retrying ? current.slice(0, -1) : current), { question: text, turn: undefined }]);
@@ -618,6 +622,15 @@ export default function AskPanel({ open, failure, onClose, onRunning, onModalCha
   const phone = usePhone();
   useVisibleViewport(panel, open);
   usePhoneModal(open && phone, onModalChange);
+  // On a phone the panel covers the page: following a link from it, or going back, docks it so the page shows.
+  // The answer carries on, and the corner button says when it is ready.
+  const { entry } = useSiteLocation();
+  const entrySeen = useRef(entry);
+  useEffect(() => {
+    if (entry === entrySeen.current) return;
+    entrySeen.current = entry;
+    if (open && phone) onClose();
+  }, [entry, open, phone, onClose]);
   const [session, setSession] = useState<AskSession | undefined>();
   const [accounts, setAccounts] = useState<AskAccounts["accounts"] | undefined>();
   const [failed, setFailed] = useState<string | undefined>();
@@ -669,30 +682,38 @@ export default function AskPanel({ open, failure, onClose, onRunning, onModalCha
   else content = <Chat session={session} accounts={accounts ?? []} open={open} onSignedOut={() => setSession({ ...session, signedIn: false })} onRunning={onRunning} />;
 
   return (
-    <div
-      ref={panel}
-      role="dialog"
-      aria-modal={open && phone}
-      aria-labelledby="ask-title"
-      tabIndex={-1}
-      // Docked, the panel stays in the page, so an answer carries on, but nothing in it can be reached.
-      // It turns visible at once when it opens, so focus can move into it, and hidden only once it has faded out.
-      inert={!open}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
-      }}
-      className={`fixed inset-x-0 top-[var(--ask-top,0px)] z-40 flex outline-none h-[var(--ask-height,100dvh)] flex-col overflow-hidden bg-kumo-base sm:inset-x-auto sm:top-auto sm:bottom-4 sm:right-4 sm:h-[min(46rem,calc(100dvh-2rem))] sm:w-[28rem] sm:rounded-2xl sm:border sm:border-kumo-line sm:shadow-md ${open ? "visible opacity-100 motion-safe:[transition:opacity_200ms,transform_200ms,visibility_0s]" : "invisible translate-y-3 opacity-0 motion-safe:[transition:opacity_200ms,transform_200ms,visibility_0s_200ms]"}`}
-    >
-      <header className="flex items-center gap-2 border-b border-kumo-line px-4 py-3">
-        <div className="grid min-w-0 flex-1">
-          <h2 id="ask-title" className="font-display text-lg leading-tight text-kumo-strong">
-            {ASK.askTheData}
-          </h2>
-          <span className="text-xs text-kumo-subtle">{ASK.onYourAccount}</span>
-        </div>
-        <Button variant="ghost" size={ICON_SIZE} icon={<XIcon />} onClick={onClose} aria-label={ASK.close} title={ASK.close} />
-      </header>
-      {content}
-    </div>
+    <>
+      {/* On a phone the panel ends where the visible part of the screen does, but iOS draws the keyboard's
+          bar of form controls as a translucent strip below that: this keeps the page from showing through it. */}
+      <div
+        aria-hidden="true"
+        className={`fixed inset-x-0 top-0 -bottom-[100vh] z-40 bg-kumo-base sm:hidden ${open ? "visible opacity-100 motion-safe:[transition:opacity_200ms,visibility_0s]" : "invisible opacity-0 motion-safe:[transition:opacity_200ms,visibility_0s_200ms]"}`}
+      />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal={open && phone}
+        aria-labelledby="ask-title"
+        tabIndex={-1}
+        // Docked, the panel stays in the page, so an answer carries on, but nothing in it can be reached.
+        // It turns visible at once when it opens, so focus can move into it, and hidden only once it has faded out.
+        inert={!open}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onClose();
+        }}
+        className={`fixed inset-x-0 top-[var(--ask-top,0px)] z-40 flex outline-none h-[var(--ask-height,100dvh)] flex-col overflow-hidden bg-kumo-base sm:inset-x-auto sm:top-auto sm:bottom-4 sm:right-4 sm:h-[min(46rem,calc(100dvh-2rem))] sm:w-[28rem] sm:rounded-2xl sm:border sm:border-kumo-line sm:shadow-md ${open ? "visible opacity-100 motion-safe:[transition:opacity_200ms,transform_200ms,visibility_0s]" : "invisible translate-y-3 opacity-0 motion-safe:[transition:opacity_200ms,transform_200ms,visibility_0s_200ms]"}`}
+      >
+        <header className="flex items-center gap-2 border-b border-kumo-line px-4 py-3">
+          <div className="grid min-w-0 flex-1">
+            <h2 id="ask-title" className="font-display text-lg leading-tight text-kumo-strong">
+              {ASK.askTheData}
+            </h2>
+            <span className="text-xs text-kumo-subtle">{ASK.onYourAccount}</span>
+          </div>
+          <Button variant="ghost" size={ICON_SIZE} icon={<XIcon />} onClick={onClose} aria-label={ASK.close} title={ASK.close} />
+        </header>
+        {content}
+      </div>
+    </>
   );
 }

@@ -1,8 +1,6 @@
 import { LayerCard } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 import { PageHead, SectionHead } from "../components/common";
-import { mountPage } from "../components/mount";
-import { Shell } from "../components/Shell";
 import { CONTACT_EMAIL, REPOSITORY, newIssue } from "../lib/project";
 import { AUP } from "../text/aup";
 
@@ -29,7 +27,7 @@ function Rules({ section }: { section: { rules: { title: string; body: ReactNode
 
 function Aup() {
   return (
-    <Shell section="aup">
+    <>
       <PageHead eyebrow={AUP.eyebrow} title={AUP.title}>
         {AUP.intro}
       </PageHead>
@@ -77,8 +75,8 @@ function Aup() {
           </Rule>
         </div>
       </section>
-    </Shell>
+    </>
   );
 }
 
-mountPage(<Aup />);
+export default Aup;

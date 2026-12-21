@@ -139,7 +139,8 @@ export const PRODUCT = inLocale({
     stepRead: "Leitura",
     earlier: "Antes",
     notYet: "Ainda não",
-    rowsRead: (rows: string, changes: string) => `${rows} linhas lidas · ${changes} alterações registadas`,
+    rowsRead: (rows: string, changes: string) =>
+      `${rows} ${rows === "1" ? "linha lida" : "linhas lidas"} · ${changes} ${changes === "1" ? "alteração registada" : "alterações registadas"}`,
     earlierRun: "Esta versão veio de uma recolha anterior, que já não está na lista recente; as recolhas mais novas não encontraram nada de novo.",
     noCollectionYet: "Ainda não houve nenhuma recolha bem-sucedida.",
     stepChecked: "Verificação",
@@ -173,6 +174,7 @@ export const API_VIEW = inLocale({
     windowCorrectionsText: "Every new or corrected point ingested in a past window.",
     currentRecords: "Current records",
     currentRecordsText: "The current rows, paged with a cursor.",
+    parquetText: "Every current record as one Parquet file, with its licence and attribution in the file's metadata. GeoParquet when it has a geometry.",
     filteredRecords: "Filtered records",
     filteredRecordsText: (field: string) => `Rows whose ${field} equals VALUE. Repeat where= for up to five fields.`,
     inArea: "Records in an area",
@@ -188,8 +190,8 @@ export const API_VIEW = inLocale({
     windowChangesText: "Every revision ingested in a past window.",
     dcat: "DCAT catalog",
     dcatText: "This product’s dataset entry in the JSON-LD catalog.",
-    intro:
-      "Open, read-only and keyless. Responses are JSON with CORS enabled; errors use application/problem+json. Requests are rate limited per client and a 429 says when to retry.",
+    intro: (parquet: boolean) =>
+      `Open, read-only and keyless, with CORS enabled. Responses are JSON${parquet ? ", except the Parquet file" : ""}; errors use application/problem+json. Requests are rate limited per client and a 429 says when to retry.`,
     template: "template",
     open: "Open",
     fromTerminal: "From a terminal:",
@@ -212,6 +214,7 @@ export const API_VIEW = inLocale({
     windowCorrectionsText: "Todos os pontos novos ou corrigidos recebidos num período passado.",
     currentRecords: "Registos atuais",
     currentRecordsText: "As linhas atuais, paginadas com um cursor.",
+    parquetText: "Todos os registos atuais num só ficheiro Parquet, com a licença e a atribuição nos metadados do ficheiro. Em GeoParquet quando têm geometria.",
     filteredRecords: "Registos filtrados",
     filteredRecordsText: (field: string) => `Linhas em que ${field} é igual a VALUE. Repita where= para até cinco campos.`,
     inArea: "Registos numa área",
@@ -227,8 +230,8 @@ export const API_VIEW = inLocale({
     windowChangesText: "Todas as revisões recebidas num período passado.",
     dcat: "Catálogo DCAT",
     dcatText: "A entrada deste conjunto de dados no catálogo JSON-LD.",
-    intro:
-      "Aberta, só de leitura e sem chave. As respostas são JSON com CORS ativo; os erros usam application/problem+json. Os pedidos têm um limite por cliente e um 429 diz quando tentar de novo.",
+    intro: (parquet: boolean) =>
+      `Aberta, só de leitura e sem chave, com CORS ativo. As respostas são JSON${parquet ? ", exceto o ficheiro Parquet" : ""}; os erros usam application/problem+json. Os pedidos têm um limite por cliente e um 429 diz quando tentar de novo.`,
     template: "modelo",
     open: "Abrir",
     fromTerminal: "A partir de um terminal:",

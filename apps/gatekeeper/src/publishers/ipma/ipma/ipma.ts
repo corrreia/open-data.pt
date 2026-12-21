@@ -5,6 +5,7 @@ import {
   isJsonString,
   parseJsonBytes,
   responseValidator,
+  upstreamResponseError,
   type FeedKindDescription,
   type JsonValue,
   type SourceBody,
@@ -92,12 +93,17 @@ export const IPMA_FEEDS = {
     kind: "lightning",
     semantics: { domainSubject: "event", defaultProductRole: "event-log" },
   },
+  // The outline of every area a weather warning names, on land and at sea, read from the website's own map files.
+  "warning-areas": {
+    kind: "warning-areas",
+    semantics: { domainSubject: "reference", defaultProductRole: "reference" },
+  },
 } as const satisfies Record<string, FeedKindDescription>;
 
 export type IpmaFeedName = keyof typeof IPMA_FEEDS;
 
-/** The feeds read from api.ipma.pt; lightning comes from the website (`lightning.ts`). */
-type IpmaApiFeed = Exclude<IpmaFeedName, "lightning">;
+/** The feeds read from api.ipma.pt; lightning and the warning areas come from the website (`lightning.ts`, `warning-areas.ts`). */
+type IpmaApiFeed = Exclude<IpmaFeedName, "lightning" | "warning-areas">;
 
 /** The largest document each IPMA API feed may return, in bytes. */
 type FeedLimits = { [Feed in IpmaApiFeed]: number };
@@ -131,12 +137,7 @@ const ENDPOINTS: FeedEndpoints = {
   seismic: ["/open-data/observation/seismic/7.json", "/open-data/observation/seismic/3.json"],
   warnings: ["/open-data/forecast/warnings/warnings_www.json", "/open-data/distrits-islands.json"],
   "uv-index": ["/open-data/forecast/meteorology/uv/uv.json", "/open-data/distrits-islands.json"],
-  "fire-risk": [
-    "/open-data/forecast/meteorology/rcm/rcm-d0.json",
-    "/open-data/forecast/meteorology/rcm/rcm-d1.json",
-    "/open-data/forecast/meteorology/rcm/rcm-d2.json",
-    "/open-data/distrits-islands.json",
-  ],
+  "fire-risk": ["/open-data/forecast/meteorology/rcm/rcm-d0.json", "/open-data/forecast/meteorology/rcm/rcm-d1.json", "/open-data/forecast/meteorology/rcm/rcm-d2.json"],
   "sea-forecast": [
     "/open-data/forecast/oceanography/daily/hp-daily-sea-forecast-day0.json",
     "/open-data/forecast/oceanography/daily/hp-daily-sea-forecast-day1.json",
@@ -169,9 +170,11 @@ export function validateIpmaFeedConfig(config: SourceConfig): SourceConfig {
 
 export async function collectIpmaFeed(config: SourceConfig, checkpoint: SourceValidator | undefined, apiOrigin: string, fetcher: typeof fetch): Promise<SourceFetch> {
   const validated = validateIpmaFeedConfig(config);
-  if (validated.feed === "lightning") throw new GatekeeperError("IPMA lightning is read from the website, not the API", "invalid-config");
+  if (validated.feed === "lightning" || validated.feed === "warning-areas") {
+    throw new GatekeeperError(`IPMA ${validated.feed} is read from the website, not the API`, "invalid-config");
+  }
   // SAFETY: `validateIpmaFeedConfig` has just confirmed `feed` names one of
-  // the feeds IPMA_FEEDS declares, and the line above that it is an API feed.
+  // the feeds IPMA_FEEDS declares, and the lines above that it is an API feed.
   const feed = validated.feed as IpmaApiFeed;
   const origin = fixedOrigin(apiOrigin, ALLOWED_ORIGIN);
   const paths = ENDPOINTS[feed];
@@ -197,7 +200,8 @@ export async function collectIpmaFeed(config: SourceConfig, checkpoint: SourceVa
   }
   const maximumBytes = IPMA_FEED_LIMITS[feed];
   if (isIpmaDatasetFeed(feed)) {
-    if (!primaryResponse.ok || !primaryResponse.body) throw new GatekeeperError(`IPMA returned HTTP ${primaryResponse.status}`, "upstream-error");
+    if (!primaryResponse.ok) throw upstreamResponseError(primaryResponse, `IPMA returned HTTP ${primaryResponse.status}`);
+    if (!primaryResponse.body) throw new GatekeeperError("IPMA returned no dataset body", "upstream-error");
     const declared = primaryResponse.headers.get("content-length");
     if (declared && Number(declared) > maximumBytes) throw new GatekeeperError("IPMA dataset exceeds its byte limit", "response-too-large");
     const fetched: SourceBody = {
@@ -253,9 +257,8 @@ function isFeedName(value: string | undefined): value is IpmaFeedName {
 }
 
 async function readJsonResource(response: Response, url: URL, maximumBytes: number): Promise<CollectedResource> {
-  if (!response.ok || !response.body) {
-    throw new GatekeeperError(`IPMA returned HTTP ${response.status} for ${url.pathname}`, "upstream-error");
-  }
+  if (!response.ok) throw upstreamResponseError(response, `IPMA returned HTTP ${response.status} for ${url.pathname}`);
+  if (!response.body) throw new GatekeeperError(`IPMA returned no body for ${url.pathname}`, "upstream-error");
   const declared = response.headers.get("content-length");
   if (declared && Number(declared) > maximumBytes) {
     throw new GatekeeperError(`IPMA response for ${url.pathname} exceeded ${maximumBytes} bytes`, "response-too-large");
@@ -317,7 +320,7 @@ function combinedDocument(feed: Exclude<IpmaApiFeed, IpmaDatasetFeed>, resources
     case "uv-index":
       return joinJson(['{"uv":', resources[0]!, ',"cities":', resources[1]!, "}"]);
     case "fire-risk":
-      return joinJson(['{"forecasts":[', resources[0]!, ",", resources[1]!, ",", resources[2]!, '],"municipalities":', resources[3]!, "}"]);
+      return joinJson(['{"forecasts":[', resources[0]!, ",", resources[1]!, ",", resources[2]!, "]}"]);
     case "sea-forecast":
       return joinJson(['{"forecasts":[', resources[0]!, ",", resources[1]!, ",", resources[2]!, '],"locations":', resources[3]!, "}"]);
   }

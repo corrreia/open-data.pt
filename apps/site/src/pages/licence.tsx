@@ -1,19 +1,16 @@
 import { Breadcrumbs, Button, Empty, LayerCard, Link } from "@cloudflare/kumo";
 import { ArrowRightIcon, ScalesIcon } from "@phosphor-icons/react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ListingRows } from "../components/ListingRows";
 import { PublisherMark } from "../components/PublisherMark";
 import { ErrorNote, PageHead, Placeholder, StatTile, bodyRows, cardRows } from "../components/common";
-import { mountPage } from "../components/mount";
-import { Shell } from "../components/Shell";
 import { buildLicences, buildListings, fetchFeeds, fetchProducts, licenceHref, publisherHref, topicsOf, type Licence, emptyLast } from "../lib/catalog";
 import { fmt } from "../lib/format";
 import { localHref } from "../lib/locale";
+import { navigate } from "../lib/navigation";
 import { useQuery } from "../lib/query";
 import { LICENCE } from "../text/licence";
 import { LISTINGS } from "../text/listings";
-
-const wanted = new URLSearchParams(window.location.search).get("id");
 
 /** How many of this licence's tables and series one publisher accounts for. */
 const listingsOf = (licence: Licence, publisherId: string) => licence.listings.filter((listing) => listing.publisher.id === publisherId).length;
@@ -141,6 +138,7 @@ function LicencePage({ licence }: { licence: Licence }) {
 }
 
 function Licences() {
+  const [wanted] = useState(() => new URLSearchParams(window.location.search).get("id"));
   const products = useQuery("products", fetchProducts);
   const feeds = useQuery("feeds", fetchFeeds);
   const licences = useMemo(() => (products.data && feeds.data ? buildLicences(buildListings(products.data, feeds.data)) : undefined), [products.data, feeds.data]);
@@ -149,7 +147,7 @@ function Licences() {
   if (licence) document.title = `${licence.name} · open-data.pt`;
 
   return (
-    <Shell section="licences">
+    <>
       <ErrorNote
         error={products.error ?? feeds.error}
         what={LICENCE.errorWhat}
@@ -166,7 +164,7 @@ function Licences() {
           title={LICENCE.notFound}
           description={LICENCE.notFoundDescription}
           contents={
-            <Button variant="primary" onClick={() => window.location.assign(localHref("/licence/"))}>
+            <Button variant="primary" onClick={() => navigate(localHref("/licence/"))}>
               {LICENCE.all}
             </Button>
           }
@@ -176,8 +174,8 @@ function Licences() {
       ) : (
         <LicenceIndex licences={licences} />
       )}
-    </Shell>
+    </>
   );
 }
 
-mountPage(<Licences />);
+export default Licences;

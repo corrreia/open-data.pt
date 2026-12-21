@@ -87,12 +87,12 @@ describe("STAT.ANACOM configuration", () => {
     expect(() => validateDataverseFeedConfig({ ...SHARES, host: "evil.example" })).toThrow(expect.objectContaining({ code: "source-denied" }));
   });
 
-  it("asks the index for one indicator's row, and only the three fields it reads", () => {
+  it("asks the index for one indicator's row without the field selection Power Pages now refuses", () => {
     const url = indexUrl(DATAVERSE_API_ORIGIN, "IndI_P070");
     expect(url.origin).toBe(DATAVERSE_API_ORIGIN);
     expect(url.pathname).toBe("/_api/cr8db_stat_popupfileses");
     expect(url.searchParams.get("$filter")).toBe("cr8db_indicador eq 'IndI_P070'");
-    expect(url.searchParams.get("$select")).toBe("cr8db_stat_popupfilesid,cr8db_indicador,cr8db_fileen_name");
+    expect(url.searchParams.has("$select")).toBe(false);
   });
 
   it("reads only the STAT.ANACOM origin", async () => {

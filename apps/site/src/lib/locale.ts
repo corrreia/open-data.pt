@@ -1,16 +1,21 @@
+import { pagePath, sitePageAt } from "@open-data-pt/api";
+
 /**
  * The page's language. English pages are where they always were; each one in European Portuguese
  * is the same page under /pt/ (/pt/catalog/?topic=energy), which the kernel serves from the same
- * build with `lang="pt-PT"`. Every navigation loads a page, so the language is read once, from the
- * address, and never changes while the page is open.
+ * build with `lang="pt-PT"`. Links within a language open in place; one to the other language loads
+ * the site anew (`sitePageOf`), so the language is read once, from the address, and never changes
+ * while the tab's page is loaded.
  */
 export type Locale = "en" | "pt";
 
 const PORTUGUESE_PATH = /^\/pt(?=\/|$)/;
 
+const localeOf = (pathname: string): Locale => (PORTUGUESE_PATH.test(pathname) ? "pt" : "en");
+
 const path = "location" in globalThis ? globalThis.location.pathname : "/";
 
-export const LOCALE: Locale = PORTUGUESE_PATH.test(path) ? "pt" : "en";
+export const LOCALE: Locale = localeOf(path);
 
 /**
  * The locale numbers and dates are written in. A Portuguese page writes them as Portugal does; an
@@ -36,13 +41,21 @@ export function inLocale<T>(text: { en: T; pt: NoInfer<T> }): T {
   return text[LOCALE];
 }
 
-/** The site's own pages, the first part of their path: everything else (/docs, /api, /llms.txt) has one language. */
-const PAGES = new Set(["catalog", "publisher", "licence", "product", "start", "status", "analytics", "operations", "contribute", "aup"]);
+/** A page's path without its language: "/pt/catalog/" is "/catalog/". */
+export const englishPath = (pathname: string) => pathname.replace(PORTUGUESE_PATH, "") || "/";
 
-/** Whether a path is one of the site's pages, the home page included. */
-function isSitePage(pathname: string) {
-  if (pathname === "/" || pathname === "/index.html") return true;
-  return PAGES.has(pathname.split("/")[1] ?? "");
+/**
+ * The page a path opens in this page's language, by its English path, with or without the closing
+ * slash; undefined for a page in the other language and for a path that is no page (/docs, /api, /llms.txt).
+ */
+export function pageInLocale(pathname: string): string | undefined {
+  if (localeOf(pathname) !== LOCALE) return undefined;
+  return pageAt(englishPath(pathname));
+}
+
+function pageAt(pathname: string): string | undefined {
+  const path = pagePath(pathname);
+  return (sitePageAt(path) ?? sitePageAt(`${path}/`))?.path;
 }
 
 /**
@@ -52,13 +65,13 @@ function isSitePage(pathname: string) {
 export function localHref(href: string): string {
   if (LOCALE === "en" || !href.startsWith("/") || href.startsWith("//")) return href;
   const url = new URL(href, "https://open-data.pt");
-  return isSitePage(url.pathname) ? `/pt${href}` : href;
+  return pageAt(url.pathname) ? `/pt${href}` : href;
 }
 
 /** This page in the other language: the same address, query and fragment, with /pt/ added or taken off. */
 export function otherLanguageHref(location: Pick<Location, "pathname" | "search" | "hash">): string {
   const { pathname, search, hash } = location;
-  const english = pathname.replace(PORTUGUESE_PATH, "") || "/";
+  const english = englishPath(pathname);
   const target = LOCALE === "pt" ? english : `/pt${english}`;
   return `${target}${search}${hash}`;
 }

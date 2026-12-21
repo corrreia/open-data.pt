@@ -21,7 +21,7 @@ import {
   type SourceConfig,
   type SourceFetch,
 } from "#/index";
-import { OgcTransformer, collectOgcFeed, itemsUrl, resolveOgcFeed, validateOgcFeedConfig } from "#/formats/ogc/index";
+import { OGC_NORMALIZER, OgcTransformer, collectOgcFeed, itemsUrl, resolveOgcFeed, validateOgcFeedConfig } from "#/formats/ogc/index";
 import { boundingBox, simplifyGeometry } from "#/formats/ogc/geometry";
 
 const DGT_HOST = "ogcapi.dgterritorio.gov.pt";
@@ -233,6 +233,17 @@ describe("OGC API Features configuration", () => {
     });
   });
 
+  it("keeps an increasing integer property used to walk without offsets", () => {
+    expect(validateOgcFeedConfig({ host: DGT_HOST, collection: "crus", cursorField: " fid " }, hosts)).toEqual({
+      host: DGT_HOST,
+      collection: "crus",
+      geometry: "include",
+      cursorField: "fid",
+      pageSize: "500",
+      maxPages: "100",
+    });
+  });
+
   it.each([
     ["an unknown field", { host: DGT_HOST, collection: "municipios", bbox: "-9,38,-8,39" }],
     ["a filter attribute without a value", { host: DGT_HOST, collection: "crus", filterField: "municipio" }],
@@ -256,6 +267,7 @@ describe("OGC API Features configuration", () => {
     ["a page size past the cap", { host: DGT_HOST, collection: "municipios", pageSize: "50000" }],
     ["a page count past the cap", { host: DGT_HOST, collection: "municipios", maxPages: "5000" }],
     ["a property name with a quote", { host: DGT_HOST, collection: "municipios", properties: "dtmn','x" }],
+    ["a cursor property with a quote", { host: DGT_HOST, collection: "municipios", cursorField: "fid > 0" }],
   ])("refuses %s", (_label, candidate) => {
     expect(() => validateOgcFeedConfig(candidate, hosts)).toThrow(GatekeeperError);
   });
@@ -267,6 +279,9 @@ describe("OGC API Features configuration", () => {
   it("builds every resource URL from validated identifiers alone", () => {
     expect(itemsUrl(config).toString()).toBe(`https://${DGT_HOST}/collections/municipios/items?f=json&limit=1000&skipGeometry=true`);
     expect(itemsUrl(config, 1000).toString()).toBe(`https://${DGT_HOST}/collections/municipios/items?f=json&limit=1000&offset=1000&skipGeometry=true`);
+    expect(itemsUrl({ ...config, cursorField: "fid", properties: "municipio" }).toString()).toBe(
+      `https://${DGT_HOST}/collections/municipios/items?f=json&limit=1000&sortby=%2Bfid&skipGeometry=true&properties=fid%2Cmunicipio`,
+    );
     // A geometry-bearing feed names CRS84 explicitly rather than trusting the service default.
     expect(itemsUrl({ host: AZORES_HOST, basePath: "idea-api", collection: "Farois", geometry: "include", properties: "unique_id,designacao" }).toString()).toBe(
       `https://${AZORES_HOST}/idea-api/collections/Farois/items?f=json&limit=500&crs=${encodeURIComponent("http://www.opengis.net/def/crs/OGC/1.3/CRS84")}&properties=unique_id%2Cdesignacao`,
@@ -291,11 +306,13 @@ describe("OGC API Features configuration", () => {
     expect(new Set([lisboa.resourceKey, porto.resourceKey, whole.resourceKey]).size).toBe(3);
   });
 
-  it("gives two feeds that differ only in how much they read the same resource key", async () => {
+  it("keeps transport-only paging choices out of the resource identity", async () => {
     const small = await resolveOgcFeed({ host: DGT_HOST, collection: "municipios", pageSize: "10" }, hosts);
     const large = await resolveOgcFeed({ host: DGT_HOST, collection: "municipios", pageSize: "500" }, hosts);
+    const keyset = await resolveOgcFeed({ host: DGT_HOST, collection: "municipios", pageSize: "500", cursorField: "fid" }, hosts);
     expect(small.resourceKey).toBe(large.resourceKey);
-    expect(small.configHash).not.toBe(large.configHash);
+    expect(large.resourceKey).toBe(keyset.resourceKey);
+    expect(new Set([small.configHash, large.configHash, keyset.configHash]).size).toBe(3);
   });
 
   it("gives a geometry-bearing feed a different resource key from an attributes-only one", async () => {
@@ -331,6 +348,35 @@ describe("OGC API Features collection", () => {
       "?f=json&limit=2&offset=2&skipGeometry=true",
       "?f=json&limit=2&offset=4&skipGeometry=true",
     ]);
+  });
+
+  it("walks by an increasing source property when the service refuses large offsets", async () => {
+    const matched = 5;
+    const fetcher = serviceFetcher(() => itemsPage({ count: 0, matched }), matched, {
+      onRequest: (url) => {
+        if (!url.pathname.endsWith("/items") || url.searchParams.get("resulttype") === "hits") return undefined;
+        const after = /fid > (\d+)/.exec(url.searchParams.get("filter") ?? "")?.[1];
+        const first = after === undefined ? 0 : Number(after) + 1;
+        const count = Math.max(0, Math.min(2, matched - first));
+        const page = itemsPage({ count, matched, first, next: first + count });
+        if (Array.isArray(page.features)) {
+          for (const [index, candidate] of page.features.entries()) {
+            if (isJsonObject(candidate) && isJsonObject(candidate.properties)) candidate.properties.fid = first + index;
+          }
+        }
+        return Response.json(page);
+      },
+    });
+    const fetched = await collectOgcFeed({ ...config, properties: "dtmn,municipio", cursorField: "fid", pageSize: "2" }, hosts, fetcher);
+    const document = await readDocument(fetched);
+    expect(featureIds(document)).toEqual(["m0", "m1", "m2", "m3", "m4"]);
+    expect(
+      Array.isArray(document.features) &&
+        document.features.every((candidate) => isJsonObject(candidate) && isJsonObject(candidate.properties) && candidate.properties.fid === undefined),
+    ).toBe(true);
+    const pages = fetcher.mock.calls.map((call) => new URL(String(call[0]))).filter((url) => url.pathname.endsWith("/items") && url.searchParams.get("resulttype") === null);
+    expect(pages.map((url) => url.searchParams.get("filter"))).toEqual([null, "fid > 1", "fid > 3", "fid > 4"]);
+    expect(pages.every((url) => url.searchParams.get("sortby") === "+fid" && !url.searchParams.has("offset"))).toBe(true);
   });
 
   it("stops at the page cap and says the snapshot is partial before any feature is read", async () => {
@@ -637,7 +683,14 @@ describe("OGC API Features membership safety", () => {
     // the count cannot be trusted, so the promised complete membership fails.
     const fetcher = serviceFetcher((offset) => itemsPage({ count: 2, matched: 6, first: offset, next: offset + 2 }), 6);
     const fetched = await collectOgcFeed({ ...config, pageSize: "2", maxPages: "3" }, hosts, fetcher);
-    await expect(readDocument(fetched)).rejects.toThrow(/more pages than the count it reported allows/);
+    await expect(readDocument(fetched)).rejects.toThrow(/more than the 6 features/);
+  });
+
+  it("uses extra pages when the service caps responses below the requested page size", async () => {
+    const fetcher = serviceFetcher((offset) => itemsPage({ count: 2, matched: 6, first: offset, next: offset + 2 < 6 ? offset + 2 : undefined }), 6);
+    const fetched = await collectOgcFeed({ ...config, pageSize: "6", maxPages: "1" }, hosts, fetcher);
+    expect(bodyOf(fetched).completeness).toBe("complete");
+    expect(featureIds(await readDocument(fetched))).toHaveLength(6);
   });
 
   it("ends cleanly on the empty page pygeoapi links after the last full one", async () => {
@@ -662,6 +715,14 @@ describe("OGC API Features membership safety", () => {
   it("still stops cleanly at an explicit cap, which was declared partial up front", async () => {
     const fetcher = serviceFetcher((offset) => itemsPage({ count: 2, matched: 100, first: offset, next: offset + 2 }), 100);
     const fetched = await collectOgcFeed({ ...config, pageSize: "2", maxPages: "3" }, hosts, fetcher);
+    expect(bodyOf(fetched).completeness).toBe("partial");
+    expect(featureIds(await readDocument(fetched))).toHaveLength(6);
+  });
+
+  it("stops a partial walk at the cap when the cap falls inside a short page", async () => {
+    // The service answers four features where six were asked for, so the cap of six ends partway through page two.
+    const fetcher = serviceFetcher((offset) => itemsPage({ count: 4, matched: 100, first: offset, next: offset + 4 }), 100);
+    const fetched = await collectOgcFeed({ ...config, pageSize: "6", maxPages: "1" }, hosts, fetcher);
     expect(bodyOf(fetched).completeness).toBe("partial");
     expect(featureIds(await readDocument(fetched))).toHaveLength(6);
   });
@@ -896,8 +957,12 @@ describe("OGC API Features normalization", () => {
     }
     expect(records.map((record) => record.entityKey)).toEqual(["0101", "1106", "1824"]);
     expect(records[0]?.payload.municipio).toBe("Águeda");
-    // `geometry: skip` was asked for, so no geometry columns are invented.
+    // `geometry: skip` was asked for, so no geometry columns are invented,
+    // and each row links to the feature's page, where its outline is.
     expect(Object.keys(records[0]?.payload ?? {})).not.toContain("geometry");
+    expect(records[0]?.payload._source_url).toBe(`https://${DGT_HOST}/collections/municipios/items/0101`);
+    expect(transform.products[0]?.schema.fields.find((field) => field.id === "_source_url")?.type).toBe("url");
+    expect(transform.products[0]?.description).toMatch(/_source_url/);
     expect(transform.products[0]?.updateMode).toBe("authoritative-snapshot");
     expect(transform.products[0]?.slug).toBe("dgt-caop-municipios");
     expect(transform.finish().quality).toEqual({ acceptedRecords: 3, rejectedRecords: 0 });
@@ -912,6 +977,8 @@ describe("OGC API Features normalization", () => {
     expect(rows).toHaveLength(2);
     for (const payload of rows) {
       expect(payload.geometry).not.toBeNull();
+      // The outline is here, so there is nothing to link to.
+      expect(Object.keys(payload)).not.toContain("_source_url");
       expect(isJsonNumber(payload.latitude)).toBe(true);
       expect(isJsonNumber(payload.longitude)).toBe(true);
       // The Azores sit west of the Greenwich meridian and north of the equator.
@@ -979,6 +1046,27 @@ describe("OGC API Features normalization", () => {
     expect(fields.some((field) => field.id === "latitude__source")).toBe(true);
     expect(rows[0]?.["latitude (2)"]).toBe("38,7");
     expect(isJsonNumber(rows[0]?.latitude)).toBe(true);
+  });
+
+  it("keeps properties called like the link, and like its escape, under distinct IDs", async () => {
+    const page = itemsPage({ count: 1, matched: 1 });
+    const features = Array.isArray(page.features) ? page.features : [];
+    const only = features[0];
+    if (isJsonObject(only) && isJsonObject(only.properties)) {
+      only.properties._source_url = "theirs";
+      only.properties._source_url__source = "also theirs";
+    }
+    const fetched = await collectOgcFeed(
+      config,
+      hosts,
+      serviceFetcher(() => page, 1),
+    );
+    const { transform, rows } = await normalize(fetched);
+    const ids = (transform.finish().products?.[0]?.schema?.fields ?? []).map((field) => field.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(expect.arrayContaining(["_source_url", "_source_url__source", "_source_url__source_2"]));
+    expect(rows[0]?._source_url).toMatch(/^https:\/\/ogcapi\.dgterritorio\.gov\.pt\/collections\/municipios\/items\//);
+    expect(Object.values(rows[0] ?? {})).toEqual(expect.arrayContaining(["theirs", "also theirs"]));
   });
 
   it("rejects a malformed feature instead of publishing it", async () => {
@@ -1131,7 +1219,7 @@ describe("OGC API Features through the shared collector", () => {
       await request({
         configHash: resolved.configHash,
         checkpoint: {
-          normalizer: { id: "ogc-api-features", version: "1" },
+          normalizer: OGC_NORMALIZER,
           state: { singlePage: true, validators: { default: { etag: '"one"' } } },
         },
       }),
@@ -1202,21 +1290,16 @@ describe("OGC API Features through the shared collector", () => {
 });
 
 describe("OGC API Features examples", () => {
-  it("reads each collection once, unless the second read is its boundaries", () => {
-    const attributes = feedsOf("ogc")
-      .filter((example) => example.config.geometry === "skip")
-      .map((example) => `${example.config.host}/${example.config.collection}`);
-    expect(attributes.filter((one, index) => attributes.indexOf(one) !== index)).toEqual([]);
-    // Only the land-use charter is read more than once: the table entire without
-    // outlines, and the outlines one municipality each, every one of the 278 once.
-    const crus = feedsOf("ogc").filter((example) => example.config.collection === "crus");
-    expect(crus.filter((example) => example.config.geometry === "skip")).toHaveLength(1);
-    const municipalities = crus.filter((example) => example.config.filterField === "dtcc").map((example) => example.config.filterValue);
-    expect(municipalities).toHaveLength(278);
-    expect(new Set(municipalities).size).toBe(278);
-    expect(municipalities.every((code) => /^\d{4}$/u.test(code ?? ""))).toBe(true);
-    // Nothing else is cut by an attribute value.
-    expect(feedsOf("ogc").filter((example) => example.config.filterField !== undefined && example.config.collection !== "crus")).toEqual([]);
+  it("reads each collection once, whole", () => {
+    const collections = feedsOf("ogc").map((example) => `${example.config.host}/${example.config.collection}`);
+    expect(collections.filter((one, index) => collections.indexOf(one) !== index)).toEqual([]);
+    // The land-use charter's outlines stay at DGT: one table of its attributes, each row linking to its parcel there.
+    expect(
+      feedsOf("ogc")
+        .filter((example) => example.config.collection === "crus")
+        .map((example) => example.config.geometry),
+    ).toEqual(["skip"]);
+    expect(feedsOf("ogc").filter((example) => example.config.filterField !== undefined)).toEqual([]);
   });
 
   it("says in every CAOP title that the charter covers the mainland only", () => {
@@ -1253,8 +1336,7 @@ describe("OGC API Features examples", () => {
       const { cadenceSeconds } = example.policy;
       expect(cadenceSeconds, example.slug).toBeGreaterThanOrEqual(604_800);
       expect(example.staleAfterSeconds, example.slug).toBeGreaterThanOrEqual(cadenceSeconds);
-      // The municipal outlines keep no history: the national table records every parcel's changes.
-      expect(example.policy.historyMode, example.slug).toBe(example.slug.startsWith("dgt-crus-parcels-") ? "latest" : "changes");
+      expect(example.policy.historyMode, example.slug).toBe("changes");
     }
   });
 

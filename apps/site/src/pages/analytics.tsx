@@ -16,8 +16,6 @@ import {
 } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ErrorNote, PageHead, SectionHead, StatTile, useDarkMode } from "../components/common";
-import { mountPage } from "../components/mount";
-import { Shell } from "../components/Shell";
 import { ApiError, apiGet, productHref } from "../lib/api";
 import { fetchProducts, licenceHref, publisherHref } from "../lib/catalog";
 import { brandIcon } from "../lib/client-icons";
@@ -36,13 +34,14 @@ const WINDOWS = [
   { value: "90", label: ANALYTICS.windows["90"] },
 ];
 
-type View = "all" | "web" | "api" | "mcp";
+type View = "all" | "web" | "api" | "mcp" | "ask";
 
 const VIEWS: { value: View; label: string }[] = [
   { value: "all", label: ANALYTICS.views.all },
   { value: "web", label: ANALYTICS.views.web },
   { value: "api", label: ANALYTICS.views.api },
   { value: "mcp", label: ANALYTICS.views.mcp },
+  { value: "ask", label: ANALYTICS.views.ask },
 ];
 
 /** Each line keeps its colour whatever else is drawn: surfaces on the overview, kinds of client on one surface. */
@@ -62,6 +61,7 @@ const SURFACE_LINES: Line[] = [
   { id: "web", label: ANALYTICS.lines.web, slot: 0, takes: (row) => row.surface === "web" || row.surface === "docs" },
   { id: "api", label: ANALYTICS.lines.api, slot: 1, takes: (row) => row.surface === "api" },
   { id: "mcp", label: ANALYTICS.lines.mcp, slot: 2, takes: (row) => row.surface === "mcp" },
+  { id: "ask", label: ANALYTICS.lines.ask, slot: 3, takes: (row) => row.surface === "ask" },
 ];
 
 const KIND_LINES: Line[] = [
@@ -112,12 +112,14 @@ interface ViewSurfaces {
 /**
  * The API reference is a page of the website. Discovery documents (sitemap,
  * .well-known) are read almost only by crawlers and are left out of the page;
- * /api/analytics still has them. MCP's reads are the API calls its code runs made.
+ * /api/analytics still has them. MCP's reads are the API calls its code runs made,
+ * and the agent's the API calls its model's code made.
  */
 function surfacesOf(view: View): ViewSurfaces {
-  if (view === "all") return { counts: ["web", "docs", "api", "mcp"], reads: ["web", "docs", "api", "mcp-read"] };
+  if (view === "all") return { counts: ["web", "docs", "api", "mcp", "ask"], reads: ["web", "docs", "api", "mcp-read", "ask-read"] };
   if (view === "web") return { counts: ["web", "docs"], reads: ["web", "docs"] };
   if (view === "mcp") return { counts: ["mcp"], reads: ["mcp-read"] };
+  if (view === "ask") return { counts: ["ask"], reads: ["ask-read"] };
   return { counts: [view], reads: [view] };
 }
 
@@ -166,7 +168,7 @@ function AnalyticsPage() {
   const disabled = report.error instanceof ApiError && report.error.status === 503;
 
   return (
-    <Shell section="analytics">
+    <>
       <PageHead eyebrow={ANALYTICS.eyebrow} title={ANALYTICS.title}>
         {ANALYTICS.intro(report.data?.retentionDays ?? 90, <a href={`/api/analytics?days=${days}`}>/api/analytics</a>)}
       </PageHead>
@@ -196,7 +198,7 @@ function AnalyticsPage() {
           <Report report={report.data} view={view} titles={titles} />
         </div>
       )}
-    </Shell>
+    </>
   );
 }
 
@@ -220,7 +222,7 @@ function Report({ report, view, titles }: { report: AnalyticsReport; view: View;
     (row) => `${pageRoute(row.route)}|${row.subject}`,
   );
   const routes = read(report.routes)
-    .filter((row) => view !== "all" || row.surface !== "mcp-read")
+    .filter((row) => view !== "all" || (row.surface !== "mcp-read" && row.surface !== "ask-read"))
     .sort((a, b) => b.requests - a.requests);
   const countries = tally(counted(report.countries), (row) => row.country);
   const referrers = tally(counted(report.referrers), (row) => row.referrer);
@@ -232,10 +234,14 @@ function Report({ report, view, titles }: { report: AnalyticsReport; view: View;
   const limited = sum(outcomes.filter((row) => row.status === "429"));
   const markdown = sum(outcomes.filter((row) => row.surface === "web" && row.format === "markdown"));
   const total = sum(counted(report.timeline));
+  // A question that was answered: a visitor on the Workers Free plan asking a paid model is refused once and asks again.
+  const questions = sum(report.ask.filter((row) => row.turn === "question" && row.status === "2xx"));
+  const steps = sum(report.timeline.filter((row) => row.surface === "ask"));
+  const agentReads = sum(report.timeline.filter((row) => row.surface === "ask-read"));
 
   return (
     <>
-      <section aria-label={ANALYTICS.totals} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label={ANALYTICS.totals} className={`grid grid-cols-2 gap-3 ${view === "all" ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
         {view === "all" ? (
           <>
             <StatTile label={ANALYTICS.pageViews} value={fmt.int(sum(report.timeline.filter((row) => row.surface === "web" || row.surface === "docs")))} note={overLast} />
@@ -245,6 +251,7 @@ function Report({ report, view, titles }: { report: AnalyticsReport; view: View;
               value={fmt.int(sum(report.timeline.filter((row) => row.surface === "mcp")))}
               note={ANALYTICS.mcpReadsNote(fmt.int(sum(report.timeline.filter((row) => row.surface === "mcp-read"))))}
             />
+            <StatTile label={ANALYTICS.agentQuestions} value={fmt.int(questions)} note={ANALYTICS.agentQuestionsNote(fmt.int(steps), fmt.int(agentReads))} />
             <StatTile
               label={ANALYTICS.peopleAndMachines}
               value={total ? `${Math.round((people / total) * 100)}%` : "—"}
@@ -253,12 +260,18 @@ function Report({ report, view, titles }: { report: AnalyticsReport; view: View;
           </>
         ) : (
           <>
-            <StatTile label={view === "web" ? ANALYTICS.pageViews : view === "api" ? ANALYTICS.requests : ANALYTICS.messages} value={fmt.int(total)} note={overLast} />
+            <StatTile
+              label={view === "web" ? ANALYTICS.pageViews : view === "api" ? ANALYTICS.requests : view === "ask" ? ANALYTICS.modelSteps : ANALYTICS.messages}
+              value={fmt.int(total)}
+              note={view === "ask" ? ANALYTICS.modelStepsNote : overLast}
+            />
             <StatTile label={ANALYTICS.clients} value={fmt.int(clients.length)} note={ANALYTICS.kindsNote(fmt.int(kinds.length))} />
             {view === "api" ? (
               <StatTile label={ANALYTICS.edgeCache} value={cacheable ? `${Math.round((cached / cacheable) * 100)}%` : "—"} note={ANALYTICS.rateLimited(fmt.int(limited))} />
             ) : view === "web" ? (
               <StatTile label={ANALYTICS.markdown} value={fmt.int(markdown)} note={ANALYTICS.markdownNote} />
+            ) : view === "ask" ? (
+              <StatTile label={ANALYTICS.questionsAnswered} value={fmt.int(questions)} note={ANALYTICS.questionsAnsweredNote(fmt.int(agentReads))} />
             ) : (
               <StatTile label={ANALYTICS.codeRunReads} value={fmt.int(sum(report.timeline.filter((row) => row.surface === "mcp-read")))} note={ANALYTICS.codeRunReadsNote} />
             )}
@@ -266,7 +279,7 @@ function Report({ report, view, titles }: { report: AnalyticsReport; view: View;
               label={ANALYTICS.serverErrors}
               value={fmt.int(failed)}
               tone={failed ? "warn" : undefined}
-              note={total ? ANALYTICS.errorShare(SHARE.format((failed / total) * 100), view === "web") : undefined}
+              note={total ? ANALYTICS.errorShare(SHARE.format((failed / total) * 100), view === "web" ? "views" : view === "ask" ? "steps" : "requests") : undefined}
             />
           </>
         )}
@@ -311,13 +324,24 @@ function Report({ report, view, titles }: { report: AnalyticsReport; view: View;
                 })}
               />
             ) : null}
+            {view === "all" || view === "ask" ? (
+              <Ranked
+                title={ANALYTICS.agentModels}
+                note={ANALYTICS.agentModelsNote}
+                rows={tally(
+                  report.ask.filter((row) => row.turn === "question" && row.status === "2xx"),
+                  (row) => row.model,
+                ).map(({ key, requests }) => ({ key, label: key, mono: true, icon: <Logo fallback={SparkleIcon} />, requests }))}
+                empty={ANALYTICS.agentModelsEmpty}
+              />
+            ) : null}
           </div>
         </div>
       </section>
 
       <section aria-labelledby="what-title">
         <SectionHead eyebrow={ANALYTICS.whatEyebrow} title={ANALYTICS.whatTitle} id="what-title">
-          {view === "mcp" ? ANALYTICS.whatMcp : view === "all" ? ANALYTICS.whatAll : ANALYTICS.whatMost}
+          {view === "mcp" ? ANALYTICS.whatMcp : view === "ask" ? ANALYTICS.whatAsk : view === "all" ? ANALYTICS.whatAll : ANALYTICS.whatMost}
         </SectionHead>
         <div className="grid gap-4 lg:grid-cols-2">
           <Ranked title={ANALYTICS.datasets} rows={datasets.map(({ key, requests }) => ({ key, label: titles.get(key) ?? key, href: productHref(key), requests }))} />
@@ -460,7 +484,9 @@ function Timeline({ report, lines, view, counts }: { report: AnalyticsReport; li
               </li>
             ))}
           </ul>
+          {/* Drawn anew for each view: ECharts merges a new set of lines into the old, and a line the view no longer has would stay. */}
           <TimeseriesChart
+            key={view}
             echarts={echarts}
             isDarkMode={dark}
             height={300}
@@ -584,4 +610,4 @@ function Ranked({ title, rows, note, empty = ANALYTICS.nothingCounted }: { title
   );
 }
 
-mountPage(<AnalyticsPage />);
+export default AnalyticsPage;
