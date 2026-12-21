@@ -4,6 +4,7 @@
  * aliases for the names callers already import.
  */
 export { MCP_GUIDE, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "./mcp";
+export { TOPIC_NAMES, topicName } from "./topics";
 export { SITE_PAGES, pagePath, sitePageAt, type SitePage } from "./pages";
 export {
   API_ROUTES,

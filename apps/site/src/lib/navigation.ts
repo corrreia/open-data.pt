@@ -9,18 +9,20 @@
  * A link is followed in place only when a plain click would have loaded another of the site's pages
  * in this tab. A click with a modifier key, a link to a new tab, a download, a link to a section of
  * the same page, and every address outside the site's pages (/docs, /api/…, another site) are the
- * browser's, as they always were.
+ * browser's, as they always were. So is a link to a page in the other language: every word on screen
+ * changes with it, the header's and the agent's panel's too, so the site loads anew.
  */
 import { PAGE_VIEW_HEADER, SITE_PAGES as PAGES, pagePath } from "@open-data-pt/api";
 import { useSyncExternalStore, type ComponentType } from "react";
 import type { Section } from "../components/Shell";
+import { LOCALE, englishPath, localHref, pageInLocale } from "./locale";
 
 export interface PageModule {
   default: ComponentType;
 }
 
 interface SitePage {
-  /** The document title the kernel writes for the page; a page that names what it shows sets its own once it knows. */
+  /** The document title the kernel writes for the page, in this tab's language; a page that names what it shows sets its own once it knows. */
   title: string;
   /** Where the header marks the visitor as being. */
   section: Section;
@@ -41,34 +43,38 @@ const LOADERS = new Map<string, { section: Section; load: () => Promise<PageModu
   ["/aup/", { section: "aup", load: () => import("../pages/aup") }],
 ]);
 
-/** The site's pages by path, each loaded the first time someone goes to it. */
+/** The site's pages by their English path, whichever language the tab is in, each loaded the first time someone goes to it. */
 export const SITE_PAGES = new Map<string, SitePage>(
-  PAGES.flatMap(({ path, title }) => {
-    const loader = LOADERS.get(path);
-    return loader ? [[path, { title, ...loader }]] : [];
+  PAGES.flatMap((page) => {
+    const loader = LOADERS.get(page.path);
+    return loader ? [[page.path, { title: LOCALE === "pt" ? page.pt.title : page.title, ...loader }]] : [];
   }),
 );
 
 /**
- * The site page an address opens, or undefined for an address that is not one of them. "/catalog" is
- * "/catalog/", as the kernel would redirect it: a link written without the slash still opens in place.
+ * The site page an address opens in place, by its English path, or undefined for an address that is
+ * not one of them or is in the other language. "/catalog" is "/catalog/", as the kernel would
+ * redirect it: a link written without the slash still opens in place.
  */
 export function sitePageOf(url: URL, origin: string): string | undefined {
-  if (url.origin !== origin) return undefined;
-  const path = pagePath(url.pathname);
-  if (SITE_PAGES.has(path)) return path;
-  return SITE_PAGES.has(`${path}/`) ? `${path}/` : undefined;
+  return url.origin === origin ? pageInLocale(url.pathname) : undefined;
 }
+
+/** The site page a tab's address is at, by its English path: what `SITE_PAGES` is keyed by. */
+export const pageOf = (pathname: string) => pagePath(englishPath(pathname));
 
 /**
  * A link someone else wrote — the agent's model — as an address on this site when it is one. Models
  * write "product/?slug=x" as often as "/product/?slug=x", and the first would resolve against
  * whatever page is open; a link to https://open-data.pt/… is this site's, wherever this copy runs.
+ * One to a page of the site opens it in this page's language, whichever the conversation began in.
  */
 export function siteHref(href: string): string {
   const absolute = /^https:\/\/open-data\.pt(\/.*)?$/.exec(href);
-  if (absolute) return absolute[1] ?? "/";
-  return /^([a-z][a-z0-9+.-]*:|\/|#|\?)/i.test(href) ? href : `/${href}`;
+  if (!absolute && /^([a-z][a-z0-9+.-]*:|\/\/|#|\?)/i.test(href)) return href;
+  const path = absolute ? (absolute[1] ?? "/") : href.startsWith("/") ? href : `/${href}`;
+  const [, english = "/"] = /^(?:\/pt(?=\/|$))?(.*)$/.exec(path) ?? [];
+  return localHref(english || "/");
 }
 
 /** Loads every page the tab has not opened yet, so the next link opens at once, and still opens after a deploy has replaced the site's files. */
@@ -169,7 +175,7 @@ export function navigate(href: string, replace = false) {
     window.location.assign(url.href);
     return;
   }
-  url.pathname = page;
+  url.pathname = localHref(page);
   keepScroll();
   if (isMalformed(url.hash)) url.hash = "";
   if (replace) window.history.replaceState(newEntry(), "", url.href);
