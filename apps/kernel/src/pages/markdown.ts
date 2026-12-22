@@ -64,6 +64,7 @@ const RENDERERS = new Map<string, Renderer>([
   ["/operations/", operations],
   ["/contribute/", contribute],
   ["/aup/", aup],
+  ["/privacy/", privacy],
 ]);
 
 /** Whether the path is one of the site's pages, each of which also answers as Markdown. */
@@ -97,7 +98,7 @@ export const licencePage = (id: string) => `/licence/?id=${encodeURIComponent(id
 const termLink = (term: Term) => (term.url ? `[${linkText(term.name)}](${term.url})` : linkText(term.name));
 
 /** Every table and series, each with the feed it comes from, by title. */
-export async function readCatalog(host: SiteHost): Promise<Listing[]> {
+export async function readCatalog(host: Pick<SiteHost, "api">): Promise<Listing[]> {
   const [products, feeds] = await Promise.all([read<{ data: CatalogProduct[] }>(host, "/api/products"), read<{ data: CatalogFeed[] }>(host, "/api/feeds")]);
   const byId = new Map(feeds.data.map((feed) => [feed.id, feed]));
   return products.data
@@ -495,6 +496,39 @@ async function aup(): Promise<PageText> {
   ]);
 }
 
+async function privacy(): Promise<PageText> {
+  return found([
+    "# Privacy",
+    "",
+    "open-data.pt has no accounts, no advertising and no trackers. This says what reaches us when you use the website, the API, or open-data.pt inside an assistant such as Claude or ChatGPT.",
+    "",
+    "## What we handle",
+    "",
+    "- **Usage counts.** Each request is counted by page or dataset, kind of client, country and result, with no IP address, cookie or visitor identifier. The counts are kept for 90 days and are public at /analytics/.",
+    "- **Technical logs.** Cloudflare, which hosts the service, logs each request so that faults can be found: its time, address (URL), headers and result, which can include the IP address. We keep these logs for up to 7 days and use them only to run and protect the service.",
+    "- **Rate limits.** The IP address, or the session number of an assistant's conversation, counts requests over the last minute.",
+    "- **E-mail.** If you write to us, we keep the message for as long as it takes to deal with it.",
+    "",
+    "## Inside an assistant",
+    "",
+    "- The assistant sends us only what a tool needs: words to search for, a dataset, filters, an area or dates. We do not ask for the conversation, your name or your account, and we do not receive them.",
+    "- An area can say roughly where you are, if you asked about what is near you. It is used to answer, and stays only in the technical logs.",
+    "- What you write to the assistant is handled by the company that runs it, under its own privacy policy.",
+    "",
+    "## The site's own agent",
+    "",
+    "Ask the data runs on your own Cloudflare account. Your sign-in is a cookie in your browser and the conversation stays in your browser; both pass through our server to reach Cloudflare and we store neither.",
+    "",
+    "## Who else sees it",
+    "",
+    "Cloudflare processes requests for us. We sell nothing and share nothing with anyone else, unless the law requires it.",
+    "",
+    "## Your rights",
+    "",
+    `To ask what we hold about you, or to have it corrected or deleted, write to ${CONTACT_EMAIL}. You can also complain to the Portuguese data protection authority, CNPD (https://www.cnpd.pt).`,
+  ]);
+}
+
 /* ---------- Pieces ---------- */
 
 function listingSection(origin: string, { product, feed }: Listing): string[] {
@@ -558,7 +592,7 @@ const found = (lines: string[]): PageText => ({ status: 200, markdown: `${lines.
 const missing = (lines: string[]): PageText => ({ status: 404, markdown: `${lines.join("\n")}\n` });
 
 /** One API read; any answer but 200 is an error, since every path read here exists. */
-export async function read<T>(host: SiteHost, path: string): Promise<T> {
+export async function read<T>(host: Pick<SiteHost, "api">, path: string): Promise<T> {
   const response = await host.api(path);
   if (!response.ok) throw new Error(`GET ${path} answered ${response.status}`);
   return response.json<T>();

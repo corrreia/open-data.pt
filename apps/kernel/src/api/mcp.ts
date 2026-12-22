@@ -6,7 +6,10 @@
  * `codemode.request()`, which the kernel answers through the same edge cache,
  * rate limits and read-only routes as any HTTP client.
  *
- * The server is stateless: every POST gets its own server and transport and is
+ * /mcp/tools is a second server beside it, over the same API and limits: named
+ * tools and no code, as the assistants' directories ask (mcp-tools.ts).
+ *
+ * Both are stateless: every POST gets its own server and transport and is
  * answered with JSON, never a stream, so there is no session to keep.
  */
 import type { ExecuteResult, Executor } from "@cloudflare/codemode";
@@ -15,6 +18,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { MCP_GUIDE, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "@open-data-pt/api";
 import { asObject, asString, parseJson, parseJsonBytes, type JsonValue } from "@open-data-pt/contract";
 
+import { MCP_TOOLS_PATH, namedToolsServer } from "#/api/mcp-tools";
 import { openApiDocument } from "#/api/openapi";
 import { readBoundedBytes } from "#/io/bytes";
 import { mcpCallOf, type McpCall } from "#/pages/analytics";
@@ -86,14 +90,17 @@ export async function handleMcp(request: Request, host: McpHost): Promise<Respon
   }
   if (incoming.call) host.onCall?.(incoming.call);
   const initializing = incoming.call?.method === "initialize";
-  const server = openApiMcpServer({
-    name: MCP_SERVER_NAME,
-    version: MCP_SERVER_VERSION,
-    spec: openApiDocument(url.origin),
-    executor: host.executor,
-    description: MCP_GUIDE,
-    request: async (options) => apiRead(options, request, host),
-  });
+  const server =
+    url.pathname === MCP_TOOLS_PATH
+      ? namedToolsServer(url.origin, async (path, query) => apiRead({ method: "GET", path, query }, request, host))
+      : openApiMcpServer({
+          name: MCP_SERVER_NAME,
+          version: MCP_SERVER_VERSION,
+          spec: openApiDocument(url.origin),
+          executor: host.executor,
+          description: MCP_GUIDE,
+          request: async (options) => apiRead(options, request, host),
+        });
   // No session ID generator: the transport is stateless.
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
   await server.connect(transport);
@@ -109,12 +116,15 @@ export async function handleMcp(request: Request, host: McpHost): Promise<Respon
   }
 }
 
+/** What sandbox code or a named tool asks of the API; a filter that repeats comes as an array. */
+type ApiRead = Omit<RequestOptions, "query"> & { query?: Record<string, string | number | boolean | string[] | undefined> | undefined };
+
 /**
  * One `codemode.request()` from sandbox code, answered on the host. It reads
  * the API as the MCP client would over HTTP: same origin, same client address
  * for the rate limits, GET only. A failed read throws, so the code can catch it.
  */
-export async function apiRead(options: RequestOptions, client: Request, host: McpHost): Promise<JsonValue> {
+export async function apiRead(options: ApiRead, client: Request, host: McpHost): Promise<JsonValue> {
   const origin = new URL(client.url).origin;
   if (options.method !== "GET") throw new Error("The open-data.pt API is read-only; use GET.");
   const url = new URL(options.path, origin);

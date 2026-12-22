@@ -91,3 +91,8 @@ days, and answers with an opaque `nextCursor`, freshness and explicit coverage.
 [`/mcp`](https://open-data.pt/mcp) is a keyless MCP server: a `search` tool over the OpenAPI document
 and an `execute` tool against the API. [`/llms.txt`](https://open-data.pt/llms.txt) is the plain-text
 guide to what exists and how to call it.
+
+[`/mcp/tools`](https://open-data.pt/mcp/tools) is a second keyless MCP server with named read-only
+tools instead of code: `find_datasets`, `get_dataset`, `read_records`, `read_series`,
+`summarize_series` and `read_events`. It is what the ChatGPT and Claude directories list, since they
+review each operation on its own; [`plugins/`](../plugins/README.md) holds what is submitted.

@@ -69,7 +69,7 @@ export default class KernelWorker extends WorkerEntrypoint<Env> {
       });
       return { response, cache: "none" };
     }
-    if (url.pathname === "/mcp") {
+    if (url.pathname === "/mcp" || url.pathname === "/mcp/tools") {
       const served: Served = { response: new Response(null), cache: "none" };
       try {
         // Loaded on first use: the MCP SDK and its schemas are most of the bundle, and API reads never need them.

@@ -26,6 +26,7 @@
       "/openapi.json",
       "/mcp",
       "/mcp/server-card",
+      "/mcp/tools",
       "/.well-known/*",
       "/sitemap.xml",
       "/",
@@ -40,6 +41,7 @@
       "/operations/*",
       "/contribute/*",
       "/aup/*",
+      "/privacy/*",
       // Every page again in Portuguese, from the same files.
       "/pt",
       "/pt/*",

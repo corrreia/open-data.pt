@@ -112,6 +112,16 @@ export const SITE_PAGES: readonly SitePage[] = [
         "O que pode fazer com os dados que o open-data.pt republica, o que pedimos a quem usa a API e como uma entidade publicadora nos contacta para corrigir uma licença ou pedir a remoção.",
     },
   },
+  {
+    path: "/privacy/",
+    title: "Privacy · open-data.pt",
+    description: "What open-data.pt handles when you use the website, the API, or its tools inside an assistant such as Claude or ChatGPT, for how long, and who to ask.",
+    pt: {
+      title: "Privacidade · open-data.pt",
+      description:
+        "O que o open-data.pt trata quando usa o site, a API ou as suas ferramentas num assistente como o Claude ou o ChatGPT, durante quanto tempo, e a quem perguntar.",
+    },
+  },
 ];
 
 /** "/catalog/index.html" is the same page as "/catalog/". */

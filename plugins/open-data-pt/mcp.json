@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "open-data-pt": {
+      "type": "streamable-http",
+      "url": "https://open-data.pt/mcp/tools",
+      "extensions": { "com.openai": { "auth": { "type": "none" } } }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "open-data-pt",
+  "displayName": "open-data.pt",
+  "version": "1.0.0",
+  "description": "Portuguese public data, live and historical: weather warnings, civil-protection occurrences, transport, energy and fuel prices, health and statistics, each with its publisher and licence.",
+  "author": { "name": "open-data.pt", "url": "https://open-data.pt" },
+  "homepage": "https://open-data.pt",
+  "repository": "https://github.com/corrreia/open-data.pt",
+  "privacyPolicyUrl": "https://open-data.pt/privacy/",
+  "license": "MIT",
+  "keywords": ["portugal", "open-data", "public-data", "weather", "mobility", "energy", "statistics"]
+}
