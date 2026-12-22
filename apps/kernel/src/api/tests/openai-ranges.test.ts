@@ -23,6 +23,20 @@ describe("OpenAI's address ranges", () => {
     expect(await ranges.current()).toEqual(["100.31.168.2/32", "2001:db8::/48"]);
   });
 
+  it("reads once when several callers find the list old together", async () => {
+    let reads = 0;
+    const ranges = openAiRanges(
+      async () => {
+        reads += 1;
+        return Response.json({ prefixes: [{ ipv4Prefix: "100.31.168.162/32" }] });
+      },
+      () => 0,
+    );
+    expect(await Promise.all([ranges.current(), ranges.current(), ranges.current()])).toEqual([["100.31.168.162/32"], [], []]);
+    expect(await ranges.current()).toEqual(["100.31.168.162/32"]);
+    expect(reads).toBe(1);
+  });
+
   it("keeps the last list when OpenAI fails, and waits before asking again", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     let clock = 0;

@@ -8,7 +8,7 @@ import { asArray, asObject, asString, parseJson } from "@open-data-pt/contract";
 const RANGES_URL = "https://openai.com/chatgpt-connectors.json";
 /** How long one reading serves, in the edge cache and in this isolate. */
 const KEEP_SECONDS = 6 * 3600;
-/** After a failed reading, how long before the next: callers wait for it, so not on every call. */
+/** How long before trying again when a reading fails or never ends. */
 const RETRY_SECONDS = 300;
 const TIMEOUT_MS = 2_000;
 
@@ -23,11 +23,12 @@ export function openAiRanges(fetcher: typeof fetch, now: () => number = Date.now
   return {
     current: async () => {
       if (now() < readAgainAt) return known;
+      // Claimed before reading, so one caller reads and the others go on with the last list: a Worker's requests cannot wait on each other's fetches.
+      readAgainAt = now() + RETRY_SECONDS * 1000;
       try {
         known = await readRanges(fetcher);
         readAgainAt = now() + KEEP_SECONDS * 1000;
       } catch (error) {
-        readAgainAt = now() + RETRY_SECONDS * 1000;
         console.error(JSON.stringify({ event: "openai_ranges_failed", error: error instanceof Error ? error.message : String(error) }));
       }
       return known;
