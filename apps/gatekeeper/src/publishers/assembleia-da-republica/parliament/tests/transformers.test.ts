@@ -13,7 +13,7 @@ import {
   type TransformContext,
 } from "#/index";
 import { transformParliament } from "#/publishers/assembleia-da-republica/parliament/index";
-import { PARLIAMENT_ELEMENT_BYTES } from "#/publishers/assembleia-da-republica/parliament/transform";
+import { PARLIAMENT_ELEMENT_BYTES, PARLIAMENT_MAX_STRAY_ROWS } from "#/publishers/assembleia-da-republica/parliament/transform";
 import { feedsOf } from "#/tests/catalog";
 
 function fixture(feed: string): JsonValue {
@@ -283,19 +283,32 @@ describe("Parliament streaming normalization", () => {
     ["Debates", "debates"],
     ["Deslocacoes", "visits"],
     ["Eventos", "events"],
-  ])("skips an all-null row in %s, and still fails one that states no legislature or another one", async (section, key) => {
-    const withRow = (row: JsonObject) => {
+  ])("skips an all-null row in %s, and leaves out and counts one that does not state the legislature", async (section, key) => {
+    const withRows = (...rows: JsonObject[]) => {
       const data = object(fixture("activities"));
-      const rows = array(data[section]);
-      return { ...data, [section]: [row, ...rows] };
+      return { ...data, [section]: [...rows, ...array(data[section])] };
     };
-    const first = object(array(object(fixture("activities"))[section])[0]);
+    const valid = array(object(fixture("activities"))[section]);
+    const first = object(valid[0]);
     const placeholder = Object.fromEntries(Object.keys(first).map((name) => [name, null]));
-    const result = await run("activities", withRow(placeholder));
-    expect(result.records.get(key)).toHaveLength(array(object(fixture("activities"))[section]).length);
-    await expect(run("activities", withRow({}))).rejects.toThrow("legislature: none stated");
-    await expect(run("activities", withRow({ ...first, Legislatura: null }))).rejects.toThrow("legislature: none stated");
-    await expect(run("activities", withRow({ ...first, Legislatura: "XVI" }))).rejects.toThrow("legislature: XVI");
+    const skipped = await run("activities", withRows(placeholder));
+    expect(skipped.records.get(key)).toHaveLength(valid.length);
+    expect(skipped.summary.quality.rejectedRecords).toBe(0);
+    // The kernel makes a snapshot with a rejected record additive, so what is left out here deletes nothing.
+    const strays = [{ ...first, Legislatura: null }, { ...first, Legislatura: "XVI" }, {}];
+    const kept = await run("activities", withRows(...strays));
+    expect(kept.records).toEqual(skipped.records);
+    expect(kept.summary.quality).toEqual({ ...skipped.summary.quality, rejectedRecords: strays.length });
+  });
+
+  it("fails an activities file with more stray rows than one collection may leave out", async () => {
+    const strays = (count: number) => {
+      const data = object(fixture("activities"));
+      const hearing = object(array(data.Audicoes)[0]);
+      return { ...data, Audicoes: [...array(data.Audicoes), ...Array.from({ length: count }, () => ({ ...hearing, Legislatura: "XVI" }))] };
+    };
+    expect((await run("activities", strays(PARLIAMENT_MAX_STRAY_ROWS))).summary.quality.rejectedRecords).toBe(PARLIAMENT_MAX_STRAY_ROWS);
+    await expect(run("activities", strays(PARLIAMENT_MAX_STRAY_ROWS + 1))).rejects.toThrow("legislature: XVI");
   });
 
   it("fails malformed source dates and truncated documents rather than completing an authoritative snapshot", async () => {

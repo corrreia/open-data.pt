@@ -53,10 +53,11 @@ their group, and head counts only where Parliament gives them. Unanimous votes a
 committee votes carry no per-group detail at all, so their position lists are empty. That is the
 source, not a gap in the collection.
 
-**Rows without a legislature.** Between 17 and 21 December 2026 six collections of
-`parliament-activities-xvii-feed` got past the refusal and then broke off while being normalized. The
-one logged says why: after 399 hearings, a row "does not match the selected legislature". Their export
-leaves a row with every field null where a record is withdrawn; petitions had one before, and such rows
-are skipped in petitions and in every activity section. The December row itself was not seen, so that it
-was one of these is an inference. A row with content that states no legislature, or another, still fails
-the collection, and the log now says which.
+**Rows without the legislature.** From 17 December 2026 every collection of
+`parliament-activities-xvii-feed` that got past the refusal broke off while being normalized. The one
+logged says why: after 399 hearings, a row "does not match the selected legislature". Their export
+leaves a row with every field null where a record is withdrawn, and such rows are skipped in petitions
+and in every activity section; skipping them was not enough, as a collection on 22 December failed
+again (its reason was not sampled). So an activity row that does not state the legislature is left out, counted as rejected and
+logged as `parliament_row_rejected` with what it states. A collection with a rejected row adds and
+updates but deletes nothing, and more than ten such rows still fail it.
