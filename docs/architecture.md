@@ -131,10 +131,6 @@ The MCP server at `/mcp` is built with Cloudflare Code Mode (`apps/kernel/src/ap
 tool over the OpenAPI document and an `execute` tool against the API, each run in a Dynamic Worker
 with no network access.
 
-`/mcp/tools` (`apps/kernel/src/api/mcp-tools.ts`) is a second server on the same transport, limits and
-API reads, with six named tools and no code runs. It sorts, leaves out outlines and cuts long answers
-on the host, because a model reading through it cannot.
-
 Every page also carries the site's agent, a panel in the corner that answers questions about the
 data and draws charts, maps and tables. It is a second consumer of the MCP server: the same
 `openApiMcpServer`, with the same `search` and `execute` tools and the same guide

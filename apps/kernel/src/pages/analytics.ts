@@ -85,7 +85,7 @@ const DISCOVERY = /^\/(sitemap\.xml|mcp\/server-card|\.well-known\/.+)$/;
 export function surfaceOf(url: URL): Surface | undefined {
   const path = url.pathname;
   if (path === "/api" || path.startsWith("/api/")) return "api";
-  if (path === "/mcp" || path === "/mcp/tools") return "mcp";
+  if (path === "/mcp") return "mcp";
   if (path === "/ask/chat") return "ask";
   if (path === "/docs" || path === "/docs/" || path === "/openapi.json") return "docs";
   if (DISCOVERY.test(path)) return "discovery";

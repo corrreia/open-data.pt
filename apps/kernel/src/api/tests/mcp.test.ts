@@ -122,6 +122,28 @@ describe("MCP server", () => {
     expect(execute).toContain("cite the licence and attribution");
   });
 
+  it("shows assistants its name and mark, and two titled tools that only read", async () => {
+    const { host } = fakeHost(products);
+    const params = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } };
+    const initialize = await jsonBody<{ result: JsonObject }>(await handleMcp(mcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize", params }), host));
+    expect(initialize.result.serverInfo).toMatchObject({
+      name: "open-data.pt",
+      title: "open-data.pt",
+      icons: [{ src: "https://open-data.pt/favicon.svg" }, { sizes: ["180x180"] }],
+    });
+
+    const listed = await jsonBody<{ result: { tools: JsonObject[] } }>(await handleMcp(mcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" }), host));
+    expect(listed.result.tools).toHaveLength(2);
+    for (const tool of listed.result.tools) {
+      expect(tool.title).toBeTruthy();
+      expect(tool.annotations).toMatchObject({ title: tool.title, readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+      expect(tool.inputSchema).toBeDefined();
+    }
+    const execute = listed.result.tools.find((tool) => tool.name === "execute");
+    expect(execute?.description).toContain('method: "GET";');
+    expect(execute?.description).not.toContain('"DELETE"');
+  });
+
   it("searches the OpenAPI document in code, without touching the API", async () => {
     const { host, seen } = fakeHost(products);
     const answer = await callTool(host, "search", "async () => Object.keys((await codemode.spec()).paths).filter((path) => path.includes('/series'))");
@@ -164,7 +186,7 @@ describe("MCP server", () => {
   });
 
   it("counts ChatGPT's callers by the user it names, only from OpenAI's addresses", async () => {
-    const caller = (address: string) => new Request("https://open-data.pt/mcp/tools", { method: "POST", headers: { "cf-connecting-ip": address } });
+    const caller = (address: string) => new Request("https://open-data.pt/mcp", { method: "POST", headers: { "cf-connecting-ip": address } });
     for (const address of ["100.31.168.162", "52.230.164.190"]) {
       expect(await mcpClientKey(caller(address), "v1/abc", chatGpt)).toBe("openai-subject:v1/abc");
       expect(await mcpClientKey(caller(address), undefined, chatGpt)).toBe(address);

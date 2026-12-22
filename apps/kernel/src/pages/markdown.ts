@@ -98,7 +98,7 @@ export const licencePage = (id: string) => `/licence/?id=${encodeURIComponent(id
 const termLink = (term: Term) => (term.url ? `[${linkText(term.name)}](${term.url})` : linkText(term.name));
 
 /** Every table and series, each with the feed it comes from, by title. */
-export async function readCatalog(host: Pick<SiteHost, "api">): Promise<Listing[]> {
+export async function readCatalog(host: SiteHost): Promise<Listing[]> {
   const [products, feeds] = await Promise.all([read<{ data: CatalogProduct[] }>(host, "/api/products"), read<{ data: CatalogFeed[] }>(host, "/api/feeds")]);
   const byId = new Map(feeds.data.map((feed) => [feed.id, feed]));
   return products.data
@@ -511,7 +511,7 @@ async function privacy(): Promise<PageText> {
     "",
     "## Inside an assistant",
     "",
-    "- The assistant sends us only what a tool needs: words to search for, a dataset, filters, an area or dates. We do not ask for the conversation, your name or your account, and we do not receive them.",
+    "- The assistant sends us a short program that reads the data: the datasets, filters, area or dates your question needs. We run it and do not store it. We do not ask for the conversation, your name or your account.",
     "- ChatGPT also sends an anonymous user number, a language and an approximate location with each request. We use only the number, for the rate limits, and store none of them.",
     "- An area can say roughly where you are, if you asked about what is near you. It is used to answer, and stays only in the technical logs and, for a short time, in the cache of recent answers.",
     "- What you write to the assistant is handled by the company that runs it, under its own privacy policy.",
@@ -593,7 +593,7 @@ const found = (lines: string[]): PageText => ({ status: 200, markdown: `${lines.
 const missing = (lines: string[]): PageText => ({ status: 404, markdown: `${lines.join("\n")}\n` });
 
 /** One API read; any answer but 200 is an error, since every path read here exists. */
-export async function read<T>(host: Pick<SiteHost, "api">, path: string): Promise<T> {
+export async function read<T>(host: SiteHost, path: string): Promise<T> {
   const response = await host.api(path);
   if (!response.ok) throw new Error(`GET ${path} answered ${response.status}`);
   return response.json<T>();

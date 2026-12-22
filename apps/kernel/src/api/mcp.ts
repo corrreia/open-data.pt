@@ -6,19 +6,15 @@
  * `codemode.request()`, which the kernel answers through the same edge cache,
  * rate limits and read-only routes as any HTTP client.
  *
- * /mcp/tools is a second server beside it, over the same API and limits: named
- * tools and no code, as the assistants' directories ask (mcp-tools.ts).
- *
- * Both are stateless: every POST gets its own server and transport and is
+ * The server is stateless: every POST gets its own server and transport and is
  * answered with JSON, never a stream, so there is no session to keep.
  */
 import type { ExecuteResult, Executor } from "@cloudflare/codemode";
 import { openApiMcpServer, type RequestOptions } from "@cloudflare/codemode/mcp";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { MCP_GUIDE, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "@open-data-pt/api";
-import { asObject, asString, parseJson, parseJsonBytes, type JsonValue } from "@open-data-pt/contract";
+import { asArray, asObject, asString, parseJson, parseJsonBytes, type JsonValue } from "@open-data-pt/contract";
 
-import { AnswerTooLarge, MCP_TOOLS_PATH, namedToolsServer } from "#/api/mcp-tools";
 import type { OpenAiRanges } from "#/api/openai-ranges";
 import { openApiDocument } from "#/api/openapi";
 import { readBoundedBytes } from "#/io/bytes";
@@ -98,43 +94,80 @@ export async function handleMcp(request: Request, host: McpHost): Promise<Respon
   }
   if (incoming.call) host.onCall?.(incoming.call);
   const clientKey = await host.clientKey(incoming.openAiSubject);
-  const read = async (options: ApiRead) => apiRead(options, request, host.read, clientKey);
-  const initializing = incoming.call?.method === "initialize";
-  const server =
-    url.pathname === MCP_TOOLS_PATH
-      ? namedToolsServer(url.origin, async (path, query) => read({ method: "GET", path, query }))
-      : openApiMcpServer({
-          name: MCP_SERVER_NAME,
-          version: MCP_SERVER_VERSION,
-          spec: openApiDocument(url.origin),
-          executor: host.executor(clientKey),
-          description: MCP_GUIDE,
-          request: read,
-        });
+  const method = incoming.call?.method;
+  const server = openApiMcpServer({
+    name: MCP_SERVER_NAME,
+    version: MCP_SERVER_VERSION,
+    spec: openApiDocument(url.origin),
+    executor: host.executor(clientKey),
+    description: MCP_GUIDE,
+    request: async (options) => apiRead(options, request, host.read, clientKey),
+  });
   // No session ID generator: the transport is stateless.
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
   await server.connect(transport);
   try {
     const response = await transport.handleRequest(incoming.request);
-    const answered = new Response(response.body, response);
+    const answered = method === "initialize" || method === "tools/list" ? await introduced(response, url.origin) : new Response(response.body, response);
     for (const [name, value] of Object.entries(CORS)) answered.headers.set(name, value);
     // Clients send the number back on every request, which tells a hosted assistant's conversations apart. Nothing is stored under it.
-    if (initializing && response.ok) answered.headers.set("Mcp-Session-Id", crypto.randomUUID());
+    if (method === "initialize" && response.ok) answered.headers.set("Mcp-Session-Id", crypto.randomUUID());
     return answered;
   } finally {
     await server.close();
   }
 }
 
-/** What sandbox code or a named tool asks of the API; a filter that repeats comes as an array. */
-type ApiRead = Omit<RequestOptions, "query"> & { query?: Record<string, string | number | boolean | string[] | undefined> | undefined };
+/** How assistants show the two tools, and that neither changes anything: without the hints, a client asks before every call. */
+const TOOL_TITLES = new Map([
+  ["search", "Search the API's description"],
+  ["execute", "Read Portuguese public data"],
+]);
+/** How Code Mode's types spell a request's method. */
+const EVERY_METHOD = 'method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";';
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+/**
+ * Code Mode's answer to `initialize` or `tools/list`, with what its options do
+ * not take: the server's name and mark, and each tool's title and hints. Its
+ * types offer every HTTP method; only GET works here, so only GET is offered.
+ */
+async function introduced(response: Response, origin: string): Promise<Response> {
+  const text = await response.text();
+  if (!response.ok || text === "") return new Response(text || null, response);
+  const body = parseJson(text);
+  // Older clients may send a batch, which is answered as an array.
+  for (const message of asArray(body) ?? [body]) {
+    const result = asObject(asObject(message)?.result);
+    const server = asObject(result?.serverInfo);
+    if (server) {
+      server.title = MCP_SERVER_NAME;
+      server.websiteUrl = origin;
+      server.icons = [
+        { src: `${origin}/favicon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+        { src: `${origin}/apple-touch-icon.png`, mimeType: "image/png", sizes: ["180x180"] },
+      ];
+    }
+    for (const item of asArray(result?.tools) ?? []) {
+      const tool = asObject(item);
+      const title = TOOL_TITLES.get(asString(tool?.name) ?? "");
+      if (!tool || title === undefined) continue;
+      tool.title = title;
+      tool.annotations = { title, ...READ_ONLY };
+      tool.description = asString(tool.description)?.replace(EVERY_METHOD, 'method: "GET";') ?? "";
+    }
+  }
+  const headers = new Headers(response.headers);
+  headers.delete("Content-Length");
+  return new Response(JSON.stringify(body), { status: response.status, headers });
+}
 
 /**
  * One `codemode.request()` from sandbox code, answered on the host. It reads
  * the API as the MCP client would over HTTP: same origin, same client address
  * for the rate limits, GET only. A failed read throws, so the code can catch it.
  */
-export async function apiRead(options: ApiRead, client: Request, readApi: McpHost["read"], clientKey: string): Promise<JsonValue> {
+export async function apiRead(options: RequestOptions, client: Request, readApi: McpHost["read"], clientKey: string): Promise<JsonValue> {
   const origin = new URL(client.url).origin;
   if (options.method !== "GET") throw new Error("The open-data.pt API is read-only; use GET.");
   const url = new URL(options.path, origin);
@@ -283,8 +316,7 @@ function openAiSubjectOf(body: JsonValue): string | undefined {
 
 /** A response body as text, refused past MAX_READ_BYTES so one read cannot exhaust the isolate. */
 async function boundedText(response: Response, target: string): Promise<string> {
-  const tooLarge = () =>
-    new AnswerTooLarge(`${target} is larger than ${MAX_READ_BYTES / 1024 / 1024} MB; read it in pages with /records and nextCursor, or narrow it with where or bbox`);
+  const tooLarge = () => new Error(`${target} is larger than ${MAX_READ_BYTES / 1024 / 1024} MB; read it in pages with /records and nextCursor, or narrow it with where or bbox`);
   if (Number(response.headers.get("Content-Length")) > MAX_READ_BYTES) {
     await response.body?.cancel();
     throw tooLarge();

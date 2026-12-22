@@ -4,10 +4,10 @@ Ask about Portugal and get an answer from the data its institutions publish: IPM
 
 ## What is in it
 
-- A connection to `https://open-data.pt/mcp/tools`, a remote MCP server with six read-only tools: `find_datasets`, `get_dataset`, `read_records`, `read_series`, `summarize_series` and `read_events`.
-- A skill that says how to choose a dataset, read it, and credit its publisher.
+- A connection to `https://open-data.pt/mcp`, a remote, read-only MCP server with two tools: `search`, over the API's description, and `execute`, which reads the API. The assistant writes a short program for each.
+- A skill that says how to answer from the data and credit its publisher.
 
-It runs nothing on your computer. The assistant sends the server only what a tool needs, such as search words, a dataset and filters. See the [privacy page](https://open-data.pt/privacy/) and the [terms of use](https://open-data.pt/aup/).
+It runs nothing on your computer. Those programs run on open-data.pt's server, in a sandbox that reaches only its API, and are not stored. See the [privacy page](https://open-data.pt/privacy/) and the [terms of use](https://open-data.pt/aup/).
 
 ## Try
 

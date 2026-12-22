@@ -26,7 +26,6 @@
       "/openapi.json",
       "/mcp",
       "/mcp/server-card",
-      "/mcp/tools",
       "/.well-known/*",
       "/sitemap.xml",
       "/",

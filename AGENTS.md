@@ -29,7 +29,7 @@ packages/contract/          what the two Workers say to each other: the RPC, the
 packages/api/               the API's wire shapes, which the kernel builds and the site reads
 packages/lisbon/            Europe/Lisbon wall-clock arithmetic
 tests/                      a folder of tests beside the code each tests; tests/ at the root for what spans apps
-plugins/                    the plugin the Claude and ChatGPT directories list, over /mcp/tools
+plugins/                    the Claude plugin, over /mcp
 tools/                      catalog-index.ts, test-publisher.ts, dev.ts, usage-report.ts
 docs/                       architecture, libraries, api, development, and notes under publishers/ and feeds/
 ```

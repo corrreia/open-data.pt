@@ -7,21 +7,16 @@ description: Find and read Portuguese public data through the open-data.pt tools
 
 The open-data.pt tools read datasets that Portuguese institutions and operators publish. They are read-only and need no account.
 
-## Find the dataset
-
-Call `find_datasets` with a few words. Titles are in English or Portuguese, so try the other language when nothing fits: "weather warnings", "gasóleo station prices", "Metro Lisboa waiting times". The `role` of a match says how to read it. `get_dataset` lists its fields when you need to filter or sort.
-
 ## Read it
 
-- `time-series`: `read_series` for the latest values and to see which series there are, `summarize_series` for hours, days or months over a longer window.
-- Every other role: `read_records`. Filter text fields with `where`, written exactly as the data writes them (`municipality:Lisboa`), or an area with `bbox`. For the cheapest, highest or latest, use `sortBy` rather than reading pages.
-- `event-log`, for what happened in the past: `read_events` between two times.
-
-Follow `nextCursor` until it is absent before saying that nothing matches: a filtered page can be empty and still have more to read. Ask for only the `fields` you need when an answer comes back short.
+- `execute` runs a short program against the API and its description is the full guide: how to list the datasets, which path reads each `role`, filters, paging and history. `search` looks up an endpoint's parameters when that is not enough.
+- Filter the dataset list inside the program and return only the matches. Titles are in English or Portuguese, so try both: "weather warnings", "gasóleo station prices", "Metro Lisboa waiting times".
+- Sort, count and pick fields in the program too, and return only what the answer needs.
+- Follow `nextCursor` until it is absent before saying that nothing matches.
 
 ## Answer
 
-- Credit the publisher with the `attribution` in the answer, and link the dataset's `page`.
+- Credit the publisher with the dataset's `attribution`, and link its page: `https://open-data.pt/product/?slug={slug}`.
 - Say when the data is from, in Lisbon time. If `stale` is true, say that it may be out of date.
 - Nothing here is authoritative. In an emergency, point to 112 and to the publisher's own channels.
 - If no dataset has what the person needs, say so. New sources can be suggested at https://open-data.pt/contribute/.

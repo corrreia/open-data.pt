@@ -186,7 +186,7 @@ apps/gatekeeper/tests/                                         the Gatekeeper as
 apps/kernel/src/<folder>/tests/                                one part of the kernel
 apps/kernel/tests/                                             the kernel as a whole: the harness, the runtime, scale
 apps/site/tests/                                               the site
-plugins/tests/                                                 the assistants' plugin
+plugins/tests/                                                 the Claude plugin
 tests/                                                         only what runs both Workers together
 ```
 

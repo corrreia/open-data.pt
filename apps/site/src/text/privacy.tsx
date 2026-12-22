@@ -52,7 +52,7 @@ export const PRIVACY = inLocale<PrivacyText>({
         rules: [
           {
             title: "We receive the request, not the conversation",
-            body: "The assistant sends us only what a tool needs: words to search for, a dataset, filters, an area or dates. We do not ask for the conversation, your name or your account, and we do not receive them.",
+            body: "The assistant sends us a short program that reads the data: the datasets, filters, area or dates your question needs. We run it and do not store it. We do not ask for the conversation, your name or your account.",
           },
           {
             title: "An area can say where you are",
@@ -117,7 +117,7 @@ export const PRIVACY = inLocale<PrivacyText>({
         rules: [
           {
             title: "Recebemos o pedido, não a conversa",
-            body: "O assistente envia-nos apenas o que uma ferramenta precisa: palavras a pesquisar, um conjunto de dados, filtros, uma área ou datas. Não pedimos a conversa, o seu nome nem a sua conta, e não os recebemos.",
+            body: "O assistente envia-nos um pequeno programa que lê os dados: os conjuntos de dados, filtros, área ou datas de que a sua pergunta precisa. Corremo-lo e não o guardamos. Não pedimos a conversa, o seu nome nem a sua conta.",
           },
           {
             title: "Uma área pode dizer onde está",
