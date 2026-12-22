@@ -24,6 +24,11 @@ export const PARLIAMENT_NORMALIZER = { id: "parliament-public-records", version:
 export const PARLIAMENT_ELEMENT_BYTES = 256 * 1024;
 // A legislature's attendance alone reaches about 90,000 rows by its fourth year.
 export const PARLIAMENT_MAX_RECORDS = 250_000;
+/**
+ * Activity rows one collection may leave out because they do not state its legislature. A stray row must not hold
+ * back the rest; more than this is another legislature's file, or a changed format, and fails.
+ */
+export const PARLIAMENT_MAX_STRAY_ROWS = 10;
 
 interface Table {
   key: string;
@@ -271,6 +276,19 @@ export function transformParliament(body: ReadableStream<Uint8Array>, context: T
   const watermarks = new Map<string, string>();
   const partial = new Set<string>();
   let accepted = 0;
+  let rejected = 0;
+  /** One activity's row, or none: a withdrawn row is no record, and one that does not state this legislature is left out, counted and logged. */
+  function activity(item: JsonObject, key: string): BuiltRow | undefined {
+    if (isWithdrawnRow(item)) return undefined;
+    const stated = text(item.Legislatura);
+    if (stated === document.legislature) return activityRow(item, key, document.legislature);
+    rejected += 1;
+    if (rejected > PARLIAMENT_MAX_STRAY_ROWS) requireLegislature(item.Legislatura, document.legislature);
+    console.warn(
+      JSON.stringify({ event: "parliament_row_rejected", feed: context.feed.slug, table: key, legislature: stated?.slice(0, 40) ?? null, fields: Object.keys(item).length }),
+    );
+    return undefined;
+  }
   function emit(row: BuiltRow): NormalizedRow {
     const identity = JSON.stringify([row.key, row.record.entityKey]);
     if (seen.has(identity)) throw invalidResponse(`Parliament repeated a ${row.key} identity`);
@@ -289,7 +307,7 @@ export function transformParliament(body: ReadableStream<Uint8Array>, context: T
       } else if (document.feed === "initiatives") {
         for (const row of initiativeRows(item, document.legislature)) yield emit(row);
       } else {
-        const row = mainRow(item, document.feed, document.legislature);
+        const row = document.feed === "activities" ? activity(item, "hearings") : mainRow(item, document.feed, document.legislature);
         if (row) yield emit(row);
       }
     }
@@ -324,7 +342,7 @@ export function transformParliament(body: ReadableStream<Uint8Array>, context: T
     if (document.feed === "activities") {
       for (const [section, key] of Object.entries({ Audiencias: "audiences", Debates: "debates", Deslocacoes: "visits", Eventos: "events" })) {
         for (const value of requiredArray(envelope[section], section)) {
-          const row = activityRow(object(value, section), key, document.legislature);
+          const row = activity(object(value, section), key);
           if (row) yield emit(row);
         }
       }
@@ -342,7 +360,7 @@ export function transformParliament(body: ReadableStream<Uint8Array>, context: T
         if (partial.has(table.key)) final.completeness = "partial";
         if (watermark || partial.has(table.key)) finals.push(final);
       }
-      return { quality: { acceptedRecords: accepted, rejectedRecords: 0 }, products: finals };
+      return { quality: { acceptedRecords: accepted, rejectedRecords: rejected }, products: finals };
     },
   };
 }
@@ -448,10 +466,9 @@ function mainRow(item: JsonObject, feed: ParliamentFeed, legislature: string): B
       return { key: "diplomas", record: value };
     }
     case "activities":
-      return activityRow(item, "hearings", legislature);
     case "committees":
     case "initiatives":
-      throw invalidResponse("Committee and initiative rows require their scoped normalizers");
+      throw invalidResponse("Activity, committee and initiative rows require their scoped normalizers");
   }
 }
 
@@ -464,9 +481,7 @@ function isWithdrawnRow(item: JsonObject): boolean {
   return values.length > 0 && values.every((value) => value === null);
 }
 
-function activityRow(item: JsonObject, key: string, legislature: string): BuiltRow | undefined {
-  if (isWithdrawnRow(item)) return undefined;
-  requireLegislature(item.Legislatura, legislature);
+function activityRow(item: JsonObject, key: string, legislature: string): BuiltRow {
   if (key === "hearings" || key === "audiences") {
     const hearing = key === "hearings";
     const identifierValue = identifier(item[hearing ? "IDAudicao" : "IDAudiencia"], "activity id");
