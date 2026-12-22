@@ -513,7 +513,7 @@ async function privacy(): Promise<PageText> {
     "",
     "- The assistant sends us only what a tool needs: words to search for, a dataset, filters, an area or dates. We do not ask for the conversation, your name or your account, and we do not receive them.",
     "- ChatGPT also sends an anonymous user number, a language and an approximate location with each request. We use only the number, for the rate limits, and store none of them.",
-    "- An area can say roughly where you are, if you asked about what is near you. It is used to answer, and stays only in the technical logs.",
+    "- An area can say roughly where you are, if you asked about what is near you. It is used to answer, and stays only in the technical logs and, for a short time, in the cache of recent answers.",
     "- What you write to the assistant is handled by the company that runs it, under its own privacy policy.",
     "",
     "## The site's own agent",

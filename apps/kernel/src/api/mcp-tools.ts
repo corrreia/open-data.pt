@@ -226,9 +226,9 @@ export function namedToolsServer(origin: string, read: ToolRead): McpServer {
         return answer({ source: sourceOf(product), records: page.rows, nextCursor: page.nextCursor, leftOut: columns.leftOut });
       }
       if (cursor !== undefined) throw new Error("A sorted read has no pages: leave cursor out, and narrow it with where or bbox instead.");
-      knownFields(product, [sortBy]);
-      const { data } = AllRecordsSchema.parse(await read(`${path}/all`, { where, bbox }));
-      const sorted = sortRecords(data, sortBy, descending).slice(0, limit).map(columns.pick);
+      const order = knownField(product, sortBy);
+      const { data } = AllRecordsSchema.parse(await wholeRead(read(`${path}/all`, { where, bbox })));
+      const sorted = sortRecords(data, order, descending).slice(0, limit).map(columns.pick);
       return answer({ source: sourceOf(product), records: fitting(sorted), matched: data.length, leftOut: columns.leftOut });
     },
   );
@@ -396,33 +396,51 @@ interface Columns {
   leftOut: string[];
 }
 
-function knownFields(product: Product, names: string[]): void {
-  const known = product.schema.fields.map((field) => field.id);
-  const unknown = names.filter((name) => !known.includes(name));
-  if (unknown.length > 0) throw new Error(`${product.slug} has no field ${unknown.join(", ")}. Its fields: ${known.join(", ")}.`);
+type FieldNames = Pick<Product["schema"]["fields"][number], "id" | "name">;
+
+/** The field asked for, by id or by name. */
+function knownField(product: Product, asked: string): FieldNames {
+  const { fields } = product.schema;
+  const found = fields.find((field) => field.id === asked || field.name === asked);
+  if (found === undefined) throw new Error(`${product.slug} has no field ${asked}. Its fields: ${fields.map((field) => field.id).join(", ")}.`);
+  return found;
 }
+
+/** What records may carry these fields under: their name or, for some sources, their id. */
+const recordKeys = (fields: FieldNames[]) => new Set(fields.flatMap((field) => [field.name, field.id]));
 
 /** The fields asked for, or every field but the outlines, which run to thousands of coordinates. */
 function columnsOf(product: Product, fields: string[] | undefined): Columns {
   if (fields !== undefined && fields.length > 0) {
-    knownFields(product, fields);
-    return { pick: (record) => Object.fromEntries(Object.entries(record).filter(([name]) => fields.includes(name))), leftOut: [] };
+    const wanted = recordKeys(fields.map((name) => knownField(product, name)));
+    return { pick: (record) => Object.fromEntries(Object.entries(record).filter(([name]) => wanted.has(name))), leftOut: [] };
   }
-  const leftOut = product.schema.fields.filter((field) => field.type === "geometry").map((field) => field.id);
-  return { pick: (record) => Object.fromEntries(Object.entries(record).filter(([name]) => !leftOut.includes(name))), leftOut };
+  const outlines = product.schema.fields.filter((field) => field.type === "geometry");
+  const unwanted = recordKeys(outlines);
+  return { pick: (record) => Object.fromEntries(Object.entries(record).filter(([name]) => !unwanted.has(name))), leftOut: outlines.map((field) => field.id) };
 }
 
 /** By a field, numbers as numbers and the rest as text; records without a value come last either way. */
-export function sortRecords(records: JsonObject[], field: string, descending: boolean): JsonObject[] {
+export function sortRecords(records: JsonObject[], field: FieldNames, descending: boolean): JsonObject[] {
   const direction = descending ? -1 : 1;
   return records.toSorted((a, b) => {
-    const left = a[field] ?? null;
-    const right = b[field] ?? null;
+    const left = a[field.name] ?? a[field.id] ?? null;
+    const right = b[field.name] ?? b[field.id] ?? null;
     if (left === null || right === null) return left === right ? 0 : left === null ? 1 : -1;
     const [leftNumber, rightNumber] = [asNumber(left), asNumber(right)];
     if (leftNumber !== undefined && rightNumber !== undefined) return direction * (leftNumber - rightNumber);
     return direction * String(left).localeCompare(String(right), "pt");
   });
+}
+
+/** Every matching record at once, which an order needs; past the read limit, says what a tool's caller can do about it. */
+async function wholeRead(reading: Promise<JsonValue>): Promise<JsonValue> {
+  try {
+    return await reading;
+  } catch (error) {
+    if (!(error instanceof AnswerTooLarge)) throw error;
+    throw new Error("Too many records match to order them all: narrow them with where or bbox. The highest or lowest of the whole dataset cannot be read here.", { cause: error });
+  }
 }
 
 /** The first items whose JSON fits. */

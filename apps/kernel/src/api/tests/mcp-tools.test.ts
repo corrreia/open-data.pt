@@ -44,6 +44,11 @@ const STATIONS = product("stations-2101", "Gasóleo simples station prices", "cu
   field("price", "number"),
   field("outline", "geometry"),
 ]);
+const PROJECTS = product("projects", "Tourism projects", "reference", [
+  { ...field("NrRNET", "number"), name: "Nº do RNET" },
+  { ...field("PPF", "string"), name: "Parecer" },
+  { ...field("outline", "geometry"), name: "Contorno" },
+]);
 const POWER = product("power", "Electricity production", "time-series", []);
 const WARNINGS = product("warnings", "Weather warnings", "event-log", [field("level", "category")]);
 const FEED: JsonObject = {
@@ -72,6 +77,7 @@ const CATALOG = new Map<string, JsonValue>([
   ["/api/feeds", { data: [FEED] }],
   ["/api/feeds/feed_one", { data: FEED }],
   ["/api/products/stations-2101", STATIONS],
+  ["/api/products/projects", PROJECTS],
   ["/api/products/power", POWER],
   ["/api/products/warnings", WARNINGS],
 ]);
@@ -156,7 +162,7 @@ describe("the named tools", () => {
       { name: "A", municipality: "Lisboa", price: 1.7 },
     ]);
     expect(reads.map((url) => url.pathname + url.search)).toEqual(["/api/products/stations-2101/records/all?where=municipality%3ALisboa"]);
-    expect(sortRecords(ROWS, "price", true).map((row) => row.name)).toEqual(["A", "B", "C"]);
+    expect(sortRecords(ROWS, { id: "price", name: "price" }, true).map((row) => row.name)).toEqual(["A", "B", "C"]);
   });
 
   it("reads a page again, smaller, when its rows are too long, so its cursor skips none", async () => {
@@ -190,6 +196,28 @@ describe("the named tools", () => {
     const wrong = await call(host, "read_records", { slug: "stations-2101", fields: ["cost"] });
     expect(wrong.isError).toBe(true);
     expect(wrong.content[0]?.text).toContain("name, municipality, price, outline");
+  });
+
+  it("takes a field by its id when the records carry its name, and drops outlines by either", async () => {
+    const rows: JsonObject[] = [
+      { "Nº do RNET": 7, Parecer: "sim", Contorno: { type: "Point", coordinates: [0, 0] } },
+      { "Nº do RNET": 3, Parecer: "não", Contorno: null },
+    ];
+    const { host } = fakeHost(() => ({ data: rows, numberReturned: 2 }));
+    const recordsOf = async (args: JsonObject) => (await call(host, "read_records", { slug: "projects", ...args })).structuredContent?.records;
+    expect(await recordsOf({ fields: ["NrRNET"] })).toEqual([{ "Nº do RNET": 7 }, { "Nº do RNET": 3 }]);
+    expect(await recordsOf({ fields: ["Parecer"] })).toEqual([{ Parecer: "sim" }, { Parecer: "não" }]);
+    expect(await recordsOf({ sortBy: "NrRNET" })).toEqual([
+      { "Nº do RNET": 3, Parecer: "não" },
+      { "Nº do RNET": 7, Parecer: "sim" },
+    ]);
+  });
+
+  it("says how to narrow an order over too many records", async () => {
+    const { host } = fakeHost(() => ({ data: [{ name: "x".repeat(MAX_READ_BYTES) }], numberReturned: 1 }));
+    const refused = await call(host, "read_records", { slug: "stations-2101", sortBy: "price" });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toContain("narrow them with where or bbox");
   });
 
   it("cuts a summary to the series that fit and names the rest", async () => {

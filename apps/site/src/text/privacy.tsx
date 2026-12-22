@@ -56,7 +56,7 @@ export const PRIVACY = inLocale<PrivacyText>({
           },
           {
             title: "An area can say where you are",
-            body: "If you ask what is happening near you, the assistant may send an area around you. It is used to answer, and stays only in the technical logs.",
+            body: "If you ask what is happening near you, the assistant may send an area around you. It is used to answer, and stays only in the technical logs and, for a short time, in the cache of recent answers.",
           },
           {
             title: "What ChatGPT adds",
@@ -121,7 +121,7 @@ export const PRIVACY = inLocale<PrivacyText>({
           },
           {
             title: "Uma área pode dizer onde está",
-            body: "Se perguntar o que se passa perto de si, o assistente pode enviar uma área à sua volta. Serve para responder, e fica apenas nos registos técnicos.",
+            body: "Se perguntar o que se passa perto de si, o assistente pode enviar uma área à sua volta. Serve para responder, e fica apenas nos registos técnicos e, durante pouco tempo, na cache de respostas recentes.",
           },
           {
             title: "O que o ChatGPT acrescenta",
