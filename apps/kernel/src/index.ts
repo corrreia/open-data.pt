@@ -6,6 +6,7 @@ import { handleSite, type SiteHost } from "#/pages/discovery";
 import { handleAsk, isAskRoute } from "#/ask/ask";
 import { handleApi, problem, type ApiContext } from "#/api/http";
 import type { McpHost } from "#/api/mcp";
+import { openAiRanges } from "#/api/openai-ranges";
 import { openApiDocument, scalarReferenceHtml } from "#/api/openapi";
 import { R2SnapshotStore } from "#/serving/r2-snapshot-store";
 import {
@@ -23,6 +24,9 @@ import {
 export { Registry } from "#/registry/registry";
 export { FeedRunner } from "#/runner/feed-runner";
 export { CollectionWorkflow } from "#/collection/workflow";
+
+/** Read once and kept for the isolate's life, whichever request asks first. */
+const OPENAI_RANGES = openAiRanges((input, init) => fetch(input, init));
 
 /** One MCP code run may page through a few history windows; past this it is stopped. */
 const MCP_RUN_TIMEOUT_MS = 30_000;
@@ -194,11 +198,10 @@ export default class KernelWorker extends WorkerEntrypoint<Env> {
    */
   protected async mcpHost(request: Request, usage: UsageRecorder, onCall: (call: McpCall) => void): Promise<McpHost> {
     const [{ DynamicWorkerExecutor }, { limitRuns, mcpClientKey }] = await Promise.all([import("@cloudflare/codemode"), import("#/api/mcp")]);
-    const key = mcpClientKey(request);
     const limiter = this.env.MCP_RATE_LIMIT;
     const executor = new DynamicWorkerExecutor({ loader: this.env.LOADER, timeout: MCP_RUN_TIMEOUT_MS });
     return {
-      executor: limitRuns(executor, async () => (await limiter.limit({ key })).success),
+      executor: (key) => limitRuns(executor, async () => (await limiter.limit({ key })).success),
       read: async (read) => {
         const started = Date.now();
         const url = new URL(read.url);
@@ -206,7 +209,7 @@ export default class KernelWorker extends WorkerEntrypoint<Env> {
         usage.record({ surface: "mcp-read", url, request, response: served.response, durationMs: Date.now() - started, cache: served.cache });
         return served.response;
       },
-      clientKey: key,
+      clientKey: async (openAiSubject) => mcpClientKey(request, openAiSubject, OPENAI_RANGES),
       onCall,
     };
   }

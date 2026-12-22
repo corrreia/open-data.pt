@@ -21,6 +21,15 @@ describe("the assistants' plugin", () => {
     expect(serverUrl(`${ROOT}/mcp.json`)).toBe("https://open-data.pt/mcp/tools");
   });
 
+  it("goes by the site's name and wears its mark in both", () => {
+    const claude = json(`${ROOT}/.claude-plugin/plugin.json`);
+    const listing = asObject(asObject(asObject(json(`${ROOT}/plugin.json`).extensions)?.["com.openai"])?.interface) ?? {};
+    expect([claude.displayName, listing.displayName]).toEqual(["open-data.pt", "open-data.pt"]);
+    for (const icon of [claude.icon, listing.logo, listing.composerIcon]) {
+      expect(readFileSync(`${ROOT}/${asString(icon)}`, "utf8")).toBe(readFileSync("apps/site/public/favicon.svg", "utf8"));
+    }
+  });
+
   it("keeps the listing within ChatGPT's limits", () => {
     const listing = asObject(asObject(asObject(json(`${ROOT}/plugin.json`).extensions)?.["com.openai"])?.interface) ?? {};
     expect(asString(listing.displayName)?.length).toBeLessThanOrEqual(30);

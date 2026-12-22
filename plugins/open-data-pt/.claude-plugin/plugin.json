@@ -6,7 +6,11 @@
   "author": { "name": "open-data.pt", "url": "https://open-data.pt" },
   "homepage": "https://open-data.pt",
   "repository": "https://github.com/corrreia/open-data.pt",
+  "icon": "./assets/icon.svg",
+  "documentationUrl": "https://open-data.pt/start/",
+  "supportUrl": "https://open-data.pt/contribute/",
   "privacyPolicyUrl": "https://open-data.pt/privacy/",
+  "termsOfServiceUrl": "https://open-data.pt/aup/",
   "license": "MIT",
   "keywords": ["portugal", "open-data", "public-data", "weather", "mobility", "energy", "statistics"]
 }

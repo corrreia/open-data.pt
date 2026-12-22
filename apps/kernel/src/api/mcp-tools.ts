@@ -96,7 +96,16 @@ const foundSchema = z.object({
 
 export function namedToolsServer(origin: string, read: ToolRead): McpServer {
   const server = new McpServer(
-    { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
+    {
+      name: MCP_SERVER_NAME,
+      title: MCP_SERVER_NAME,
+      version: MCP_SERVER_VERSION,
+      websiteUrl: origin,
+      icons: [
+        { src: `${origin}/favicon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+        { src: `${origin}/apple-touch-icon.png`, mimeType: "image/png", sizes: ["180x180"] },
+      ],
+    },
     {
       instructions:
         "Read-only access to Portuguese public data collected from the institutions that publish it. Start with find_datasets; a dataset's role says which tool reads it: read_series and summarize_series for time-series, read_records for every other role, read_events for the past of an event-log. Each answer names the publisher's attribution and licence.",

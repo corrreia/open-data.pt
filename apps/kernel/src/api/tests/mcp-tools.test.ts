@@ -86,8 +86,8 @@ const noCode: Executor = {
 function fakeHost(answer: (url: URL) => JsonValue | undefined = () => undefined) {
   const reads: URL[] = [];
   const host: McpHost = {
-    executor: noCode,
-    clientKey: "203.0.113.7",
+    executor: () => noCode,
+    clientKey: async () => "203.0.113.7",
     read: async (request) => {
       const url = new URL(request.url);
       const known = CATALOG.get(url.pathname);

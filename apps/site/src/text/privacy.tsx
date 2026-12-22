@@ -40,7 +40,7 @@ export const PRIVACY = inLocale<PrivacyText>({
           },
           {
             title: "Rate limits",
-            body: "The IP address, or the session number of an assistant's conversation, counts requests over the last minute, so that one client cannot use up the service.",
+            body: "The IP address, or the anonymous number an assistant gives a conversation or a user, counts requests over the last minute, so that one client cannot use up the service.",
           },
           { title: "E-mail", body: "If you write to us, we keep the message for as long as it takes to deal with it." },
         ],
@@ -57,6 +57,10 @@ export const PRIVACY = inLocale<PrivacyText>({
           {
             title: "An area can say where you are",
             body: "If you ask what is happening near you, the assistant may send an area around you. It is used to answer, and stays only in the technical logs.",
+          },
+          {
+            title: "What ChatGPT adds",
+            body: "ChatGPT also sends an anonymous user number, a language and an approximate location with each request. We use only the number, for the rate limits, and store none of them.",
           },
           { title: "The assistant has its own policy", body: "What you write to the assistant is handled by the company that runs it, under its own privacy policy." },
           {
@@ -101,7 +105,7 @@ export const PRIVACY = inLocale<PrivacyText>({
           },
           {
             title: "Limites de ritmo",
-            body: "O endereço IP, ou o número de sessão da conversa de um assistente, serve para contar os pedidos do último minuto, para que um só cliente não esgote o serviço.",
+            body: "O endereço IP, ou o número anónimo que um assistente dá a uma conversa ou a um utilizador, serve para contar os pedidos do último minuto, para que um só cliente não esgote o serviço.",
           },
           { title: "Correio eletrónico", body: "Se nos escrever, guardamos a mensagem durante o tempo necessário para tratar do assunto." },
         ],
@@ -118,6 +122,10 @@ export const PRIVACY = inLocale<PrivacyText>({
           {
             title: "Uma área pode dizer onde está",
             body: "Se perguntar o que se passa perto de si, o assistente pode enviar uma área à sua volta. Serve para responder, e fica apenas nos registos técnicos.",
+          },
+          {
+            title: "O que o ChatGPT acrescenta",
+            body: "O ChatGPT envia também, em cada pedido, um número anónimo de utilizador, um idioma e uma localização aproximada. Usamos apenas o número, para os limites de ritmo, e não guardamos nenhum deles.",
           },
           { title: "O assistente tem a sua própria política", body: "O que escreve ao assistente é tratado pela empresa que o gere, nos termos da política de privacidade dela." },
           {

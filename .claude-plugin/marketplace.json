@@ -5,6 +5,7 @@
   "plugins": [
     {
       "name": "open-data-pt",
+      "displayName": "open-data.pt",
       "source": "./plugins/open-data-pt",
       "description": "Portuguese public data, live and historical, each dataset with its publisher and licence."
     }
