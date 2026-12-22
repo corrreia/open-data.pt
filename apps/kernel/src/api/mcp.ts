@@ -18,7 +18,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { MCP_GUIDE, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "@open-data-pt/api";
 import { asObject, asString, parseJson, parseJsonBytes, type JsonValue } from "@open-data-pt/contract";
 
-import { MCP_TOOLS_PATH, namedToolsServer } from "#/api/mcp-tools";
+import { AnswerTooLarge, MCP_TOOLS_PATH, namedToolsServer } from "#/api/mcp-tools";
 import { openApiDocument } from "#/api/openapi";
 import { readBoundedBytes } from "#/io/bytes";
 import { mcpCallOf, type McpCall } from "#/pages/analytics";
@@ -258,7 +258,8 @@ async function readMcpRequest(request: Request): Promise<IncomingMcpRequest> {
 
 /** A response body as text, refused past MAX_READ_BYTES so one read cannot exhaust the isolate. */
 async function boundedText(response: Response, target: string): Promise<string> {
-  const tooLarge = () => new Error(`${target} is larger than ${MAX_READ_BYTES / 1024 / 1024} MB; read it in pages with /records and nextCursor, or narrow it with where or bbox`);
+  const tooLarge = () =>
+    new AnswerTooLarge(`${target} is larger than ${MAX_READ_BYTES / 1024 / 1024} MB; read it in pages with /records and nextCursor, or narrow it with where or bbox`);
   if (Number(response.headers.get("Content-Length")) > MAX_READ_BYTES) {
     await response.body?.cancel();
     throw tooLarge();

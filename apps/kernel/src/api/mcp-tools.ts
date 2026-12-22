@@ -58,6 +58,9 @@ const MAX_DESCRIPTION_CHARS = 300;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
+/** An API answer past what a tool or sandbox code may be handed; asking for fewer rows can bring it under. */
+export class AnswerTooLarge extends Error {}
+
 /** Reads one API path with its query, as any client would; a failed read throws with the API's own words. */
 export type ToolRead = (path: string, query?: Record<string, string | number | string[] | undefined>) => Promise<JsonValue>;
 
@@ -428,11 +431,20 @@ interface RowPage {
 /**
  * A page whose rows fit in an answer. The cursor follows the page's last row,
  * so rows cannot be cut from its end; a page too long is read again, smaller.
+ * So is one the API read itself refuses for size, which outlines can cause
+ * even when they are about to be left out.
  */
 async function fittingPage<T extends RowPage>(limit: number, pick: Columns["pick"], readPage: (size: number) => Promise<T>): Promise<T> {
   let size = limit;
   for (;;) {
-    const page = await readPage(size);
+    let page: T;
+    try {
+      page = await readPage(size);
+    } catch (error) {
+      if (!(error instanceof AnswerTooLarge) || size === 1) throw error;
+      size = Math.max(1, Math.floor(size / 4));
+      continue;
+    }
     const rows = page.rows.map(pick);
     const kept = fitting(rows).length;
     if (kept === rows.length) return { ...page, rows };

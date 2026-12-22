@@ -1,7 +1,7 @@
 import type { Executor } from "@cloudflare/codemode";
 import type { JsonObject, JsonValue } from "@open-data-pt/contract";
 import { describe, expect, it } from "vitest";
-import { handleMcp, type McpHost } from "#/api/mcp";
+import { MAX_READ_BYTES, handleMcp, type McpHost } from "#/api/mcp";
 import { MAX_ANSWER_CHARS, sortRecords } from "#/api/mcp-tools";
 import { jsonBody } from "#/tests/support";
 
@@ -171,6 +171,17 @@ describe("the named tools", () => {
     expect(page.structuredContent?.nextCursor).toBe(`after-${kept}`);
     expect(page.content[0]?.text.length).toBeLessThanOrEqual(MAX_ANSWER_CHARS);
     expect(reads).toHaveLength(2);
+  });
+
+  it("asks for fewer rows when outlines it will leave out make the API answer too large to read", async () => {
+    const outline = "x".repeat(MAX_READ_BYTES / 20);
+    const { host, reads } = fakeHost((url) => {
+      const size = Number(url.searchParams.get("limit"));
+      return { data: Array.from({ length: size }, () => ({ name: "A", outline })), nextCursor: `after-${size}` };
+    });
+    const page = await call(host, "read_records", { slug: "stations-2101", limit: 50 });
+    expect(reads.map((url) => url.searchParams.get("limit"))).toEqual(["50", "12"]);
+    expect(page.structuredContent).toMatchObject({ nextCursor: "after-12", leftOut: ["outline"] });
   });
 
   it("returns only the fields asked for, and names the real ones when one is wrong", async () => {
