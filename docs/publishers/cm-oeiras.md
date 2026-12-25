@@ -29,7 +29,7 @@ environment feed reads, is refused the same way, so all fourteen feeds are down.
 
 The Gatekeeper cannot safely work around a source firewall or replace current WFS layers with older,
 schema-incompatible downloads. Restoring these feeds needs Oeiras to make the WFS backend available
-again or to exempt the public `gis/services/dados_abertos` paths from the DiamWall challenge. The
+again or to exempt the public `gis/services/dados_abertos` and `/dadosabertos` paths from the DiamWall challenge. The
 client identifies itself as `open-data.pt/1.0 (+https://open-data.pt)`.
 
 ## Quirks
