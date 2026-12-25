@@ -22,6 +22,11 @@ request with that cookie receives `503 Service Unavailable — No server is avai
 request`. The portal's static download paths still answer, so this is specific to the WFS backend,
 not a general outage of Oeiras Interativa.
 
+From Cloudflare the refusal depends on the location a request leaves from. In sampled requests from 20
+to 25 December 2026, Lisbon got the 307 redirect above and every other location (Madrid, Paris, Milan,
+Marseille) got status 517 with an HTML page. The CKAN catalogue under `/dadosabertos`, which the hourly
+environment feed reads, is refused the same way, so all fourteen feeds are down.
+
 The Gatekeeper cannot safely work around a source firewall or replace current WFS layers with older,
 schema-incompatible downloads. Restoring these feeds needs Oeiras to make the WFS backend available
 again or to exempt the public `gis/services/dados_abertos` paths from the DiamWall challenge. The
