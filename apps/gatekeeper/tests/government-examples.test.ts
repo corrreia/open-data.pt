@@ -4,7 +4,8 @@ import { feedCollection, feedsOf } from "./catalog";
 import { readFixture } from "./support";
 import type { DeclaredFeed } from "@open-data-pt/gatekeeper/catalog";
 
-const government = feedsOf("udata").filter((example) => example.topics.includes("government"));
+/** The registries read by the generic table reader; IGF's sheets have their own translator and their own tests. */
+const government = feedsOf("udata").filter((example) => example.topics.includes("government") && example.config.transformer === "tabular");
 
 async function normalized(example: DeclaredFeed, observedAt: string) {
   const text = readFixture(new URL(example.config.format === "csv" ? "./fixtures/cada-opinions.csv" : "./fixtures/government-registry-sample.json", import.meta.url));

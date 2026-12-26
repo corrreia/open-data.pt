@@ -199,6 +199,7 @@ export const API_ROUTES: readonly ApiRouteDefinition[] = [
       integer("limit", "Maximum records returned.", 50, 1, 500),
       query("cursor", "Opaque cursor from nextCursor."),
       query("validAt", "Only records valid at this RFC 3339 time."),
+      query("idPrefix", "Only records whose `id` starts with this. Records are kept in `id` order, so this reads only the part of the product that holds them."),
       ...rowFilters,
     ],
     costlyWith: ["validAt", "where", "bbox"],

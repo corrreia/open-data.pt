@@ -1,0 +1,355 @@
+/* dinheiro.open-data.pt: a ledger. Ink on white, one amber for amounts drawn as bars, hairlines between entries. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#ffffff, #12181f);
+  --panel: light-dark(#f1f4f6, #1b232c);
+  --ink: light-dark(#19212b, #eef2f5);
+  --quiet: light-dark(#53606d, #a5b1bc);
+  --line: light-dark(#d9dfe4, #2d3843);
+  --bar: light-dark(#c47a12, #d8922c);
+  --link: light-dark(#0f5673, #7cc4e0);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font:
+    400 1rem/1.5 "Archivo Variable",
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+main:focus {
+  outline: none;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.18em;
+}
+
+.skip {
+  position: absolute;
+  inset-block-start: -4rem;
+  inset-inline-start: 1rem;
+  padding: 0.5rem 0.8rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+.skip:focus {
+  inset-block-start: 0.5rem;
+}
+
+.masthead,
+main,
+footer {
+  max-inline-size: 52rem;
+  margin-inline: auto;
+  padding-inline: 1.15rem;
+}
+
+.masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-block-size: 3.75rem;
+}
+.masthead a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+}
+.brand {
+  font-weight: 700;
+  font-stretch: 112%;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+main {
+  padding-block-end: 3rem;
+}
+
+footer {
+  padding-block: 1.5rem 2.5rem;
+  border-block-start: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+  line-height: 1.12;
+  margin: 0;
+}
+h1 {
+  font-size: clamp(1.75rem, 1.3rem + 2.2vw, 2.6rem);
+  font-weight: 750;
+  font-stretch: 108%;
+  letter-spacing: -0.015em;
+}
+h2 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-block-end: 0.6rem;
+}
+p {
+  margin-block: 0 0.75rem;
+  text-wrap: pretty;
+}
+section {
+  margin-block-start: 2.75rem;
+}
+.quiet {
+  color: var(--quiet);
+  font-size: 0.92rem;
+}
+
+/* The search is what the site is for. */
+.hero {
+  margin-block-start: clamp(1.25rem, 5vw, 3.5rem);
+}
+.hero h1 {
+  font-size: clamp(2.3rem, 1.4rem + 5vw, 4.2rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.hero > p {
+  margin-block: 1rem 1.6rem;
+  max-inline-size: 34rem;
+  font-size: 1.1rem;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin-block-end: 0.35rem;
+}
+input {
+  inline-size: 100%;
+  min-block-size: 2.9rem;
+  padding: 0.5rem 0.85rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--quiet);
+  border-radius: 6px;
+}
+input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+.hero input {
+  min-block-size: 3.6rem;
+  font-size: 1.2rem;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+}
+.filter {
+  max-inline-size: 22rem;
+  margin-block: 1rem;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem 1.5rem;
+  margin-block: 1rem 1.75rem;
+}
+.figures dt {
+  color: var(--quiet);
+  font-size: 0.92rem;
+}
+.figures dd {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.years {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.years caption {
+  text-align: start;
+  color: var(--quiet);
+  font-size: 0.92rem;
+  padding-block-end: 0.4rem;
+}
+.years th {
+  inline-size: 3.2rem;
+  text-align: start;
+  font-weight: 500;
+}
+.years td {
+  padding-block: 0.3rem;
+}
+.years .number {
+  inline-size: 9.5rem;
+  text-align: end;
+  white-space: nowrap;
+}
+.bar {
+  display: block;
+  block-size: 1rem;
+  background: var(--bar);
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+}
+@media (forced-colors: active) {
+  .bar {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
+.rows,
+.subsidies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-block-start: 1px solid var(--line);
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 1rem;
+  padding: 0.7rem 0.5rem;
+  margin-inline: -0.5rem;
+  color: var(--ink);
+  text-decoration: none;
+  border-block-end: 1px solid var(--line);
+}
+.row:hover {
+  background: var(--panel);
+}
+.row:hover .row-name {
+  text-decoration: underline;
+}
+.row-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.row-amount {
+  font-weight: 600;
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.row-detail {
+  grid-column: 1 / -1;
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.subsidies li {
+  padding-block: 0.9rem;
+  border-block-end: 1px solid var(--line);
+}
+.subsidies p {
+  margin: 0;
+}
+.subsidy-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.subsidy-purpose {
+  overflow-wrap: anywhere;
+}
+
+.entity {
+  margin-block-start: 1.5rem;
+}
+.entity .quiet {
+  margin-block-end: 0.4rem;
+}
+.total {
+  margin-block-start: 0.9rem;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.total span {
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+.note,
+.correction {
+  padding: 0.9rem 1rem;
+  background: var(--panel);
+  border-radius: 6px;
+}
+.correction {
+  margin-block-start: 2.75rem;
+}
+.correction p:last-child {
+  margin: 0;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+button {
+  min-block-size: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--quiet);
+  border-radius: 6px;
+  cursor: pointer;
+}
+button:hover {
+  background: var(--panel);
+}
+button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.tabs span {
+  font-weight: 400;
+}
+.more {
+  margin-block-start: 1rem;
+}
+
+.prose {
+  max-inline-size: 40rem;
+  margin-block-start: 1.5rem;
+}
+.prose h2 {
+  margin-block-start: 2rem;
+}
+.prose ul {
+  padding-inline-start: 1.2rem;
+}
+.prose li {
+  margin-block-end: 0.5rem;
+  overflow-wrap: anywhere;
+}
