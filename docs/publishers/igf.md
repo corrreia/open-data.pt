@@ -14,6 +14,8 @@ new dataset, published between February and April: it needs a file under `feeds/
 - **People.** Between a third and a half of the lines name a person and their tax number. Only organisations leave the
   Gatekeeper: `recipients.ts` says how a tax number tells them apart, and what is done with the ones that do not.
   Foreign recipients (`E-…`) may be either, so none is served.
+- **Purposes.** The purpose is free text and may name someone. It is served as `null` when it names a person after a role
+  such as "utente", "aluno" or "atleta"; a name with no such word before it still gets through.
 - **Size.** An archive of 13 to 29 MB inflates to between 300 and 730 MB of XML, read a row at a time.
 - **Guarantees.** Fundo de Contragarantia Mútuo (504441434) reports the guarantees it gives on loans, 65,000 lines of
   them in 2020, many identical and all dated 1998. They are served as published; do not add them to money given.

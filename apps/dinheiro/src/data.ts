@@ -1,4 +1,5 @@
 import {
+  askedNif,
   type Grantor,
   type GrantorRecipients,
   grantorPath,
@@ -76,8 +77,8 @@ async function shardFor(word: string): Promise<SearchShard> {
 }
 
 export async function search(query: string): Promise<Found> {
-  const number = query.replace(/\s/g, "");
-  if (/^\d{9}$/.test(number)) {
+  const number = askedNif(query);
+  if (number !== undefined) {
     const [grantors, recipient] = await Promise.all([readGrantors(), readRecipient(number)]);
     const amount = recipient?.rows.reduce((sum, row) => sum + row[2], 0) ?? 0;
     return {

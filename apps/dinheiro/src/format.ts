@@ -98,6 +98,11 @@ export function plain(text: string): string {
     .trim();
 }
 
+/** The tax number asked for, when that is what was typed: nine digits, or the ten that a few lines have by mistake. */
+export function askedNif(query: string): string | undefined {
+  return /^\d{9,10}$/.exec(query.replace(/\s/g, ""))?.[0];
+}
+
 /** The words of a name that can be searched for. */
 export function words(text: string): string[] {
   return plain(text)

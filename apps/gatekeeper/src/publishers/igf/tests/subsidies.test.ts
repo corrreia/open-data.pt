@@ -2,7 +2,7 @@ import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import type { NormalizedRow, TransformContext } from "#/index";
 import { odsRows, type OdsRow } from "../ods";
-import { isOrganisation } from "../recipients";
+import { isOrganisation, namesPerson } from "../recipients";
 import { SUBSIDIES_TRANSFORMER } from "../subsidies";
 
 const NUMBER = (value: string) => `<table:table-cell office:value-type="float" office:value="${value}" table:style-name="ce1"><text:p>shown</text:p></table:table-cell>`;
@@ -129,6 +129,17 @@ describe("IGF subsidies", () => {
     );
     expect(records.map((record) => record.payload.decisionDate)).toEqual(["2021-12-06", null]);
     expect(summary.quality).toEqual({ acceptedRecords: 2, rejectedRecords: 1 });
+  });
+
+  it("knows a purpose that names the person helped", () => {
+    expect(["Assegurar à utente Ana Lopes uma ocupação", "Apoio à atleta Maria da Silva"].map(namesPerson)).toEqual([true, true]);
+    expect(["Obras no jardim", "Apoio a atletas de Torres Vedras", "Igreja do Senhor Santo Cristo"].map(namesPerson)).toEqual([false, false, false]);
+  });
+
+  it("rejects a line whose giver is not a tax number", async () => {
+    const { records, summary } = await read(sheet(HEADER, PARTS, line("501128930", "A").replace("502173653", "../../package")), 4096);
+    expect(records).toEqual([]);
+    expect(summary.quality.rejectedRecords).toBe(1);
   });
 
   it("refuses a list whose header is not the one it reads", async () => {

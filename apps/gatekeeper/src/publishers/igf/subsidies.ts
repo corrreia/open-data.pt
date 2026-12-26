@@ -2,7 +2,7 @@ import { field, sha256Hex } from "#/index";
 import type { CanonicalRecord, CanonicalSchema, JsonObject, NormalizedRow, StreamingTransform, StreamingTransformer, TransformContext } from "#/index";
 import { gtfsZipEntries } from "#/formats/gtfs/zip";
 import { odsRows, type OdsRow } from "./ods";
-import { isOrganisation } from "./recipients";
+import { isOrganisation, namesPerson } from "./recipients";
 
 /** The largest list, 2020's, inflates to 698 MiB. */
 const MAX_SHEET_BYTES = 1024 * 1024 * 1024;
@@ -98,7 +98,8 @@ export class SubsidiesTransformer implements StreamingTransformer {
 function subsidy(row: OdsRow): JsonObject | undefined {
   const [grantorTaxId, grantor, recipientTaxId, recipient, amountText, decided, purpose, actType, actNumber, actDate] = row;
   const amount = Number(amountText);
-  if (!grantorTaxId || !grantor || !recipientTaxId || !recipient || !amountText || !Number.isFinite(amount)) return undefined;
+  // The number names the giver in addresses and files, so anything but a number is an unreadable line.
+  if (!grantorTaxId || !/^\d{9}$/.test(grantorTaxId) || !grantor || !recipientTaxId || !recipient || !amountText || !Number.isFinite(amount)) return undefined;
   return {
     grantorTaxId,
     grantor,
@@ -107,7 +108,7 @@ function subsidy(row: OdsRow): JsonObject | undefined {
     // Excel stores cents as binary fractions: 555899.93999999994 is 555 899,94 €.
     amount: Math.round(amount * 100) / 100,
     decisionDate: calendarDate(decided),
-    purpose: purpose || null,
+    purpose: purpose && !namesPerson(purpose) ? purpose : null,
     legalActType: actType || null,
     legalActNumber: actNumber || null,
     legalActDate: calendarDate(actDate),

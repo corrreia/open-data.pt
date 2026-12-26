@@ -93,8 +93,15 @@ export function Row({ href, name, detail, amount }: { href: string; name: string
   );
 }
 
-export function RecipientRow({ summary: [nif, name, amount, subsidies] }: { summary: RecipientSummary }) {
-  return <Row href={`/recebe/${nif}`} name={name} amount={amount} detail={`NIF ${nif} · ${plural(subsidies, "apoio", "apoios")}`} />;
+export function RecipientRow({ summary: [nif, name, amount, subsidies], guarantees = false }: { summary: RecipientSummary; guarantees?: boolean | undefined }) {
+  return (
+    <Row
+      href={`/recebe/${nif}`}
+      name={name}
+      amount={amount}
+      detail={`NIF ${nif} · ${guarantees ? plural(subsidies, "garantia", "garantias") : plural(subsidies, "apoio", "apoios")}`}
+    />
+  );
 }
 
 /** A long list, a screenful at a time. */

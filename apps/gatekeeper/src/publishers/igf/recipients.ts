@@ -20,6 +20,17 @@ const COLLECTIVE_NAME =
   /\b(?:ASSOC\w*|CLUBE?|CENTRO|COMISSAO|COMISSOES|CONSELHO|CONSULADO\w*|EMBAIXADA|GRUPO|NUCLEO|BALDIOS|FUNDO|FEDERACAO|FABRICA|PAROQUIA|IGREJA|SOCIEDADE|UNIAO|MOVIMENTO|INSTITUTO|ESCOLA|AGRUPAMENTO|RANCHO|BANDA|CORO|ORQUESTRA|TUNA|LIGA|CASA D[AEO]S?|COOPERATIVA|CONFRARIA|IRMANDADE|MISSAO)\b/;
 const PRIVATE_NAME = /\b(?:COND|CONDOMINIO|CONDOMINIOS|ADMINISTRACAO|HERD\w*|HERANCA|CABECA|HS)\b/;
 
+const NAME = "\\p{Lu}\\p{Ll}+";
+const PERSON = new RegExp(
+  `(?<!\\p{L})(?:[Uu]tente|[Dd]oente|[Aa]lun[oa]|[Bb]olseir[oa]|[Ee]stagiári[oa]|[Ff]ormand[oa]|[Cc]riança|[Mm]enor|[Jj]ovem|[Aa]tleta|[Ii]nvestigadora?) ${NAME}(?: d[aeo]s?)? ${NAME}`,
+  "u",
+);
+
+/** Whether a purpose names the person helped by their role, as "utente Ana Lopes". A name with no such word before it is not seen. */
+export function namesPerson(purpose: string): boolean {
+  return PERSON.test(purpose);
+}
+
 /** Whether the holder of this tax number is an organisation. A foreign one (`E-…`) may be a person, and nothing in the list says which. */
 export function isOrganisation(taxId: string, name: string): boolean {
   if (ENTITY_TAX_ID.test(taxId)) return true;

@@ -1,6 +1,6 @@
 import { useDeferredValue, useState } from "react";
 import { matches, readGrantorRecipients, readGrantors, readHome, readRecipient, search } from "./data.ts";
-import { type Kind, plain, SHORT_PREFIX, words, type YearAmounts } from "./format.ts";
+import { askedNif, type Kind, plain, SHORT_PREFIX, words, type YearAmounts } from "./format.ts";
 import { Link, setQuery, useQuery } from "./router.tsx";
 import { count, date, euros, KIND, KINDS, plural, readable, shortEuros } from "./text.ts";
 import { Figure, Figures, More, RecipientRow, Row, useReading, useTitle, Waiting, Years } from "./ui.tsx";
@@ -13,7 +13,7 @@ export function HomePage() {
   const query = useQuery();
   const asked = useDeferredValue(query.trim());
   const home = useReading("home", readHome);
-  const searching = words(asked).length > 0 || /^\d{9}$/.test(asked.replace(/\s/g, ""));
+  const searching = words(asked).length > 0 || askedNif(asked) !== undefined;
   return (
     <>
       <section className="hero">
@@ -58,13 +58,15 @@ export function HomePage() {
 }
 
 function Results({ query }: { query: string }) {
-  const reading = useReading(`search ${plain(query)}`, () => search(query));
+  const reading = useReading(`search ${query}`, () => search(query));
   if (reading.state !== "read") return <Waiting reading={reading} />;
   const { grantors, recipients, cut } = reading.content;
+  const partial = cut && <p className="quiet">Há muitos nomes com estas palavras e só se procurou entre os que mais receberam. Junte outra palavra, como a terra, ou use o NIF.</p>;
   if (grantors.length + recipients.length === 0) {
     return (
       <section>
         <h2>Nada encontrado</h2>
+        {partial}
         <p>
           Experimente menos palavras ou o NIF. Quem recebeu como pessoa singular não aparece neste site: <Link href="/sobre">saiba porquê</Link>.
         </p>
@@ -85,7 +87,7 @@ function Results({ query }: { query: string }) {
                     href={`/da/${grantor.nif}`}
                     name={grantor.name}
                     amount={grantor.total}
-                    detail={plural(grantor.recipients, "organização apoiada", "organizações apoiadas")}
+                    detail={grantor.guarantees ? "Garantias a empréstimos, não apoios" : plural(grantor.recipients, "organização apoiada", "organizações apoiadas")}
                   />
                 ))}
               </ul>
@@ -93,10 +95,10 @@ function Results({ query }: { query: string }) {
           </More>
         </section>
       )}
-      {recipients.length > 0 && (
+      {(recipients.length > 0 || cut) && (
         <section>
           <h2>Quem recebe</h2>
-          {cut && <p className="quiet">Há muitos nomes com estas palavras e só os que mais receberam aparecem. Junte outra palavra, como a terra.</p>}
+          {partial}
           <More key={query} items={recipients} step={30}>
             {(shown) => (
               <ul className="rows">
@@ -311,7 +313,7 @@ export function GrantorPage({ nif }: { nif: string }) {
           {(shown) => (
             <ul className="rows">
               {shown.map((summary) => (
-                <RecipientRow key={summary[0]} summary={summary} />
+                <RecipientRow key={summary[0]} summary={summary} guarantees={grantor.guarantees} />
               ))}
             </ul>
           )}
@@ -350,7 +352,9 @@ export function AboutPage() {
       <h2>O que não está aqui</h2>
       <ul>
         <li>
-          <strong>Pessoas singulares.</strong> As listas oficiais trazem o nome e o NIF de agricultores, estudantes e famílias apoiadas. Não são guardados nem mostrados.
+          <strong>Pessoas singulares.</strong> As listas oficiais trazem o nome e o NIF de agricultores, estudantes e famílias apoiadas. Essas linhas não são guardadas nem
+          mostradas. A finalidade de um apoio é texto livre de quem o deu: retiramos as que reconhecemos que nomeiam a pessoa ajudada, mas alguma pode escapar. Se vir uma, peça a
+          correção.
         </li>
         <li>
           <strong>Entidades estrangeiras.</strong> A lista não as distingue das pessoas estrangeiras, por isso ficam todas de fora.

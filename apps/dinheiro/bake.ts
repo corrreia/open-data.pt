@@ -7,7 +7,7 @@
  */
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 import { Compiler, type ProcurementEntity, type Subsidy } from "./src/compile.ts";
 import type { Source } from "./src/format.ts";
 
@@ -15,6 +15,8 @@ import type { Source } from "./src/format.ts";
 const ORIGIN = process.env["OPEN_DATA_API"] ?? "https://open-data.pt";
 const API = `${ORIGIN}/api/products`;
 const LISTS = /^igf-public-subsidies-(\d{4})$/;
+/** Every list there is: a total made without one of them would be wrong and look right. Add a year with its feed. */
+const YEARS = [2020, 2021, 2022, 2023, 2024, 2025];
 const CONTRACTS = "base-procurement-entities";
 
 interface Product {
@@ -45,7 +47,8 @@ async function read<Row>(product: Product): Promise<{ rows: Row[]; source: Sourc
 // SAFETY: the catalog answers `{ data: [...] }`, of which these are the fields read.
 const { data: catalog } = (await (await answer(API)).json()) as { data: Product[] };
 const lists = catalog.filter((product) => LISTS.test(product.slug)).toSorted((a, b) => a.slug.localeCompare(b.slug));
-if (lists.length === 0) throw new Error(`${ORIGIN} does not serve IGF's lists yet`);
+const missing = YEARS.filter((year) => !lists.some((product) => product.slug.endsWith(`-${year}`)));
+if (missing.length > 0) throw new Error(`${ORIGIN} does not serve IGF's lists of ${missing.join(", ")}`);
 
 const compiler = new Compiler();
 const sources: Source[] = [];
@@ -68,6 +71,8 @@ let largest = 0;
 const made = new Set<string>();
 for (const [path, content] of compiler.files(sources, new Date().toISOString())) {
   const file = resolve(target, path);
+  // Paths are made from tax numbers and names in the lists: none may lead out of the folder.
+  if (!file.startsWith(`${target}${sep}`)) throw new Error(`${path} is outside ${target}`);
   if (!made.has(dirname(file))) mkdirSync(dirname(file), { recursive: true });
   made.add(dirname(file));
   const text = JSON.stringify(content);
