@@ -77,6 +77,7 @@ export interface Contract {
   winner: string;
   /** How many won it together; the price is the whole contract's. */
   winners: number;
+  buyerTaxId: string | null;
   buyer: string | null;
   buyers: number;
   object: string | null;
@@ -87,7 +88,7 @@ export interface Contract {
 }
 
 /** The years whose contracts are served one by one, newest first. Add a year with its feed. */
-export const CONTRACT_YEARS = [2026, 2025, 2024];
+export const CONTRACT_YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015];
 export const contractList = (year: number): string => `base-contracts-${year}`;
 
 /** Tax numbers that only organisations have. Others may be a person's, and IMPIC's register names people too. */

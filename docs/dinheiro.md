@@ -5,6 +5,17 @@ The same site also answers at `money.open-data.pt`. Both addresses are in `apps/
 Which organisations receive public money in Portugal, how much, from whom and what for. `apps/dinheiro/` is a site of
 static files, like `apps/weather/`: no Worker code, no database, and no source other than open-data.pt's public API.
 
+## What it looks like, and why
+
+A 100-euro note, cut. Every page asks one question and answers it with the same drawing: of each 100 euros, who got how
+many. A giver's note is on the left and is cut towards those it went to; a receiver's is on the right, put together from
+those it came from. Every name on it leads to that organisation's own note, which is how the money is followed.
+
+- The home page is already an answer, for Torres Vedras until another council is chosen inside the question.
+- Yellow is money given (`apoio`), blue is money paid under a contract, on every page. The larger of the two comes first.
+- A piece is as tall as its share. The five largest are named and the others share the last piece. `src/share.ts` does the
+  sums and `src/note.tsx` draws. The note is a drawing of ours and looks like no euro note.
+
 ## How it gets its data
 
 Two ways, by what the question needs:
@@ -13,9 +24,9 @@ Two ways, by what the question needs:
   list, `/records?idPrefix=<NIF>-`, and one for its public contracts. The lists' ids start with the recipient's tax
   number and the API keeps records in id order, so each answer reads one or two stored chunks out of about a hundred,
   and none of them counts against the API's stricter limit. Nothing about the organisation is kept here.
-- **Its contracts are asked for a year at a time.** `/records?idPrefix=<NIF>-` on `base-contracts-<year>`, from the
-  newest year back to the first that has any; the others are read when their year is chosen. The largest winner has 4,358
-  in a year, nine requests; 99.8% have fewer than 500, one request. `CONTRACT_YEARS` in `src/format.ts` names the years.
+- **Its contracts are asked for with it.** One request per year of `CONTRACT_YEARS` (`src/format.ts`), all at once:
+  `/records?idPrefix=<NIF>-` on `base-contracts-<year>`. One request answers 500; the largest winner has about 10,000 in
+  all and takes some thirty.
 - **Finding one, and what each body gave, is baked.** Searching by a word of a name and adding up by giver take the
   whole of the lists, a million rows that change once a year. `bake.ts` reads them before the build and writes about
   11,000 small JSON files (49 MB) under `public/data/`, which Vite copies into the build. They are not checked in.

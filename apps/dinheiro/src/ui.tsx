@@ -24,7 +24,7 @@ export function useReading<Content>(key: string, read: () => Promise<Content>): 
 
 export function useTitle(title: string): void {
   useEffect(() => {
-    document.title = `${title} · Dinheiro público`;
+    document.title = `${title} · Siga o dinheiro`;
   }, [title]);
 }
 
@@ -63,19 +63,6 @@ export function Years({ years, amounts, label }: { years: number[]; amounts: Yea
         })}
       </tbody>
     </table>
-  );
-}
-
-export function Figures({ children }: { children: ReactNode }) {
-  return <dl className="figures">{children}</dl>;
-}
-
-export function Figure({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
   );
 }
 

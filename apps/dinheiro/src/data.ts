@@ -101,34 +101,30 @@ async function askRecipient(nif: string): Promise<Recipient | undefined> {
   );
   if (recipient) return recipient;
   // IMPIC's register is read once a month: a first contract may be newer than it.
-  const name = (await readLatestContracts(nif))?.contracts[0]?.winner;
+  const name = (await readContracts(nif))[0]?.winner;
   return name === undefined ? undefined : { name, kind: kindOf(name), rows: [] };
 }
 
-const contracts = new Map<string, Promise<Contract[]>>();
+export interface WonContract extends Contract {
+  year: number;
+}
 
-/** The contracts one organisation won in one year, the latest signed first; asked for when the year is opened. */
-export function readContracts(nif: string, year: number): Promise<Contract[]> {
-  const key = `${nif} ${year}`;
-  let reading = contracts.get(key);
+const won = new Map<string, Promise<WonContract[]>>();
+
+/** Every contract one organisation won, the latest signed first: a request for each year, answered at the same time. */
+export function readContracts(nif: string): Promise<WonContract[]> {
+  let reading = won.get(nif);
   if (!reading) {
-    reading = records<Contract>(contractList(year), `${nif}-`).then((rows) => rows.toSorted((a, b) => signed(b).localeCompare(signed(a)) || (b.price ?? 0) - (a.price ?? 0)));
-    reading.catch(() => contracts.delete(key));
-    contracts.set(key, reading);
+    reading = Promise.all(CONTRACT_YEARS.map(async (year) => (await records<Contract>(contractList(year), `${nif}-`)).map((contract) => ({ ...contract, year })))).then((years) =>
+      years.flat().toSorted((a, b) => signed(b).localeCompare(signed(a)) || (b.price ?? 0) - (a.price ?? 0)),
+    );
+    reading.catch(() => won.delete(nif));
+    won.set(nif, reading);
   }
   return reading;
 }
 
 const signed = (contract: Contract): string => contract.signedDate ?? contract.publishedDate ?? "";
-
-/** The newest year with contracts, reading no further back than it takes. */
-export async function readLatestContracts(nif: string): Promise<{ year: number; contracts: Contract[] } | undefined> {
-  for (const year of CONTRACT_YEARS) {
-    const won = await readContracts(nif, year);
-    if (won.length > 0) return { year, contracts: won };
-  }
-  return undefined;
-}
 
 export interface Found {
   grantors: Grantor[];
