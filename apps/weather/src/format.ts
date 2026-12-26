@@ -1,10 +1,19 @@
-/** How the site writes dates, times and numbers: in Portuguese, on Lisbon's clock. */
+/** How the site writes dates, times and numbers: in Portuguese, on the clock of the place they are about. */
+
+import { regionOf } from "./regions.ts";
 
 const DAY = new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", weekday: "long", day: "numeric", month: "long" });
+const WEEKDAY = new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", weekday: "long" });
 const SHORT_DATE = new Intl.DateTimeFormat("pt-PT", { timeZone: "UTC", day: "numeric", month: "short" });
-const HOUR = new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", hour: "2-digit", minute: "2-digit" });
-const WHEN = new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const NOW = new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
+/** A clock for each of the country's two hours: the Azores are one behind. */
+const clocks = (options: Intl.DateTimeFormatOptions) => {
+  const make = (timeZone: string): Intl.DateTimeFormat => new Intl.DateTimeFormat("pt-PT", { ...options, timeZone });
+  const [lisbon, azores] = [make("Europe/Lisbon"), make("Atlantic/Azores")];
+  return (longitude: number | undefined): Intl.DateTimeFormat => (longitude !== undefined && regionOf(longitude) === "Açores" ? azores : lisbon);
+};
+const HOUR = clocks({ hour: "2-digit", minute: "2-digit" });
+const WHEN = clocks({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const NUMBER = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 1 });
 
 /** A calendar date as IPMA writes it, `2026-11-11`, as an instant in the middle of that day. */
@@ -17,10 +26,17 @@ export const format = {
     const days = Math.round((noon(date).getTime() - noon(today).getTime()) / 86_400_000);
     return days === 0 ? "Hoje" : days === 1 ? "Amanhã" : capital(DAY.format(noon(date)));
   },
+  /** The same in a word: "Hoje", "Amanhã", "Segunda". */
+  dayWord(date: string, today: string): string {
+    const days = Math.round((noon(date).getTime() - noon(today).getTime()) / 86_400_000);
+    return days === 0 ? "Hoje" : days === 1 ? "Amanhã" : capital(WEEKDAY.format(noon(date)).replace("-feira", ""));
+  },
+  /** How far something is, to the kilometre: "a 12 km". */
+  away: (km: number): string => (km < 1 ? "a menos de 1 km" : `a ${Math.round(km)} km`),
   shortDate: (time: string): string => SHORT_DATE.format(new Date(time)),
-  hour: (time: string): string => HOUR.format(new Date(time)),
-  when: (time: string): string => WHEN.format(new Date(time)),
-  now: (at: Date): string => capital(NOW.format(at)),
+  /** The hour, on the clock of the place at a longitude, or on Lisbon's. */
+  hour: (time: string, longitude?: number): string => HOUR(longitude).format(new Date(time)),
+  when: (time: string, longitude?: number): string => WHEN(longitude).format(new Date(time)),
   number: (value: number): string => NUMBER.format(value),
   /** A value with its unit, held together on one line, or a dash when there is none. */
   measure: (value: number | null | undefined, unit: string): string => (value === null || value === undefined ? "–" : `${NUMBER.format(value)} ${unit}`),

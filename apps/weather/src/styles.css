@@ -1,145 +1,127 @@
-/* weather.open-data.pt on Kumo: Cloudflare's components, with a cool neutral scale and one blue. */
-@source "../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx}";
-@import "@cloudflare/kumo/styles";
+/* weather.open-data.pt: shadcn/ui's tokens on Tailwind, a cool neutral scale and one blue. */
 @import "tailwindcss";
+@import "tw-animate-css";
 
-/*
- * Kumo's semantic tokens, each written once for light and dark with light-dark(). The neutrals
- * lean a little towards the blue of the accent; the status colours keep their meaning in both.
- */
-@theme {
-  --font-sans: "Archivo Variable", "Helvetica Neue", Arial, system-ui, sans-serif;
-
-  --text-color-kumo-default: light-dark(oklch(0.25 0.02 245), oklch(0.93 0.008 245));
-  --text-color-kumo-strong: light-dark(oklch(0.18 0.02 245), oklch(0.985 0.004 245));
-  --text-color-kumo-subtle: light-dark(oklch(0.46 0.02 245), oklch(0.75 0.012 245));
-  --text-color-kumo-placeholder: light-dark(oklch(0.55 0.015 245), oklch(0.66 0.012 245));
-  --text-color-kumo-inactive: light-dark(oklch(0.7 0.012 245), oklch(0.5 0.012 245));
-  --text-color-kumo-brand: light-dark(oklch(0.45 0.13 245), oklch(0.78 0.11 240));
-  --text-color-kumo-link: light-dark(oklch(0.45 0.13 245), oklch(0.78 0.11 240));
-  --text-color-kumo-success: light-dark(#1b7a4f, #4fc98a);
-  --text-color-kumo-warning: light-dark(#a85400, #f0a25a);
-  --text-color-kumo-danger: light-dark(#b3261e, #f08a80);
-  --text-color-kumo-info: light-dark(#2f66c4, #7fa6f0);
-
-  --color-kumo-canvas: light-dark(oklch(0.965 0.005 245), oklch(0.19 0.012 245));
-  --color-kumo-base: light-dark(oklch(0.995 0.002 245), oklch(0.235 0.013 245));
-  --color-kumo-elevated: light-dark(oklch(0.978 0.004 245), oklch(0.215 0.012 245));
-  --color-kumo-recessed: light-dark(oklch(0.948 0.007 245), oklch(0.205 0.012 245));
-  --color-kumo-control: light-dark(oklch(0.997 0.002 245), oklch(0.25 0.013 245));
-  --color-kumo-overlay: light-dark(oklch(0.995 0.002 245), oklch(0.26 0.013 245));
-  --color-kumo-interact: light-dark(oklch(0.87 0.012 245), oklch(0.37 0.014 245));
-  --color-kumo-tint: light-dark(oklch(0.94 0.025 245), oklch(0.3 0.04 245));
-  --color-kumo-fill: light-dark(oklch(0.925 0.009 245), oklch(0.31 0.014 245));
-  --color-kumo-fill-hover: light-dark(oklch(0.885 0.011 245), oklch(0.36 0.015 245));
-  --color-kumo-line: light-dark(oklch(0.87 0.011 245), oklch(0.36 0.014 245));
-  --color-kumo-hairline: light-dark(oklch(0.905 0.009 245), oklch(0.31 0.013 245));
-  --color-kumo-focus: light-dark(oklch(0.45 0.13 245), oklch(0.78 0.11 240));
-  --color-kumo-brand: light-dark(oklch(0.45 0.13 245), oklch(0.6 0.13 245));
-  --color-kumo-brand-hover: light-dark(oklch(0.38 0.12 245), oklch(0.66 0.13 245));
-  --color-kumo-contrast: light-dark(oklch(0.25 0.03 245), oklch(0.94 0.02 245));
-  --color-kumo-success: light-dark(#1b7a4f, #4fc98a);
-  --color-kumo-success-tint: light-dark(oklch(0.94 0.05 158), oklch(0.3 0.05 158));
-  --color-kumo-warning: light-dark(#a85400, #f0a25a);
-  --color-kumo-warning-tint: light-dark(oklch(0.95 0.06 75), oklch(0.32 0.06 70));
-  --color-kumo-danger: light-dark(#b3261e, #f08a80);
-  --color-kumo-danger-tint: light-dark(oklch(0.95 0.05 25), oklch(0.32 0.06 25));
-  --color-kumo-info: light-dark(#2f66c4, #7fa6f0);
-  --color-kumo-info-tint: light-dark(oklch(0.94 0.04 262), oklch(0.3 0.05 262));
-
-  /* Kumo sets 13px text at 1.18; anything that wraps needs room between its lines. */
-  --text-sm--line-height: calc(20 / 13);
-}
-
+/* Each token is written once for light and dark; the page's color-scheme picks, and the reader can set it. */
 :root {
   color-scheme: light dark;
+  --background: light-dark(oklch(0.972 0.005 245), oklch(0.17 0.014 250));
+  --foreground: light-dark(oklch(0.2 0.02 250), oklch(0.96 0.005 245));
+  --card: light-dark(#ffffff, oklch(0.215 0.016 250));
+  --popover: light-dark(#ffffff, oklch(0.215 0.016 250));
+  --primary: light-dark(oklch(0.48 0.14 250), oklch(0.77 0.11 240));
+  --primary-foreground: light-dark(#ffffff, oklch(0.18 0.03 250));
+  --secondary: light-dark(oklch(0.94 0.01 245), oklch(0.29 0.018 250));
+  --muted: light-dark(oklch(0.94 0.008 245), oklch(0.275 0.017 250));
+  --muted-foreground: light-dark(oklch(0.47 0.02 250), oklch(0.74 0.015 245));
+  --accent: light-dark(oklch(0.95 0.012 245), oklch(0.3 0.02 250));
+  --border: light-dark(oklch(0.9 0.008 245), oklch(0.32 0.018 250));
+  --ring: light-dark(oklch(0.55 0.15 250), oklch(0.77 0.11 240));
+  --good: light-dark(#1b7a4f, #4fc98a);
+  --caution: light-dark(#a85400, #f0a25a);
+  --bad: light-dark(#b3261e, #f08a80);
+  /* What charts are drawn in: warm for highs, blue for lows and for rain. */
+  --chart-warm: light-dark(#d4551f, #e2703a);
+  --chart-cool: light-dark(#2a78c4, #4a90d9);
+  /* The weather glyphs. */
+  --cloud: light-dark(#a9bccb, #dbe6ef);
+  --cloud-back: light-dark(#8499ab, #9fb1c0);
+  --sun: #f7b71d;
+  --moon: light-dark(#7f8fc4, #d9dff5);
+  --drop: light-dark(#2378c9, #6db3f2);
 }
 
-html {
-  background: var(--color-kumo-canvas);
-  -webkit-text-size-adjust: 100%;
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
-body {
-  min-height: 100dvh;
-  font-family: var(--font-sans);
-  background: var(--color-kumo-canvas);
-  color: var(--text-color-kumo-default);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
-/* Kumo portals its menus to the end of <body>: isolated, the whole page sits below them. */
-#root {
-  isolation: isolate;
+@theme inline {
+  --font-sans: "Archivo Variable", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-good: var(--good);
+  --color-caution: var(--caution);
+  --color-bad: var(--bad);
 }
 
-/*
- * One focus indicator for everything a keyboard reaches: outside Tailwind's layers, so it wins
- * over an outline-none, and an outline survives forced-colours mode.
- */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    background: var(--background);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}
+
+/* One focus indicator for everything a keyboard reaches: outside the layers, so it wins over outline-none. */
 :focus-visible {
-  outline: 2px solid var(--color-kumo-focus);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-h1,
-h2,
-h3 {
-  text-wrap: balance;
+/* Where the page was sent, and a search that has the whole sheet to itself, need no ring to be found. */
+main:focus-visible,
+[cmdk-input]:focus-visible {
+  outline: none;
 }
 
-p {
-  text-wrap: pretty;
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
-/* The weather glyphs: ink for clouds, and a colour only where it says something (sun, rain, lightning). */
-.weather {
-  fill: none;
-  stroke: var(--text-color-kumo-default);
-  stroke-width: 1.6;
+.glyph {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.weather .sun {
-  fill: #f6c445;
-  stroke: #b97c08;
-}
+@keyframes drift {
+  from {
+    transform: translateX(-4%);
+  }
 
-.weather .rays {
-  stroke: #b97c08;
-}
-
-.weather .cloud {
-  fill: var(--color-kumo-base);
-}
-
-.weather .rain {
-  stroke: light-dark(#1f6fb5, #7db8ee);
-  stroke-width: 2;
-}
-
-.weather .bolt {
-  fill: #f6c445;
-  stroke: #8a5d06;
-  stroke-width: 1;
-}
-
-.weather .snow,
-.weather .mist {
-  stroke: var(--text-color-kumo-subtle);
-}
-
-/* Where a row of tabs runs past the edge, it fades there, so there is seen to be more. */
-.scroll-fade {
-  /* The fade is the cue; a scrollbar under a row of tabs is only clutter. */
-  scrollbar-width: none;
-  mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent);
-}
-
-@media (min-width: 64rem) {
-  .scroll-fade {
-    mask-image: none;
+  to {
+    transform: translateX(8%);
   }
 }

@@ -1,14 +1,15 @@
 import Delaunator from "delaunator";
 import * as THREE from "three";
 import { sunPosition } from "../sun.ts";
+import type { Region } from "../regions.ts";
 import type { Terrain, Water } from "../terrain/format.ts";
 import { Heights, Land, ORIGIN, type Point, project } from "../terrain/geometry.ts";
 import { MapControls, type View } from "./controls.ts";
 
 /**
- * The map every section draws on: mainland Portugal in relief, lit as the sun stands, with its
- * districts, rivers and lagoons. It knows nothing of weather. A section colours the land by a
- * value, and pins its own marks to places through `toScreen`.
+ * The map every layer is drawn on: mainland Portugal in relief, lit as the sun stands, with its
+ * districts, rivers and lagoons, and the Azores and Madeira where they lie in the Atlantic. It knows
+ * nothing of weather. A layer colours the land by a value, and pins its own marks to places through `toScreen`.
  */
 
 /** The scene's unit is the kilometre: x east, z south, y up. Heights are drawn this many times taller than they are. */
@@ -18,6 +19,7 @@ const metresToScene = (metres: number): number => (metres / 1000) * EXAGGERATION
 const PLINTH = 3;
 /** The spacing of the coarse grid of ground heights. */
 const COARSE_KM = 3;
+const ISLAND_GRID_KM = 1.5;
 
 const SEA = 0xbfd6e2;
 const INK = 0x1b2a33;
@@ -54,16 +56,16 @@ function ringsOf(terrain: Terrain): Point[][] {
 }
 
 /** The land: every point triangulated, and the triangles that fell in the sea thrown away. */
-function landMesh(terrain: Terrain, rings: Point[][]): THREE.Mesh {
-  const count = terrain.points.length / 3;
+function landMesh(points: Float32Array, rings: readonly Point[][]): THREE.Mesh {
+  const count = points.length / 3;
   const flat = new Float64Array(count * 2);
   const positions = new Float32Array(count * 3);
   const colours = new Float32Array(count * 3);
   const colour = new THREE.Color();
   for (let index = 0; index < count; index++) {
-    const x = terrain.points[index * 3] ?? 0;
-    const y = terrain.points[index * 3 + 1] ?? 0;
-    const metres = terrain.points[index * 3 + 2] ?? 0;
+    const x = points[index * 3] ?? 0;
+    const y = points[index * 3 + 1] ?? 0;
+    const metres = points[index * 3 + 2] ?? 0;
     flat.set([x, y], index * 2);
     positions.set([x, metresToScene(metres), -y], index * 3);
     tint(metres, colour).toArray(colours, index * 3);
@@ -88,21 +90,14 @@ function landMesh(terrain: Terrain, rings: Point[][]): THREE.Mesh {
 }
 
 /** The cliff under the shore and the frontier, so the country stands on the sea as a cut block. */
-function plinth(terrain: Terrain): THREE.Mesh {
+function plinth(points: Float32Array, lengths: readonly number[]): THREE.Mesh {
   const positions: number[] = [];
   let offset = 0;
-  for (const length of terrain.manifest.rings) {
+  for (const length of lengths) {
     for (let index = 0; index < length; index++) {
       const from = (offset + index) * 3;
       const to = (offset + ((index + 1) % length)) * 3;
-      const [ax, ay, ah, bx, by, bh] = [
-        terrain.points[from] ?? 0,
-        terrain.points[from + 1] ?? 0,
-        terrain.points[from + 2] ?? 0,
-        terrain.points[to] ?? 0,
-        terrain.points[to + 1] ?? 0,
-        terrain.points[to + 2] ?? 0,
-      ];
+      const [ax, ay, ah, bx, by, bh] = [points[from] ?? 0, points[from + 1] ?? 0, points[from + 2] ?? 0, points[to] ?? 0, points[to + 1] ?? 0, points[to + 2] ?? 0];
       positions.push(ax, metresToScene(ah), -ay, bx, metresToScene(bh), -by, ax, -PLINTH, -ay, bx, metresToScene(bh), -by, bx, -PLINTH, -by, ax, -PLINTH, -ay);
     }
     offset += length;
@@ -127,27 +122,37 @@ function draped(runs: Float32Array, lengths: readonly number[], lift: number, ma
   return new THREE.LineSegments(geometry, material);
 }
 
+/** An island's ground: its outline, and a lattice inside it for colours to vary over. open-data.pt has no heights for the islands, so it is flat. */
+function islandPoints(rings: readonly Point[][]): Float32Array {
+  const points: number[] = rings.flatMap((ring) => ring.flatMap((point) => [point[0], point[1], 0]));
+  const land = new Land(rings);
+  const xs = rings.flat().map((point) => point[0]);
+  const ys = rings.flat().map((point) => point[1]);
+  for (let x = Math.min(...xs); x < Math.max(...xs); x += ISLAND_GRID_KM) {
+    for (let y = Math.min(...ys); y < Math.max(...ys); y += ISLAND_GRID_KM) if (land.has([x, y])) points.push(x, y, 0);
+  }
+  return new Float32Array(points);
+}
+
 export interface MapScene {
-  /** The box the mainland fits in, in kilometres of the plane. */
-  bounds: { west: number; south: number; east: number; north: number };
-  /** Whether a point of the plane is on the mainland. */
-  onLand(point: Point): boolean;
   /** Where a place falls on the screen, in CSS pixels from the canvas's corner; nothing when it is out of sight. */
   toScreen(longitude: number, latitude: number): [x: number, y: number] | undefined;
   /** Called after every frame drawn, which is whenever the camera has moved. Returns how to stop being called. */
   onMove(listener: () => void): () => void;
   /** Colours the land by a value at each of its points, or back to its heights when given nothing. */
   paint(colourAt: ((point: Point, into: THREE.Color) => void) | undefined): void;
+  /** Draws an archipelago from the outlines of its parts. */
+  addIslands(region: Region, parts: readonly Point[][][]): void;
   /** Draws rivers and lagoons. */
   addWater(water: Water): void;
   /** Lights the map as the sun stands at this instant. */
   light(at: Date): void;
   /** Draws the map for a dark page or a light one: the sea and the light change, the land's colours do not. */
   setDark(dark: boolean): void;
-  /** Radians the view has turned clockwise from north. */
-  bearing(): number;
-  /** Turns the view back to north, looking straight down on the whole country. */
-  home(): void;
+  /** Says how much of the map's top and bottom is covered, in CSS pixels, so what is shown is framed between. */
+  setCover(top: number, bottom: number): void;
+  /** Turns the view to north, looking straight down on the whole of a part of the country. */
+  show(region: Region): void;
 }
 
 export function createMap(canvas: HTMLCanvasElement, terrain: Terrain): MapScene {
@@ -157,10 +162,11 @@ export function createMap(canvas: HTMLCanvasElement, terrain: Terrain): MapScene
   scene.background = new THREE.Color(SEA);
 
   const rings = ringsOf(terrain);
-  const land = landMesh(terrain, rings);
+  const land = landMesh(terrain.points, rings);
+  /** Everything a layer colours: the ground's own points beside the mesh drawn from them. */
+  const grounds = [{ mesh: land, points: terrain.points }];
   const borders = draped(terrain.borders, terrain.manifest.borders, 0.25, new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.32, depthWrite: false }));
-  const shore = new THREE.Group();
-  for (const ring of rings) {
+  const shoreline = (ring: readonly Point[]): THREE.LineLoop => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
       "position",
@@ -169,9 +175,9 @@ export function createMap(canvas: HTMLCanvasElement, terrain: Terrain): MapScene
         3,
       ),
     );
-    shore.add(new THREE.LineLoop(geometry, new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.55 })));
-  }
-  scene.add(land, plinth(terrain), borders, shore);
+    return new THREE.LineLoop(geometry, new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.55 }));
+  };
+  scene.add(land, plinth(terrain.points, terrain.manifest.rings), borders, ...rings.map(shoreline));
 
   const sky = new THREE.HemisphereLight(0xffffff, 0x8a8f8c, 1.5);
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -182,12 +188,25 @@ export function createMap(canvas: HTMLCanvasElement, terrain: Terrain): MapScene
   const span = box.getSize(new THREE.Vector3());
   sun.target.position.copy(centre);
 
+  /** The box each part of the country fits in. */
+  const boxes = new Map<Region, THREE.Box3>([["Continente", box]]);
+  let region: Region = "Continente";
+  let cover = { top: 0, bottom: 0 };
+
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 9000);
-  /** Straight down on the whole country, north up: how a weather map is read. */
+  /** Straight down on the whole of the part shown, north up: how a weather map is read. */
   const whole = (): View => {
-    const tall = (span.z * 1.22) / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    const wide = (span.x * 1.25) / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
-    return { x: centre.x, z: centre.z, distance: Math.max(tall, wide), bearing: 0, tilt: 0 };
+    const shown = boxes.get(region) ?? box;
+    const middle = shown.getCenter(new THREE.Vector3());
+    const size = shown.getSize(new THREE.Vector3());
+    const height = Math.max(1, canvas.clientHeight);
+    const free = Math.max(0.3, 1 - (cover.top + cover.bottom) / height);
+    const tall = (size.z * 1.09) / (2 * free * Math.tan((camera.fov * Math.PI) / 360));
+    const wide = (size.x * 1.22) / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
+    const distance = Math.max(tall, wide);
+    // Kilometres a pixel is worth from there, to put the middle of what is shown in the middle of what is free.
+    const perPixel = (2 * distance * Math.tan((camera.fov * Math.PI) / 360)) / height;
+    return { x: middle.x, z: middle.z + ((cover.bottom - cover.top) / 2) * perPixel, distance, bearing: 0, tilt: 0 };
   };
 
   const moved = new Set<() => void>();
@@ -230,12 +249,11 @@ export function createMap(canvas: HTMLCanvasElement, terrain: Terrain): MapScene
   };
 
   const corner = new THREE.Vector3();
-  const colours = land.geometry.getAttribute("color");
   const colour = new THREE.Color();
 
+  let painted: Parameters<MapScene["paint"]>[0];
+
   const map: MapScene = {
-    bounds: { west: box.min.x, east: box.max.x, south: -box.max.z, north: -box.min.z },
-    onLand: (point) => onLand.has(point),
     toScreen(longitude, latitude) {
       const point = project([longitude, latitude]);
       corner.set(point[0], groundAt(point), -point[1]).project(camera);
@@ -247,13 +265,36 @@ export function createMap(canvas: HTMLCanvasElement, terrain: Terrain): MapScene
       return () => void moved.delete(listener);
     },
     paint(colourAt) {
-      for (let index = 0; index < terrain.points.length / 3; index++) {
-        if (colourAt === undefined) tint(terrain.points[index * 3 + 2] ?? 0, colour);
-        else colourAt([terrain.points[index * 3] ?? 0, terrain.points[index * 3 + 1] ?? 0], colour);
-        colours.setXYZ(index, colour.r, colour.g, colour.b);
+      painted = colourAt;
+      for (const ground of grounds) {
+        const colours = ground.mesh.geometry.getAttribute("color");
+        for (let index = 0; index < ground.points.length / 3; index++) {
+          if (colourAt === undefined) tint(ground.points[index * 3 + 2] ?? 0, colour);
+          else colourAt([ground.points[index * 3] ?? 0, ground.points[index * 3 + 1] ?? 0], colour);
+          colours.setXYZ(index, colour.r, colour.g, colour.b);
+        }
+        colours.needsUpdate = true;
       }
-      colours.needsUpdate = true;
       dirty = true;
+    },
+    addIslands(name, parts) {
+      const around = new THREE.Box3();
+      for (const outlines of parts) {
+        const points = islandPoints(outlines);
+        const mesh = landMesh(points, outlines);
+        grounds.push({ mesh, points });
+        scene.add(
+          mesh,
+          plinth(
+            points,
+            outlines.map((ring) => ring.length),
+          ),
+          ...outlines.map(shoreline),
+        );
+        around.expandByObject(mesh);
+      }
+      boxes.set(name, around);
+      map.paint(painted);
     },
     addWater(water) {
       const lines: number[] = [];
@@ -300,12 +341,18 @@ export function createMap(canvas: HTMLCanvasElement, terrain: Terrain): MapScene
       sun.intensity = dark ? 1.15 : 1.6;
       dirty = true;
     },
-    bearing: () => controls.goal.bearing,
-    home() {
+    setCover(top, bottom) {
+      cover = { top, bottom };
+      if (framed) controls.flyTo(whole(), 1);
+    },
+    show(next) {
+      region = next;
+      const view = whole();
+      controls.middle = { x: view.x, z: view.z };
       // The shorter way round.
       controls.goal.bearing -= Math.round(controls.goal.bearing / (2 * Math.PI)) * 2 * Math.PI;
       // Someone who asked for less motion is taken there at once.
-      controls.flyTo(whole(), window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0.006);
+      controls.flyTo(view, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0.006);
       framed = true;
     },
   };

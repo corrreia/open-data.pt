@@ -1,14 +1,17 @@
-import { Button } from "@cloudflare/kumo";
-import { ArrowsOutIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
-import type { MapLayer } from "../stage.tsx";
+import { partOf, readAreas } from "../areas.ts";
+import { cn } from "../lib/cn.ts";
+import { useDark } from "../lib/theme.ts";
+import { useWide } from "../lib/useWide.ts";
+import type { Region } from "../regions.ts";
+import type { Drawn } from "./layer.ts";
 import { decodeTerrain, decodeWater, type TerrainManifest, type WaterManifest } from "../terrain/format.ts";
 import { createMap, type MapScene } from "./scene.ts";
 
 /**
- * The map and what a section has pinned to it. The marks are part of the page, kept over their
+ * The map and what a layer has pinned to it. The marks are part of the page, kept over their
  * places as the map moves: sharp at any zoom, and pressable. Whatever a mark says is also in the
- * section's table, so the keyboard's way to it is the table, and the marks stay out of the tab order.
+ * layer's list, so the keyboard's way to it is the list, and the marks stay out of the tab order.
  */
 
 async function openMap(canvas: HTMLCanvasElement): Promise<MapScene> {
@@ -22,16 +25,25 @@ async function openMap(canvas: HTMLCanvasElement): Promise<MapScene> {
     // SAFETY: water.json is written by bake.ts from a WaterManifest and ships beside this script.
     map.addWater(decodeWater((await aboutWater.json()) as WaterManifest, await waterBytes.arrayBuffer()));
   }
+  const areas = await readAreas();
+  for (const region of ["Açores", "Madeira"] as const) {
+    map.addIslands(
+      region,
+      areas.filter((area) => partOf(area.code) === region).map((area) => area.rings),
+    );
+  }
   return map;
 }
 
-export function MapView(props: { layer: MapLayer }) {
+export function MapView(props: { drawn: Drawn; region: Region; visits: number; chosen: string | undefined; onChoose: (id: string | undefined) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapScene>();
   const [failure, setFailure] = useState<string>();
-  const [said, setSaid] = useState("");
-  const { marks, paint, legend } = props.layer;
+  const { marks, paint } = props.drawn;
+  const { chosen, region, visits } = props;
+  const dark = useDark();
+  const wide = useWide();
 
   useEffect(() => {
     if (canvas.current === null) return;
@@ -48,98 +60,87 @@ export function MapView(props: { layer: MapLayer }) {
   // Lit as the sun stands, and drawn for the page's own light or dark.
   useEffect(() => {
     if (map === undefined) return;
-    const dark = window.matchMedia("(prefers-color-scheme: dark)");
-    const light = (): void => {
-      map.light(new Date());
-      map.setDark(dark.matches);
-    };
+    const light = (): void => map.light(new Date());
     light();
-    dark.addEventListener("change", light);
+    map.setDark(dark);
     const timer = setInterval(light, 60_000);
-    return () => {
-      dark.removeEventListener("change", light);
-      clearInterval(timer);
-    };
-  }, [map]);
+    return () => clearInterval(timer);
+  }, [map, dark]);
 
   useEffect(() => map?.paint(paint), [map, paint]);
-  useEffect(() => setSaid(""), [marks]);
 
-  // Marks are given most important first. One that would cover a mark already placed waits until
-  // the map is zoomed in far enough for both to fit; dots are let touch.
+  // On a phone the days stand over the map's top, and the parts of the country and the key over its foot.
+  useEffect(() => map?.setCover(wide ? 0 : 60, wide ? 0 : 138), [map, wide]);
+
+  // Asking again for the part already shown brings back a map that was moved.
+  useEffect(() => map?.show(region), [map, region, visits]);
+
+  // Marks are given most important first, and the chosen one before them all. One that would cover a
+  // mark already placed waits until the map is zoomed in far enough for both to fit; dots are let touch.
   useEffect(() => {
     if (map === undefined) return;
     const place = (): void => {
       const taken: [left: number, top: number, right: number, bottom: number][] = [];
       const elements = overlay.current?.children ?? [];
-      marks.forEach((mark, index) => {
-        const element = elements[index];
-        if (!(element instanceof HTMLElement)) return;
+      const order = marks.map((mark, index) => ({ mark, element: elements[index] })).toSorted((a, b) => Number(b.mark.id === chosen) - Number(a.mark.id === chosen));
+      for (const { mark, element } of order) {
+        if (!(element instanceof HTMLElement)) continue;
         const at = map.toScreen(mark.longitude, mark.latitude);
         if (at === undefined) {
           element.style.visibility = "hidden";
-          return;
+          continue;
         }
         const halfWide = element.offsetWidth / 2;
         const halfTall = element.offsetHeight / 2;
         const box: [number, number, number, number] = [at[0] - halfWide, at[1] - halfTall, at[0] + halfWide, at[1] + halfTall];
         const crowded = halfWide > 9 && taken.some((other) => box[0] < other[2] && box[2] > other[0] && box[1] < other[3] && box[3] > other[1]);
         element.style.visibility = crowded ? "hidden" : "visible";
-        if (crowded) return;
+        if (crowded) continue;
         taken.push(box);
         element.style.translate = `${at[0].toFixed(1)}px ${at[1].toFixed(1)}px`;
-      });
+      }
     };
     place();
     return map.onMove(place);
-  }, [map, marks]);
+  }, [map, marks, chosen]);
 
   return (
-    <section aria-label="Mapa" className="flex min-h-0 flex-col">
-      <div className="relative h-[52dvh] min-h-72 overflow-hidden lg:h-auto lg:flex-1">
-        <canvas
-          ref={canvas}
-          aria-label="Mapa de Portugal continental em relevo. Arraste para mover, use a roda ou dois dedos para aproximar; as setas do teclado também movem."
-          tabIndex={0}
-          className="absolute inset-0 block size-full cursor-grab touch-none active:cursor-grabbing"
-        />
-        <div ref={overlay} className="pointer-events-none absolute inset-0 overflow-hidden">
-          {marks.map((mark) => (
-            <button
-              key={mark.id}
-              type="button"
-              tabIndex={-1}
-              aria-label={mark.detail}
-              onClick={() => {
-                setSaid(mark.detail);
-                mark.onSelect?.();
-              }}
-              // A mark smaller than a fingertip still takes a fingertip: its hit area reaches past what is drawn.
-              className="pointer-events-auto absolute top-0 left-0 -translate-1/2 cursor-pointer whitespace-nowrap before:absolute before:top-1/2 before:left-1/2 before:size-full before:min-h-7 before:min-w-7 before:-translate-1/2"
-              style={{ visibility: "hidden" }}
-            >
-              {mark.node}
-            </button>
-          ))}
-        </div>
-        <div className="absolute top-3 left-3">
-          <Button variant="secondary" size="sm" icon={<ArrowsOutIcon />} disabled={map === undefined} onClick={() => map?.home()}>
-            Ver o país inteiro
-          </Button>
-        </div>
-        {failure === undefined ? null : (
-          <p className="absolute inset-0 grid place-items-center bg-kumo-recessed p-6 text-center text-sm text-kumo-subtle">
-            Não foi possível desenhar o mapa: {failure}. As tabelas ao lado têm os mesmos dados.
-          </p>
-        )}
-      </div>
-      <div className="grid gap-1 border-t border-kumo-line bg-kumo-elevated px-4 py-3 text-sm text-kumo-subtle">
-        {legend}
-        {/* Always here, and empty until a mark is pressed, so that what it then says is announced. */}
-        <p role="status" className="min-h-5 font-medium text-kumo-default">
-          {said}
+    <div className="absolute inset-0 overflow-hidden bg-[light-dark(#bfd6e2,#16242d)]">
+      <canvas
+        ref={canvas}
+        aria-label="Mapa de Portugal em relevo. Arraste para mover, use a roda ou dois dedos para aproximar; com o mapa selecionado, as setas e as teclas + e − fazem o mesmo."
+        tabIndex={0}
+        className="absolute inset-0 block size-full cursor-grab touch-none -outline-offset-4 active:cursor-grabbing"
+      />
+      {map === undefined && failure === undefined ? (
+        <p role="status" className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">
+          A desenhar o mapa…
         </p>
+      ) : null}
+      <div ref={overlay} className="pointer-events-none absolute inset-0 overflow-hidden">
+        {marks.map((mark) => (
+          <button
+            key={mark.id}
+            type="button"
+            tabIndex={-1}
+            aria-label={`${mark.name}: ${mark.value}`}
+            onClick={() => props.onChoose(mark.id === chosen ? undefined : mark.id)}
+            // A mark smaller than a fingertip still takes a fingertip: its hit area reaches past what is drawn.
+            className={cn(
+              "pointer-events-auto absolute top-0 left-0 -translate-1/2 cursor-pointer whitespace-nowrap before:absolute before:top-1/2 before:left-1/2 before:size-full before:min-h-8 before:min-w-8 before:-translate-1/2",
+              mark.id === chosen && "z-10 rounded-lg outline-3 outline-offset-2 outline-primary",
+            )}
+            style={{ visibility: "hidden" }}
+          >
+            {mark.node}
+          </button>
+        ))}
       </div>
-    </section>
+      {failure === undefined ? null : (
+        <p role="alert" className="absolute inset-0 grid place-items-center bg-muted p-6 text-center text-sm text-muted-foreground">
+          Não foi possível desenhar o mapa: {failure}. O botão «Lista» tem os mesmos dados.
+        </p>
+      )}
+    </div>
   );
 }
