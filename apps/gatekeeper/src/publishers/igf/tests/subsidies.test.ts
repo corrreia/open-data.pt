@@ -1,8 +1,8 @@
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import type { NormalizedRow, TransformContext } from "#/index";
+import { isOrganisation, namesPerson } from "#/recipients";
 import { odsRows, type OdsRow } from "../ods";
-import { isOrganisation, namesPerson } from "../recipients";
 import { SUBSIDIES_TRANSFORMER } from "../subsidies";
 
 const NUMBER = (value: string) => `<table:table-cell office:value-type="float" office:value="${value}" table:style-name="ce1"><text:p>shown</text:p></table:table-cell>`;

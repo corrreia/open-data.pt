@@ -1,7 +1,8 @@
 /**
- * Which recipients of IGF's lists are served. The lists name everyone who received public money, and in
- * some years half of the rows are people: small farmers, students, families given social support. IGF has
- * to publish them; nothing here needs them, so a person's row never leaves the Gatekeeper.
+ * Which receivers of public money are served, whether a body gave it to them or paid them under a contract.
+ * The official lists name people too: small farmers, students, families given social support, whoever is hired
+ * for a service. The publishers have to name them; nothing here needs them, so a person's row never leaves the
+ * Gatekeeper.
  *
  * The first digits of a Portuguese tax number say what its holder is:
  * 5 companies, associations and foundations; 6 public bodies; 71, 72, 77, 78 and 79 funds, entities with
@@ -26,9 +27,9 @@ const PERSON = new RegExp(
   "u",
 );
 
-/** Whether a purpose names the person helped by their role, as "utente Ana Lopes". A name with no such word before it is not seen. */
-export function namesPerson(purpose: string): boolean {
-  return PERSON.test(purpose);
+/** Whether what a subsidy or a contract is for names the person concerned by their role, as "utente Ana Lopes". A name with no such word before it is not seen. */
+export function namesPerson(text: string): boolean {
+  return PERSON.test(text);
 }
 
 /** Whether the holder of this tax number is an organisation. A foreign one (`E-…`) may be a person, and nothing in the list says which. */

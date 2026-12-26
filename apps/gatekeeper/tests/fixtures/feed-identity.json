@@ -275,6 +275,18 @@
     "resourceKey": "udata:udata:distribution:16ded979c0f3758a5a94cb5394e6524774ca4ba6aaf4e61960ab572458609628",
     "kind": "udata:distribution"
   },
+  "base-contracts-2024-feed": {
+    "resourceKey": "udata:udata:distribution:67d77bf41e740416c2babd82e80755f68ebc80b4565a1c577a82b08981e2fb94",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2025-feed": {
+    "resourceKey": "udata:udata:distribution:5dc155aff1e6b497557269d6622745e098b4b4f940a64deeb3443952b49a4c9a",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2026-feed": {
+    "resourceKey": "udata:udata:distribution:add3cf94b4d107631433bf1fb7b9905cba958dac31e9bd15774ca374c96a2df2",
+    "kind": "udata:distribution"
+  },
   "base-procurement-entities-feed": {
     "resourceKey": "udata:udata:distribution:71bce6bd87cabe6a53e0aea8bb3683f921fcf5a5c80e758ea297b0c922838bff",
     "kind": "udata:distribution"

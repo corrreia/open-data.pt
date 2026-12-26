@@ -276,6 +276,17 @@ input::placeholder {
   overflow-wrap: anywhere;
 }
 
+.contracts-total {
+  margin-block-start: 1.25rem;
+}
+/* A few objects run to thousands of words. */
+.contract-object {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+
 .entity {
   margin-block-start: 1.5rem;
 }

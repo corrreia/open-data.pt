@@ -1,6 +1,6 @@
 import { useDeferredValue, useState } from "react";
-import { matches, readGrantorRecipients, readGrantors, readHome, readRecipient, search } from "./data.ts";
-import { askedNif, type Kind, plain, SHORT_PREFIX, words, type YearAmounts } from "./format.ts";
+import { matches, readContracts, readGrantorRecipients, readGrantors, readHome, readLatestContracts, readRecipient, search } from "./data.ts";
+import { askedNif, CONTRACT_YEARS, type Contracts, contractList, type Kind, plain, SHORT_PREFIX, words, type YearAmounts } from "./format.ts";
 import { Link, setQuery, useQuery } from "./router.tsx";
 import { count, date, euros, KIND, KINDS, plural, readable, shortEuros } from "./text.ts";
 import { Figure, Figures, More, RecipientRow, Row, useReading, useTitle, Waiting, Years } from "./ui.tsx";
@@ -68,7 +68,7 @@ function Results({ query }: { query: string }) {
         <h2>Nada encontrado</h2>
         {partial}
         <p>
-          Experimente menos palavras ou o NIF. Quem recebeu como pessoa singular não aparece neste site: <Link href="/sobre">saiba porquê</Link>.
+          Experimente menos palavras ou o NIF. Quem recebeu ou ganhou contratos como pessoa singular não aparece neste site: <Link href="/sobre">saiba porquê</Link>.
         </p>
       </section>
     );
@@ -97,7 +97,7 @@ function Results({ query }: { query: string }) {
       )}
       {(recipients.length > 0 || cut) && (
         <section>
-          <h2>Quem recebe</h2>
+          <h2>Quem recebe apoios ou ganha contratos</h2>
           {partial}
           <More key={query} items={recipients} step={30}>
             {(shown) => (
@@ -219,15 +219,7 @@ export function RecipientPage({ nif }: { nif: string }) {
           </section>
         </>
       )}
-      {recipient.contracts && (
-        <section>
-          <h2>Contratos públicos</h2>
-          <p>
-            O Portal BASE conta {plural(recipient.contracts[0], "contrato público ganho", "contratos públicos ganhos")} por este NIF, com o valor inicial de{" "}
-            {euros(recipient.contracts[1])}. Um contrato paga um serviço ou uma compra: não é um apoio e não entra na soma dos apoios.
-          </p>
-        </section>
-      )}
+      <ContractsWon key={nif} nif={nif} counted={recipient.contracts} />
       {rows.length > 0 && (
         <section>
           <h2>Cada apoio</h2>
@@ -249,6 +241,78 @@ export function RecipientPage({ nif }: { nif: string }) {
         </section>
       )}
       <Correction nif={nif} name={name} subsidised={rows.length > 0 || recipient.guarantees !== undefined} />
+    </>
+  );
+}
+
+function ContractsWon({ nif, counted }: { nif: string; counted: Contracts | undefined }) {
+  const [chosen, setChosen] = useState<number>();
+  const latest = useReading(`latest contracts ${nif}`, () => readLatestContracts(nif));
+  const year = chosen ?? (latest.state === "read" ? latest.content?.year : undefined);
+  if (!counted && year === undefined) return null;
+  return (
+    <section>
+      <h2>Contratos públicos</h2>
+      {counted && (
+        <p>
+          O Portal BASE conta {plural(counted[0], "contrato público ganho", "contratos públicos ganhos")} por este NIF desde 2012, com o valor inicial de {euros(counted[1])}.
+        </p>
+      )}
+      <p>Um contrato paga um serviço, uma compra ou uma obra: não é um apoio e não entra na soma dos apoios.</p>
+      {latest.state !== "read" ? (
+        <Waiting reading={latest} />
+      ) : year === undefined ? (
+        <p className="quiet">Nenhum de {CONTRACT_YEARS.at(-1)} em diante. Os anos anteriores ainda não estão aqui um a um.</p>
+      ) : (
+        <>
+          <div className="tabs" role="group" aria-label="Ano dos contratos">
+            {CONTRACT_YEARS.map((candidate) => (
+              <button key={candidate} type="button" aria-pressed={candidate === year} onClick={() => setChosen(candidate)}>
+                {candidate}
+              </button>
+            ))}
+          </div>
+          <ContractsOfYear nif={nif} year={year} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function ContractsOfYear({ nif, year }: { nif: string; year: number }) {
+  const reading = useReading(`contracts ${nif} ${year}`, () => readContracts(nif, year));
+  if (reading.state !== "read") return <Waiting reading={reading} />;
+  const contracts = reading.content;
+  if (contracts.length === 0) return <p className="quiet">Nenhum contrato na lista de {year}.</p>;
+  const shared = contracts.filter((contract) => contract.winners > 1).length;
+  return (
+    <>
+      <p className="contracts-total">
+        <strong>{euros(contracts.reduce((sum, contract) => sum + (contract.price ?? 0), 0))}</strong> em {plural(contracts.length, "contrato", "contratos")} na lista de {year}.
+        {shared > 0 && ` ${shared === 1 ? "Um foi ganho" : `${count(shared)} foram ganhos`} em conjunto com outros e conta aqui pelo valor inteiro.`}
+      </p>
+      <More key={year} items={contracts} step={20}>
+        {(shown) => (
+          <ol className="subsidies">
+            {shown.map((contract) => (
+              <li key={contract.contractId}>
+                <p className="subsidy-amount">{contract.price === null ? "Sem preço indicado" : euros(contract.price)}</p>
+                <p className="subsidy-purpose contract-object">{contract.object ?? "Sem objeto indicado"}</p>
+                <p className="quiet">
+                  {contract.buyer === null ? "Comprador não indicado" : readable(contract.buyer)}
+                  {contract.buyers > 1 && ` e mais ${contract.buyers - 1}`} · {contract.signedDate === null ? "sem data de assinatura" : `assinado a ${date(contract.signedDate)}`}
+                  {contract.procedure !== null && ` · ${contract.procedure}`}
+                  {contract.winners > 1 && ` · ganho em conjunto por ${count(contract.winners)}`} ·{" "}
+                  <a href={`https://www.base.gov.pt/Base4/pt/detalhe/?type=contratos&id=${contract.contractId}`}>ver no Portal BASE</a>
+                </p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </More>
+      <p className="quiet">
+        O valor é o acordado na assinatura, não o que foi pago no fim. Fonte: <a href={`https://open-data.pt/pt/product/?slug=${contractList(year)}`}>lista de {year}</a>, IMPIC.
+      </p>
     </>
   );
 }
@@ -351,15 +415,19 @@ export function AboutPage() {
         dados.gov.pt. O open-data.pt lê essas listas e este site é feito só com o que o open-data.pt serve: a página de cada organização é pedida no momento em que a abre, e a
         pesquisa e os totais são refeitos quando o site é publicado.
       </p>
+      <p>
+        Os contratos vêm do Portal BASE. O IMPIC publica-os no dados.gov.pt, um ficheiro por ano. Aqui estão um a um de {CONTRACT_YEARS.at(-1)} em diante; dos anos anteriores só se
+        mostra a contagem e o valor total de cada organização.
+      </p>
       <h2>O que não está aqui</h2>
       <ul>
         <li>
-          <strong>Pessoas singulares.</strong> As listas oficiais trazem o nome e o NIF de agricultores, estudantes e famílias apoiadas. Essas linhas não são guardadas nem
-          mostradas. A finalidade de um apoio é texto livre de quem o deu: retiramos as que reconhecemos que nomeiam a pessoa ajudada, mas alguma pode escapar. Se vir uma, peça a
-          correção.
+          <strong>Pessoas singulares.</strong> As listas oficiais trazem o nome de agricultores, estudantes e famílias apoiadas, e de quem ganhou contratos em nome próprio. Essas
+          linhas não são guardadas nem mostradas. A finalidade de um apoio e o objeto de um contrato são texto livre: retiramos os que reconhecemos que nomeiam a pessoa em causa,
+          mas algum pode escapar. Se vir uma, peça a correção.
         </li>
         <li>
-          <strong>Entidades estrangeiras.</strong> A lista não as distingue das pessoas estrangeiras, por isso ficam todas de fora.
+          <strong>Entidades estrangeiras.</strong> As listas não as distinguem das pessoas, por isso ficam de fora as que não têm NIF português.
         </li>
         <li>
           <strong>Dinheiro entre entidades públicas.</strong> A IGF não o publica nestas listas.
@@ -376,6 +444,7 @@ export function AboutPage() {
         <li>Um apoio pode ser dinheiro, a cedência de um pavilhão ou a isenção de uma taxa, avaliadas em euros por quem deu.</li>
         <li>O ano é o da lista. A decisão pode ser de anos antes.</li>
         <li>As garantias do Fundo de Contragarantia Mútuo não são dinheiro entregue e não entram nas somas.</li>
+        <li>O valor de um contrato é o acordado na assinatura. Um contrato ganho em conjunto aparece com o valor inteiro em cada vencedor.</li>
         <li>A IGF publica o que cada entidade declarou e não responde por erros ou omissões.</li>
         <li>O tipo de organização é deduzido do nome e pode falhar.</li>
       </ul>
@@ -387,6 +456,11 @@ export function AboutPage() {
           {home.content.sources.map((source) => (
             <li key={source.product}>
               <a href={`https://open-data.pt/pt/product/?slug=${source.product}`}>{source.product}</a>, {plural(source.rows, "linha", "linhas")}, {source.attribution}
+            </li>
+          ))}
+          {CONTRACT_YEARS.map((year) => (
+            <li key={year}>
+              <a href={`https://open-data.pt/pt/product/?slug=${contractList(year)}`}>{contractList(year)}</a>, IMPIC
             </li>
           ))}
         </ul>

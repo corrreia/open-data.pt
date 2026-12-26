@@ -13,6 +13,9 @@ Two ways, by what the question needs:
   list, `/records?idPrefix=<NIF>-`, and one for its public contracts. The lists' ids start with the recipient's tax
   number and the API keeps records in id order, so each answer reads one or two stored chunks out of about a hundred,
   and none of them counts against the API's stricter limit. Nothing about the organisation is kept here.
+- **Its contracts are asked for a year at a time.** `/records?idPrefix=<NIF>-` on `base-contracts-<year>`, from the
+  newest year back to the first that has any; the others are read when their year is chosen. The largest winner has 4,358
+  in a year, nine requests; 99.8% have fewer than 500, one request. `CONTRACT_YEARS` in `src/format.ts` names the years.
 - **Finding one, and what each body gave, is baked.** Searching by a word of a name and adding up by giver take the
   whole of the lists, a million rows that change once a year. `bake.ts` reads them before the build and writes about
   11,000 small JSON files (49 MB) under `public/data/`, which Vite copies into the build. They are not checked in.
@@ -33,8 +36,9 @@ the bake, and `VITE_OPEN_DATA_API` for the pages.
 
 - It states what a body reported, with the list it came from, and accuses nobody. No scores, no flags, no ranking of
   the associations that received the most.
-- No person is listed as a recipient: the API does not serve those rows (see [IGF](publishers/igf.md)). A purpose is
-  free text written by the giver and may still mention someone: the feed drops only those that name a
-  person after a role such as "utente" or "atleta".
-- Guarantees are never added to money given, and contracts won are shown apart from subsidies.
+- No person is listed as a recipient: the API does not serve those rows (see [IGF](publishers/igf.md) and [IMPIC](publishers/impic.md)). A purpose is
+  free text written by the giver, and so is what a contract is for; either may still mention someone: the feeds drop
+  only those that name a person after a role such as "utente" or "atleta".
+- Guarantees are never added to money given, and contracts won are shown apart from subsidies. The search lists whoever
+  only won contracts, from IMPIC's register, after those given money.
 - What is deduced, such as the kind of organisation, says so. Every page offers a way to ask for a correction.
