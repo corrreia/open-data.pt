@@ -1,82 +1,47 @@
-/* weather.open-data.pt: shadcn/ui's tokens on Tailwind, a cool neutral scale and one blue. */
+/* The page that lies on the glass: white ink on whatever the world is showing, and panes of thicker glass where something is pressed. */
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Each token is written once for light and dark; the page's color-scheme picks, and the reader can set it. */
 :root {
-  color-scheme: light dark;
-  --background: light-dark(oklch(0.972 0.005 245), oklch(0.17 0.014 250));
-  --foreground: light-dark(oklch(0.2 0.02 250), oklch(0.96 0.005 245));
-  --card: light-dark(#ffffff, oklch(0.215 0.016 250));
-  --popover: light-dark(#ffffff, oklch(0.215 0.016 250));
-  --primary: light-dark(oklch(0.48 0.14 250), oklch(0.77 0.11 240));
-  --primary-foreground: light-dark(#ffffff, oklch(0.18 0.03 250));
-  --secondary: light-dark(oklch(0.94 0.01 245), oklch(0.29 0.018 250));
-  --muted: light-dark(oklch(0.94 0.008 245), oklch(0.275 0.017 250));
-  --muted-foreground: light-dark(oklch(0.47 0.02 250), oklch(0.74 0.015 245));
-  --accent: light-dark(oklch(0.95 0.012 245), oklch(0.3 0.02 250));
-  --border: light-dark(oklch(0.9 0.008 245), oklch(0.32 0.018 250));
-  --ring: light-dark(oklch(0.55 0.15 250), oklch(0.77 0.11 240));
-  --good: light-dark(#1b7a4f, #4fc98a);
-  --caution: light-dark(#a85400, #f0a25a);
-  --bad: light-dark(#b3261e, #f08a80);
-  /* What charts are drawn in: warm for highs, blue for lows and for rain. */
-  --chart-warm: light-dark(#d4551f, #e2703a);
-  --chart-cool: light-dark(#2a78c4, #4a90d9);
-  /* The weather glyphs. */
-  --cloud: light-dark(#a9bccb, #dbe6ef);
-  --cloud-back: light-dark(#8499ab, #9fb1c0);
-  --sun: #f7b71d;
-  --moon: light-dark(#7f8fc4, #d9dff5);
-  --drop: light-dark(#2378c9, #6db3f2);
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-
-:root[data-theme="dark"] {
   color-scheme: dark;
+  --good: #7fe0ac;
+  --caution: #ffc27a;
+  --bad: #ffa198;
+  /* What charts are drawn in: warm for highs, light blue for lows and for rain. */
+  --chart-warm: #ff9a5c;
+  --chart-cool: #7cc4ff;
+  /* The weather glyphs. */
+  --cloud: #f2f7fb;
+  --cloud-back: #b9c9d6;
+  --sun: #ffd049;
+  --moon: #e6ebff;
+  --drop: #8fd0ff;
 }
 
 @theme inline {
   --font-sans: "Archivo Variable", "Helvetica Neue", Arial, system-ui, sans-serif;
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--foreground);
-  --color-border: var(--border);
-  --color-ring: var(--ring);
+  --color-deep: #0a1420;
+  --color-ember: #ffb27a;
   --color-good: var(--good);
   --color-caution: var(--caution);
   --color-bad: var(--bad);
+  /* White has to be read over snow and over a cloud in the sun. */
+  --text-shadow-sky: 0 1px 2px rgb(4 14 34 / 0.45), 0 0 18px rgb(4 14 34 / 0.5);
 }
 
 @layer base {
-  * {
-    border-color: var(--border);
-  }
-
   html {
-    background: var(--background);
+    /* What there is before the world is drawn, and instead of it where it cannot be. */
+    background: linear-gradient(#0b1a33, #2b4a72 62%, #6f8fa8 78%, #1c2f3a 79%) fixed #14263c;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
   }
 
   body {
     min-height: 100dvh;
     font-family: var(--font-sans);
-    color: var(--foreground);
+    color: #fff;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -93,7 +58,7 @@
 
 /* One focus indicator for everything a keyboard reaches: outside the layers, so it wins over outline-none. */
 :focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 3px solid #fff;
   outline-offset: 2px;
 }
 
@@ -101,6 +66,16 @@
 main:focus-visible,
 [cmdk-input]:focus-visible {
   outline: none;
+}
+
+/* Thicker glass: it catches light along its upper edge and blurs what is behind it. */
+@utility pane {
+  background: rgb(16 32 54 / 0.42);
+  backdrop-filter: blur(14px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.38),
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    0 6px 24px rgb(2 10 26 / 0.22);
 }
 
 @utility scrollbar-none {
@@ -114,14 +89,4 @@ main:focus-visible,
 .glyph {
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-@keyframes drift {
-  from {
-    transform: translateX(-4%);
-  }
-
-  to {
-    transform: translateX(8%);
-  }
 }

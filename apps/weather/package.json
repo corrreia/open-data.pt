@@ -2,7 +2,7 @@
   "name": "@open-data-pt/weather",
   "private": true,
   "type": "module",
-  "description": "weather.open-data.pt: Portugal in three dimensions, drawn and fed only from what open-data.pt serves.",
+  "description": "tempo.open-data.pt and weather.open-data.pt: Portugal in three dimensions, drawn and fed only from what open-data.pt serves.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

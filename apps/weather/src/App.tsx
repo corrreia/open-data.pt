@@ -1,172 +1,312 @@
-import { CloudSunIcon, HouseIcon, MapIcon, MonitorIcon, MoonIcon, SearchIcon, SunIcon, TriangleAlertIcon, WavesIcon, ActivityIcon, type LucideIcon } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { ChevronDownIcon, LocateFixedIcon, LoaderCircleIcon, SearchIcon, SparklesIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Depth, LEVELS } from "./components/Depth.tsx";
 import { PlaceSearch } from "./components/PlaceSearch.tsx";
-import { Pending } from "./components/ui.tsx";
+import { type Pretence, Pretend } from "./components/Pretend.tsx";
 import { Button } from "./components/ui/button.tsx";
+import { type Here, useHere } from "./here.ts";
+import { Land } from "./levels/Land.tsx";
+import { MapLevel } from "./levels/Map.tsx";
+import { Sea } from "./levels/Sea.tsx";
+import { Sky } from "./levels/Sky.tsx";
+import { Under } from "./levels/Under.tsx";
 import { cn } from "./lib/cn.ts";
-import { go, Link, usePath } from "./lib/router.tsx";
+import { locate } from "./lib/locate.ts";
+import { go, usePath } from "./lib/router.tsx";
 import { load, save } from "./lib/store.ts";
-import { setTheme, type Theme, useTheme } from "./lib/theme.ts";
-import { Earth } from "./pages/Earth.tsx";
-import { Sea } from "./pages/Sea.tsx";
-import { Today } from "./pages/Today.tsx";
-import { Warnings } from "./pages/Warnings.tsx";
 import { FIRST_PLACE, type Place, PLACES } from "./places.ts";
-
-// The map brings three.js with it, most of what the site weighs: nothing else waits for it.
-const MapPage = lazy(async () => ({ default: (await import("./pages/MapPage.tsx")).MapPage }));
-
-/** The site's pages: few enough to stand in a row under a thumb. */
-const PAGES: { path: string; name: string; Icon: LucideIcon }[] = [
-  { path: "/", name: "Tempo", Icon: HouseIcon },
-  { path: "/mapa", name: "Mapa", Icon: MapIcon },
-  { path: "/avisos", name: "Avisos", Icon: TriangleAlertIcon },
-  { path: "/mar", name: "Mar", Icon: WavesIcon },
-  { path: "/sismos", name: "Sismos", Icon: ActivityIcon },
-];
+import { sunPosition, sunTimes } from "./sun.ts";
+import { setSound, thunder } from "./world/sound.ts";
+import { Stage, useWorld } from "./world/Stage.tsx";
 
 const placeNamed = (slug: string | null | undefined): Place | undefined => PLACES.find((place) => place.slug === slug);
+/** How long the eye waits in orbit for the reader's answer before it comes down on Lisbon anyway. */
+const PATIENCE_MS = 6000;
 
-const THEMES: { theme: Theme; name: string; Icon: LucideIcon }[] = [
-  { theme: "system", name: "igual ao do dispositivo", Icon: MonitorIcon },
-  { theme: "light", name: "claro", Icon: SunIcon },
-  { theme: "dark", name: "escuro", Icon: MoonIcon },
-];
+/** Follows the page down: the world is told how deep it is, and the light in the navigation slides along. */
+function useDepth(mapped: boolean, sections: React.RefObject<(HTMLElement | null)[]>, light: React.RefObject<HTMLSpanElement | null>): number {
+  const world = useWorld();
+  const [level, setLevel] = useState(0);
+  useEffect(() => {
+    const read = (): void => {
+      if (mapped) {
+        if (light.current !== null) {
+          delete light.current.dataset["live"];
+          light.current.style.transform = "translateX(0%)";
+        }
+        return;
+      }
+      const height = window.innerHeight;
+      const deep = sections.current.slice(1).reduce((sum, section) => {
+        const top = section?.getBoundingClientRect().top ?? height;
+        return sum + Math.max(0, Math.min(1, (height - top) / (height * 0.86)));
+      }, 0);
+      setLevel(deep);
+      world?.setLevel(deep);
+      if (light.current !== null) light.current.style.transform = `translateX(${(1 + deep) * 100}%)`;
+    };
+    read();
+    // Once the light has travelled from the map it keeps to the finger.
+    const timer = setTimeout(() => {
+      if (!mapped) light.current?.setAttribute("data-live", "");
+    }, 600);
+    window.addEventListener("scroll", read, { passive: true });
+    window.addEventListener("resize", read);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("scroll", read);
+      window.removeEventListener("resize", read);
+    };
+  }, [world, mapped, sections, light]);
+  return level;
+}
 
-/** Goes round the three themes. */
-function ThemeButton() {
-  const theme = useTheme();
-  const at = THEMES.findIndex((each) => each.theme === theme);
-  const now = THEMES[at] ?? { name: "", Icon: MonitorIcon };
-  const next = THEMES[(at + 1) % THEMES.length];
+function Descent(props: {
+  here: Here;
+  pretence: Pretence | undefined;
+  hint: string | undefined;
+  moment: Date | undefined;
+  onMoment: (moment: Date | undefined) => void;
+  onReal: () => void;
+  sections: React.RefObject<(HTMLElement | null)[]>;
+}) {
+  const { here, sections } = props;
   return (
-    <Button variant="ghost" size="icon" aria-label={`Tema ${now.name}. Mudar para ${next?.name}`} title={`Tema ${now.name}`} onClick={() => setTheme(next?.theme ?? "system")}>
-      <now.Icon />
-    </Button>
+    <main id="conteudo" tabIndex={-1} className="relative z-10 overflow-x-clip outline-none">
+      <div ref={(element) => void (sections.current[0] = element)}>
+        <Sky here={here} moment={props.moment} onMoment={props.onMoment} pretence={props.pretence} onReal={props.onReal} hint={props.hint} />
+      </div>
+      {/* Air between the sky and the land, to fall through. */}
+      <div aria-hidden="true" className="h-[30svh]" />
+      <section aria-label="Terra" ref={(element) => void (sections.current[1] = element)}>
+        <Land here={here} />
+      </section>
+      <section aria-label="Mar" ref={(element) => void (sections.current[2] = element)}>
+        <Sea here={here} />
+      </section>
+      <section aria-label="Subsolo" ref={(element) => void (sections.current[3] = element)}>
+        <Under />
+        <footer className="mx-auto grid max-w-6xl gap-2 px-5 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] text-sm text-white/75 sm:px-8 [&_a]:font-semibold [&_a]:text-white [&_a]:underline [&_a]:underline-offset-4">
+          <p className="max-w-[70ch]">
+            Dados do Instituto Português do Mar e da Atmosfera, lidos em <a href="https://open-data.pt/pt/">open-data.pt</a>. O céu desenhado é uma interpretação desses dados. Este
+            site não é do IPMA: para decisões que dependam do tempo, consulte <a href="https://www.ipma.pt/">ipma.pt</a>.
+          </p>
+          <p>
+            <a href="/credits/">Fontes e créditos</a>
+          </p>
+        </footer>
+      </section>
+    </main>
   );
 }
 
-function Nav(props: { here: string; className: string; item: string; active: string }) {
+function Site() {
+  const path = usePath();
+  const world = useWorld();
+  const [first, second] = path.split("/").filter((part) => part !== "");
+  const mapped = first === "mapa";
+  const linked = first === "local" ? placeNamed(second) : undefined;
+  const [kept, setKept] = useState(() => placeNamed(load("place")));
+  const place = linked ?? kept ?? FIRST_PLACE;
+  const here = useHere(place);
+
+  const [searching, setSearching] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [pretence, setPretence] = useState<Pretence>();
+  const [moment, setMoment] = useState<Date>();
+  const [sound, setLoud] = useState(false);
+  /** Whether the reader is still being asked where they are. */
+  const [asking, setAsking] = useState(false);
+  const [hint, setHint] = useState<string>();
+
+  const sections = useRef<(HTMLElement | null)[]>([]);
+  const light = useRef<HTMLSpanElement>(null);
+  const level = useDepth(mapped, sections, light);
+
+  const settle = useCallback((chosen: Place, located: boolean): void => {
+    save("place", chosen.slug);
+    save("located", located ? "yes" : undefined);
+    setKept(chosen);
+    setHint(undefined);
+    setMoment(undefined);
+    if (window.location.pathname.startsWith("/local/")) go(`/local/${chosen.slug}`);
+  }, []);
+
+  // Asked at once, as the page opens: by whoever has never said where they are, and by whoever last said "here", who may have moved.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    if (linked !== undefined || (kept !== undefined && load("located") === null)) return;
+    setAsking(true);
+    const timer = setTimeout(() => setAsking(false), PATIENCE_MS);
+    locate()
+      .then(
+        (found) => settle(found, true),
+        () => {
+          if (kept === undefined) setHint("Sem a sua localização, começamos por Lisboa. Toque no nome para escolher outro concelho.");
+        },
+      )
+      .finally(() => {
+        clearTimeout(timer);
+        setAsking(false);
+      });
+  }, [linked, kept, settle]);
+
+  const waiting = asking && kept === undefined;
+  useEffect(() => {
+    if (!waiting && !mapped) world?.arrive();
+  }, [world, waiting, mapped]);
+  useEffect(() => world?.setPlace(place), [world, place]);
+  const wasMapped = useRef(mapped);
+  useEffect(() => {
+    if (mapped || wasMapped.current) world?.setMapped(mapped);
+    wasMapped.current = mapped;
+  }, [world, mapped]);
+  useEffect(() => {
+    if (world === undefined) return;
+    world.onStrike = thunder;
+  }, [world]);
+
+  useEffect(() => {
+    document.title = mapped ? "Mapa · Tempo em Portugal" : `Tempo em ${place.name}`;
+  }, [mapped, place]);
+
+  const dive = useCallback((to: number, smooth: boolean): void => {
+    const section = sections.current[to];
+    if (section === null || section === undefined) return;
+    // The land starts under a stretch of air, which is where its level is reached.
+    const top = to === 0 ? 0 : section.getBoundingClientRect().top + window.scrollY - (to === 1 ? 20 : 0);
+    window.scrollTo({ top, behavior: smooth && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
+  }, []);
+
+  // An address says how deep to start. What fills the levels arrives later and pushes them down, so the page holds on to its level for a while.
+  const target = LEVELS.findIndex((each) => each.path === `/${first ?? ""}`);
+  const [holding, setHolding] = useState(target > 0);
+  useLayoutEffect(() => {
+    if (mapped || target <= 0 || !holding) return;
+    dive(target, false);
+    const watch = new ResizeObserver(() => dive(target, false));
+    for (const section of sections.current) if (section !== null) watch.observe(section);
+    const release = (): void => setHolding(false);
+    for (const touch of ["wheel", "touchstart", "keydown", "pointerdown"] as const) window.addEventListener(touch, release, { once: true, passive: true });
+    return () => {
+      watch.disconnect();
+      for (const touch of ["wheel", "touchstart", "keydown", "pointerdown"] as const) window.removeEventListener(touch, release);
+    };
+  }, [mapped, target, holding, dive]);
+
+  const descend = (to: number): void => {
+    setHolding(false);
+    if (mapped || first === "local") {
+      go(linked === undefined ? "/" : `/local/${place.slug}`);
+      requestAnimationFrame(() => dive(to, !mapped));
+    } else dive(to, true);
+  };
+
+  const pretend = (chosen: Pretence | undefined): void => {
+    setPretence(chosen);
+    if (chosen === undefined) return setMoment(undefined);
+    // Sunshine at night would be a poor show: it is moved to the last good light of the day.
+    if (chosen.sunny && sunPosition(here.now, place.longitude, place.latitude).elevation < 6) {
+      setMoment(new Date(sunTimes(here.now, place.longitude, place.latitude).set.getTime() - 100 * 60_000));
+    }
+    setPlaying(false);
+    dive(0, true);
+  };
+
   return (
-    <nav aria-label="Páginas" className={props.className}>
-      {PAGES.map(({ path, name, Icon }) => (
-        <Link
-          key={path}
-          href={path}
-          aria-current={path === props.here ? "page" : undefined}
-          className={cn("-outline-offset-2 transition-colors", props.item, path === props.here ? props.active : "text-muted-foreground hover:text-foreground")}
-        >
-          <Icon aria-hidden="true" />
-          {name}
-        </Link>
-      ))}
-    </nav>
+    <>
+      <a
+        href="#conteudo"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-900"
+      >
+        Saltar para o conteúdo
+      </a>
+      <header className="fixed inset-x-0 top-0 z-30 grid gap-2 px-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-5">
+        <div className="flex items-center gap-2">
+          <Button className="mr-auto min-w-0 shrink pr-3 text-base" onClick={() => setSearching(true)}>
+            {asking ? <LoaderCircleIcon aria-label="À procura de onde está" className="animate-spin" /> : null}
+            <span className="truncate">{waiting ? "Onde está?" : place.name}</span>
+            <ChevronDownIcon />
+            <span className="sr-only">, mudar de concelho</span>
+          </Button>
+          <Button
+            size="icon"
+            aria-label="Usar a minha localização"
+            title="Usar a minha localização"
+            onClick={() => {
+              setAsking(true);
+              locate()
+                .then(
+                  (found) => settle(found, true),
+                  (error: Error) => setHint(error.message),
+                )
+                .finally(() => setAsking(false));
+            }}
+          >
+            <LocateFixedIcon />
+          </Button>
+          <Button size="icon" className="max-sm:hidden" aria-label="Procurar um concelho" title="Procurar um concelho" onClick={() => setSearching(true)}>
+            <SearchIcon />
+          </Button>
+          <Button
+            size="icon"
+            aria-pressed={sound}
+            aria-label={sound ? "Desligar o som" : "Ligar o som"}
+            title={sound ? "Desligar o som" : "Ligar o som"}
+            onClick={() => {
+              setSound(!sound);
+              setLoud(!sound);
+            }}
+          >
+            {sound ? <Volume2Icon /> : <VolumeXIcon />}
+          </Button>
+          {mapped ? null : (
+            <Button
+              size="icon"
+              aria-expanded={playing}
+              aria-label="Brincar com o tempo"
+              title="Brincar com o tempo"
+              className={cn(playing && "bg-white text-slate-900 hover:bg-white")}
+              onClick={() => setPlaying(!playing)}
+            >
+              <SparklesIcon />
+            </Button>
+          )}
+        </div>
+        {playing && !mapped ? (
+          <div className="animate-in justify-self-end duration-200 fade-in-0 slide-in-from-top-2 max-sm:w-full">
+            <Pretend chosen={pretence} onChoose={pretend} />
+          </div>
+        ) : null}
+      </header>
+
+      {mapped ? (
+        <MapLevel layer={second} place={place} />
+      ) : (
+        <Descent here={here} pretence={pretence} hint={hint} moment={moment} onMoment={setMoment} onReal={() => pretend(undefined)} sections={sections} />
+      )}
+      <Depth mapped={mapped} level={level} light={light} onLevel={descend} />
+
+      <PlaceSearch
+        open={searching}
+        onOpenChange={setSearching}
+        onChoose={(chosen, located) => {
+          settle(chosen, located);
+          if (mapped) go("/");
+          window.scrollTo({ top: 0 });
+        }}
+      />
+    </>
   );
 }
 
 export function App() {
-  const path = usePath();
-  const [first, second] = path.split("/").filter((part) => part !== "");
-  const linked = first === "local" ? placeNamed(second) : undefined;
-  const [kept, setKept] = useState(() => placeNamed(load("place")));
-  const place = linked ?? kept ?? FIRST_PLACE;
-  const here = PAGES.find((page) => page.path === `/${first ?? ""}`)?.path ?? "/";
-  const onMap = here === "/mapa";
-  const [searching, setSearching] = useState(false);
-  // Once opened the map stays, out of sight, so that coming back to it is immediate.
-  const [mapped, setMapped] = useState(onMap);
-  if (onMap && !mapped) setMapped(true);
-  const main = useRef<HTMLElement>(null);
-  const opened = useRef(path);
-
-  useEffect(() => {
-    const name = PAGES.find((page) => page.path === here)?.name;
-    document.title = here === "/" ? `Tempo em ${place.name}` : `${name} · Tempo em Portugal`;
-  }, [here, place]);
-
-  useEffect(() => {
-    // Whoever is reading by ear or by key starts at the new page's top; the first page is already there.
-    if (opened.current !== path) main.current?.focus({ preventScroll: true });
-    opened.current = path;
-  }, [path]);
-
-  const choose = (chosen: Place): void => {
-    save("place", chosen.slug);
-    setKept(chosen);
-    go(`/local/${chosen.slug}`);
-    window.scrollTo({ top: 0 });
-  };
-  const search = (): void => setSearching(true);
-
+  const mapped = usePath().startsWith("/mapa");
   return (
-    <div className="flex min-h-dvh flex-col">
-      <a
-        href="#conteudo"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:font-medium"
-      >
-        Saltar para o conteúdo
-      </a>
-
-      <header className="sticky top-0 z-30 border-b bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-lg">
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2 font-bold tracking-tight [font-stretch:112%]">
-            <CloudSunIcon aria-hidden="true" className="size-5 text-primary" />
-            <span className="max-[22rem]:sr-only">Tempo em Portugal</span>
-          </Link>
-          <Nav
-            here={here}
-
-            className="ml-6 hidden gap-1 lg:flex"
-            item="flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium [&_svg]:size-4"
-            active="bg-secondary text-foreground"
-          />
-          <div className="ml-auto flex items-center gap-1">
-            <Button variant="outline" size="sm" className="hidden text-muted-foreground lg:inline-flex" onClick={search}>
-              <SearchIcon /> Procurar um concelho
-            </Button>
-            <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Procurar um concelho" onClick={search}>
-              <SearchIcon />
-            </Button>
-            <ThemeButton />
-          </div>
-        </div>
-      </header>
-
-      <main id="conteudo" ref={main} tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
-        {here === "/" ? <Today key={place.code} place={place} chosen={linked !== undefined || kept !== undefined} onSearch={search} /> : null}
-        {mapped ? (
-          <Suspense fallback={onMap ? <Pending what="o mapa" className="h-[calc(100dvh-9rem)] rounded-none" /> : null}>
-            <MapPage shown={onMap} layer={onMap ? second : undefined} />
-          </Suspense>
-        ) : null}
-        {here === "/avisos" ? <Warnings place={place} /> : null}
-        {here === "/mar" ? <Sea place={place} /> : null}
-        {here === "/sismos" ? <Earth /> : null}
-      </main>
-
-      {onMap ? null : (
-        <footer className="border-t">
-          <div className="mx-auto flex w-full max-w-6xl flex-wrap justify-between gap-x-8 gap-y-2 px-4 py-6 text-sm text-muted-foreground sm:px-6 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2">
-            <p className="max-w-[70ch]">
-              Dados do Instituto Português do Mar e da Atmosfera, lidos em <a href="https://open-data.pt/pt/">open-data.pt</a>. Este site não é do IPMA: para decisões que dependam
-              do tempo, consulte <a href="https://www.ipma.pt/">ipma.pt</a>.
-            </p>
-            <a href="/credits/">Fontes e créditos</a>
-          </div>
-        </footer>
-      )}
-
-      {/* The bar stands over the page's end, and this keeps the end clear of it. */}
-      <div aria-hidden="true" className="h-[calc(4rem+env(safe-area-inset-bottom))] shrink-0 lg:hidden" />
-      <Nav
-        here={here}
-
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
-        item="flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium [&_svg]:size-5"
-        active="text-primary"
-      />
-
-      <PlaceSearch open={searching} onOpenChange={setSearching} onChoose={choose} />
-    </div>
+    <Stage mapped={mapped}>
+      <Site />
+    </Stage>
   );
 }

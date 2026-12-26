@@ -3,29 +3,22 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark" />
     <meta
       name="description"
       content="O tempo em cada concelho de Portugal com os dados do IPMA: previsão, avisos, observações, mar, índice UV, perigo de incêndio, sismos e trovoada."
     />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f7fa" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1017" />
+    <meta name="theme-color" content="#0b1a33" />
     <title>Tempo em Portugal</title>
-    <script>
-      // Before the first paint, so a page someone set to dark never flashes white.
-      try {
-        const theme = localStorage.getItem("theme");
-        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
-      } catch {}
-    </script>
+    <link rel="canonical" href="https://tempo.open-data.pt/" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta property="og:title" content="Tempo em Portugal" />
     <meta property="og:description" content="O tempo em cada concelho de Portugal, com os dados do IPMA." />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://weather.open-data.pt/" />
-    <meta property="og:image" content="https://weather.open-data.pt/og.png" />
+    <meta property="og:url" content="https://tempo.open-data.pt/" />
+    <meta property="og:image" content="https://tempo.open-data.pt/og.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>

@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f3f5f4" />
-    <meta name="description" content="De onde vêm os dados de weather.open-data.pt, quem os publica e sob que licença." />
+    <meta name="theme-color" content="#0a1420" />
+    <meta name="description" content="De onde vêm os dados de tempo.open-data.pt, quem os publica e sob que licença." />
     <title>Fontes e créditos · Tempo em Portugal</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/credits.css" />
@@ -31,26 +31,31 @@
           aparece: não é radar nem previsão.
         </li>
         <li>
-          <b>Relevo.</b> Não existe um modelo de elevação em open-data.pt. A altura do terreno é interpolada entre os vértices geodésicos e os cumes principais da DGT, com a costa
-          ao nível do mar; os vales aparecem mais rasos do que são.
+          <b>Relevo.</b> Não existe um modelo de elevação em open-data.pt. A altura do continente é interpolada entre os vértices geodésicos e os cumes principais da DGT, com a
+          costa ao nível do mar, e está exagerada para se ver; os vales aparecem mais rasos do que são. As ilhas têm a costa verdadeira, mas as encostas são inventadas a partir da
+          posição e da altitude dos cumes principais, escritas à mão. O relevo de Espanha é inventado.
         </li>
+        <li>
+          <b>O céu, as nuvens e a chuva.</b> São uma interpretação, não uma fotografia: a quantidade de nuvens vem da previsão do IPMA e, de dia, da radiação medida na estação mais
+          próxima; a chuva vem do que essa estação mediu. A forma e o sítio de cada nuvem, de cada onda e de cada gota são inventados. As luzes das terras à noite são decorativas.
+        </li>
+        <li><b>Brincar com o tempo.</b> Mostra um tempo inventado, sempre marcado como simulação. Não é previsão.</li>
+        <li><b>Som.</b> A chuva, o vento e os trovões são feitos no seu aparelho. Não são gravações.</li>
         <li>
           <b>O tempo em cada concelho.</b> O IPMA prevê para menos locais do que há concelhos e tem estações em alguns. Cada concelho mostra a previsão e as leituras do local mais
           próximo, sempre com o nome e a distância. A frase que compara hoje com amanhã é escrita aqui a partir dessa previsão.
         </li>
         <li><b>Nascer e pôr do sol.</b> São calculados para a posição do concelho, sem contar com o relevo.</li>
-        <li><b>Ilhas.</b> No mapa os Açores e a Madeira aparecem planos: open-data.pt não tem altitudes para eles. A posição de cada concelho das ilhas foi escrita à mão.</li>
-        <li><b>Luz.</b> A posição do sol é calculada para a hora de Lisboa, sem dados externos.</li>
+        <li><b>Posição dos concelhos das ilhas.</b> Foi escrita à mão.</li>
+        <li><b>Sol e lua.</b> A posição dos dois é calculada para o sítio e a hora escolhidos, sem dados externos.</li>
+        <li><b>A sua localização.</b> Só é usada no seu aparelho, para escolher o concelho mais próximo, e não é enviada a ninguém.</li>
       </ul>
 
       <h2>Software</h2>
       <ul>
         <li><a href="https://threejs.org/">three.js</a>, licença MIT</li>
         <li><a href="https://github.com/mapbox/delaunator">Delaunator</a>, licença ISC</li>
-        <li>
-          <a href="https://ui.shadcn.com/">shadcn/ui</a>, <a href="https://www.radix-ui.com/">Radix</a>, <a href="https://github.com/pacocoursey/cmdk">cmdk</a> e
-          <a href="https://vaul.emilkowal.ski/">Vaul</a>, licença MIT
-        </li>
+        <li><a href="https://www.radix-ui.com/">Radix</a>, <a href="https://github.com/pacocoursey/cmdk">cmdk</a> e <a href="https://vaul.emilkowal.ski/">Vaul</a>, licença MIT</li>
         <li>Ícones <a href="https://lucide.dev/">Lucide</a>, licença ISC</li>
         <li>Tipo de letra <a href="https://github.com/Omnibus-Type/Archivo">Archivo</a>, licença SIL Open Font</li>
       </ul>

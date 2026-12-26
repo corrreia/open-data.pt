@@ -14,6 +14,7 @@ const clocks = (options: Intl.DateTimeFormatOptions) => {
 };
 const HOUR = clocks({ hour: "2-digit", minute: "2-digit" });
 const WHEN = clocks({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const MOMENT = clocks({ weekday: "long", hour: "2-digit", minute: "2-digit" });
 const NUMBER = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 1 });
 
 /** A calendar date as IPMA writes it, `2026-11-11`, as an instant in the middle of that day. */
@@ -37,6 +38,8 @@ export const format = {
   /** The hour, on the clock of the place at a longitude, or on Lisbon's. */
   hour: (time: string, longitude?: number): string => HOUR(longitude).format(new Date(time)),
   when: (time: string, longitude?: number): string => WHEN(longitude).format(new Date(time)),
+  /** A day of the week and the hour, to the half: "Domingo, 14:30". */
+  moment: (at: Date, longitude?: number): string => capital(MOMENT(longitude).format(new Date(Math.round(at.getTime() / 1_800_000) * 1_800_000))).replace("-feira", ""),
   number: (value: number): string => NUMBER.format(value),
   /** A value with its unit, held together on one line, or a dash when there is none. */
   measure: (value: number | null | undefined, unit: string): string => (value === null || value === undefined ? "–" : `${NUMBER.format(value)} ${unit}`),

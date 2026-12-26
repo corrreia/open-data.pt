@@ -21,8 +21,8 @@ import { Dot, From } from "../components/ui.tsx";
 import { datesFrom } from "../dates.ts";
 import { COMPASS, format, lisbonToday } from "../format.ts";
 import { fresh, MEASURES, type Measure } from "../measures.ts";
-import { felt, placeOf } from "../pages/Earth.tsx";
-import { coastOf } from "../pages/Sea.tsx";
+import { felt, placeOf } from "../levels/Under.tsx";
+import { coastOf } from "../levels/Sea.tsx";
 import { StationDay } from "../components/StationDay.tsx";
 import { distanceKm, PLACES } from "../places.ts";
 import { known } from "../regions.ts";
@@ -38,7 +38,7 @@ const DAY_MS = 86_400_000;
 /** Land no warning is for: pale enough for any level's colour to stand out on. */
 const CALM = 0xdfe6df;
 
-const CHIP = "flex items-center rounded-lg border border-black/15 bg-card/95 text-sm font-semibold text-foreground tabular-nums shadow-sm";
+const CHIP = "flex items-center rounded-xl bg-slate-950/60 text-sm font-bold text-white tabular-nums ring-1 ring-white/25";
 const ROUND = "grid h-7 min-w-7 place-items-center rounded-full border border-black/40 px-1.5 text-sm font-bold tabular-nums shadow-sm";
 
 /** What each colour of a layer stands for. */
@@ -250,7 +250,7 @@ const sea: Layer = {
             ),
             node: (
               <span className={`${CHIP} gap-1 px-2 py-0.5`}>
-                <From point={each.waveDirection} className="size-3.5 text-primary" />
+                <From point={each.waveDirection} className="size-3.5 text-sky-300" />
                 {format.measure(each.waveHeightMax, "m")}
               </span>
             ),
@@ -354,7 +354,7 @@ const quakes: Layer = {
                   {known(quake.depth) ? `, a ${format.number(quake.depth)} km de profundidade` : ""}.{felt(quake) ? " Sentido pela população." : ""}
                 </p>
               ),
-              node: <span className="block rounded-full border-2 border-[#b3261e] bg-[#b3261e]/20" style={{ width: size, height: size }} />,
+              node: <span className="block rounded-full border-2 border-[#ff6a4d] bg-[#ff6a4d]/25" style={{ width: size, height: size }} />,
             };
           }),
       }),

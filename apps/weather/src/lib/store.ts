@@ -1,6 +1,6 @@
 /** What the site remembers on the reader's own device. A browser that keeps nothing still gets a working page. */
 
-type Key = "place" | "theme";
+type Key = "place" | "located";
 
 export function load(key: Key): string | null {
   try {

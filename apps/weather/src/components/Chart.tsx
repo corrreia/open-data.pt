@@ -96,7 +96,7 @@ export function Chart(props: { series: readonly Series[]; bars?: boolean; unit: 
         {props.name}, de {props.time(first)} a {props.time(last)}
       </figcaption>
       {series.length < 2 ? null : (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/80">
           {series.map((each) => (
             <li key={each.name} className="flex items-center gap-1.5">
               <span aria-hidden="true" className="h-0.5 w-4 rounded-full" style={{ background: each.colour }} />
@@ -127,10 +127,10 @@ export function Chart(props: { series: readonly Series[]; bars?: boolean; unit: 
           style={{ height: HEIGHT }}
         >
           {width === 0 ? null : (
-            <svg width={width} height={HEIGHT} aria-hidden="true" className="block text-muted-foreground">
+            <svg width={width} height={HEIGHT} aria-hidden="true" className="block text-white/80">
               {ticks.map((tick) => (
                 <g key={tick}>
-                  <line x1={LEFT} x2={width - RIGHT} y1={y(tick)} y2={y(tick)} stroke="var(--border)" />
+                  <line x1={LEFT} x2={width - RIGHT} y1={y(tick)} y2={y(tick)} stroke="#fff" strokeOpacity="0.18" />
                   <text x={LEFT - 8} y={y(tick) + 4} textAnchor="end" className="fill-current text-xs tabular-nums">
                     {format.number(tick)}
                   </text>
@@ -166,7 +166,7 @@ export function Chart(props: { series: readonly Series[]; bars?: boolean; unit: 
                     <path d={`M${line}`} fill="none" stroke={each.colour} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
                     {[chosen ?? last].map((time) => {
                       const value = valueAt(each, time);
-                      return value === undefined ? null : <circle key={time} cx={x(time)} cy={y(value)} r="4.5" fill={each.colour} stroke="var(--card)" strokeWidth="2" />;
+                      return value === undefined ? null : <circle key={time} cx={x(time)} cy={y(value)} r="4.5" fill={each.colour} stroke="#0b1622" strokeWidth="2" />;
                     })}
                   </g>
                 );
@@ -176,10 +176,10 @@ export function Chart(props: { series: readonly Series[]; bars?: boolean; unit: 
           {chosen === undefined ? null : (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 z-10 grid gap-0.5 rounded-lg border bg-popover px-2.5 py-1.5 text-xs whitespace-nowrap shadow-md"
+              className="pointer-events-none absolute top-0 z-10 grid gap-0.5 rounded-xl bg-deep/90 px-2.5 py-1.5 text-xs whitespace-nowrap shadow-md"
               style={x(chosen) > width / 2 ? { right: width - x(chosen) + 10 } : { left: x(chosen) + 10 }}
             >
-              <span className="text-muted-foreground">{props.time(chosen)}</span>
+              <span className="text-white/80">{props.time(chosen)}</span>
               {series.map((each) => (
                 <span key={each.name} className="flex items-center gap-1.5 font-semibold tabular-nums">
                   <span className="size-2 rounded-full" style={{ background: each.colour }} />

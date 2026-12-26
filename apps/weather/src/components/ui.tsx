@@ -5,28 +5,27 @@ import { cn } from "../lib/cn.ts";
 import type { Read } from "../lib/data.ts";
 import { css } from "../scales.ts";
 import { Button } from "./ui/button.tsx";
-import { Skeleton } from "./ui/skeleton.tsx";
 
 /** What stands in for something still being read, in the height it will take, so nothing jumps when it comes. */
-export function Pending(props: { what: string; className?: string }) {
+function Pending(props: { what: string; className?: string }) {
   return (
     <div role="status">
       <span className="sr-only">A ler {props.what}…</span>
-      <Skeleton className={props.className ?? "h-40"} />
+      <div className={cn("animate-pulse rounded-2xl bg-white/10", props.className ?? "h-40")} />
     </div>
   );
 }
 
 export function Failed(props: { what: string; message: string; retry: () => void }) {
   return (
-    <div role="alert" className="grid justify-items-start gap-3 rounded-xl border border-bad/40 p-4">
+    <div role="alert" className="grid justify-items-start gap-3 rounded-2xl p-4">
       <p className="flex items-start gap-2 text-sm">
         <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-bad" />
         <span>
           <b className="font-semibold">Não foi possível ler {props.what}.</b> <span className="text-muted-foreground">{props.message}.</span>
         </span>
       </p>
-      <Button variant="outline" size="sm" onClick={props.retry}>
+      <Button variant="glass" size="sm" onClick={props.retry}>
         <RotateCwIcon /> Tentar de novo
       </Button>
     </div>
@@ -43,20 +42,7 @@ export function Loaded<Data>(props: { read: Read<Data>; what: string; height?: s
 
 /** Says there is nothing to show, and why. */
 export function Nothing(props: { children: ReactNode }) {
-  return <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">{props.children}</p>;
-}
-
-/** A page with its title and what it holds. */
-export function Page(props: { title: string; about: ReactNode; children: ReactNode }) {
-  return (
-    <div className="mx-auto grid w-full max-w-6xl gap-5 px-4 pt-6 pb-10 sm:px-6 lg:pt-10">
-      <header className="grid gap-1.5">
-        <h1 className="text-3xl font-bold tracking-tight">{props.title}</h1>
-        <p className="max-w-[62ch] text-muted-foreground">{props.about}</p>
-      </header>
-      {props.children}
-    </div>
-  );
+  return <p className="border-l-2 border-white/40 py-1 pl-3 text-sm text-white/80">{props.children}</p>;
 }
 
 /** A dot of a colour that stands for something, always beside the words that say what. */
