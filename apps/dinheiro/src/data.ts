@@ -1,5 +1,8 @@
 import {
   askedNif,
+  type Contract,
+  CONTRACT_YEARS,
+  contractList,
   type Grantor,
   type GrantorRecipients,
   grantorPath,
@@ -16,6 +19,7 @@ import {
   SHORT_PREFIX,
   words,
 } from "./format.ts";
+import { kindOf } from "./kind.ts";
 import { type Recipient, recipientOf } from "./recipient.ts";
 
 const read = new Map<string, Promise<unknown>>();
@@ -91,10 +95,39 @@ async function askRecipient(nif: string): Promise<Recipient | undefined> {
     ),
     records<ProcurementEntity>(PROCUREMENT, nif),
   ]);
-  return recipientOf(
+  const recipient = recipientOf(
     lists,
     entities.find((entity) => entity.nifEntidade === nif),
   );
+  if (recipient) return recipient;
+  // IMPIC's register is read once a month: a first contract may be newer than it.
+  const name = (await readLatestContracts(nif))?.contracts[0]?.winner;
+  return name === undefined ? undefined : { name, kind: kindOf(name), rows: [] };
+}
+
+const contracts = new Map<string, Promise<Contract[]>>();
+
+/** The contracts one organisation won in one year, the latest signed first; asked for when the year is opened. */
+export function readContracts(nif: string, year: number): Promise<Contract[]> {
+  const key = `${nif} ${year}`;
+  let reading = contracts.get(key);
+  if (!reading) {
+    reading = records<Contract>(contractList(year), `${nif}-`).then((rows) => rows.toSorted((a, b) => signed(b).localeCompare(signed(a)) || (b.price ?? 0) - (a.price ?? 0)));
+    reading.catch(() => contracts.delete(key));
+    contracts.set(key, reading);
+  }
+  return reading;
+}
+
+const signed = (contract: Contract): string => contract.signedDate ?? contract.publishedDate ?? "";
+
+/** The newest year with contracts, reading no further back than it takes. */
+export async function readLatestContracts(nif: string): Promise<{ year: number; contracts: Contract[] } | undefined> {
+  for (const year of CONTRACT_YEARS) {
+    const won = await readContracts(nif, year);
+    if (won.length > 0) return { year, contracts: won };
+  }
+  return undefined;
 }
 
 export interface Found {
@@ -125,7 +158,7 @@ export async function search(query: string): Promise<Found> {
     const amount = recipient?.rows.reduce((sum, row) => sum + row.amount, 0) ?? 0;
     return {
       grantors: grantors.filter((grantor) => grantor.nif === number),
-      recipients: recipient ? [[number, recipient.name, amount, recipient.rows.length, recipient.kind]] : [],
+      recipients: recipient ? [[number, recipient.name, amount, recipient.rows.length, recipient.kind, recipient.contracts]] : [],
       cut: false,
     };
   }

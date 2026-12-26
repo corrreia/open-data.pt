@@ -10,7 +10,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import { Compiler } from "./src/compile.ts";
-import { listYear, PROCUREMENT, type Source, type Subsidy } from "./src/format.ts";
+import { listYear, PROCUREMENT, type ProcurementEntity, type Source, type Subsidy } from "./src/format.ts";
 
 /** open-data.pt, or a kernel run with `pnpm dev` when `OPEN_DATA_API` names one. */
 const ORIGIN = process.env["OPEN_DATA_API"] ?? "https://open-data.pt";
@@ -42,9 +42,9 @@ const sourceOf = (product: Product): Source => ({
   updatedAt: product.updatedAt,
 });
 
-async function read(product: Product): Promise<Subsidy[]> {
-  // SAFETY: `/records/all` answers `{ data: [...] }`, and only lists of subsidies are read.
-  const { data } = (await (await answer(`${API}/${product.slug}/records/all`)).json()) as { data: Subsidy[] };
+async function read<Row>(product: Product): Promise<Row[]> {
+  // SAFETY: `/records/all` answers `{ data: [...] }`, and each caller names the product whose rows it reads.
+  const { data } = (await (await answer(`${API}/${product.slug}/records/all`)).json()) as { data: Row[] };
   if (data.length === 0) throw new Error(`${product.slug} has no rows yet`);
   console.log(`${product.slug}: ${data.length} rows`);
   return data;
@@ -59,11 +59,12 @@ if (missing.length > 0) throw new Error(`${ORIGIN} does not serve IGF's lists of
 const compiler = new Compiler();
 const sources: Source[] = [];
 for (const product of lists) {
-  compiler.addYear(listYear(product.slug) ?? 0, await read(product));
+  compiler.addYear(listYear(product.slug) ?? 0, await read<Subsidy>(product));
   sources.push(sourceOf(product));
 }
 const contracts = catalog.find((product) => product.slug === PROCUREMENT);
 if (!contracts) throw new Error(`${ORIGIN} does not serve ${PROCUREMENT}`);
+compiler.addRegister(await read<ProcurementEntity>(contracts));
 sources.push(sourceOf(contracts));
 
 const target = resolve(import.meta.dirname, "public/data");

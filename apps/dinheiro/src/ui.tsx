@@ -93,7 +93,11 @@ export function Row({ href, name, detail, amount }: { href: string; name: string
   );
 }
 
-export function RecipientRow({ summary: [nif, name, amount, subsidies], guarantees = false }: { summary: RecipientSummary; guarantees?: boolean | undefined }) {
+export function RecipientRow({ summary: [nif, name, amount, subsidies, , contracts], guarantees = false }: { summary: RecipientSummary; guarantees?: boolean | undefined }) {
+  // Who was given nothing is there for its contracts: its amount is theirs, and the line says so.
+  if (contracts && subsidies === 0) {
+    return <Row href={`/recebe/${nif}`} name={name} amount={contracts[1]} detail={`NIF ${nif} · em ${plural(contracts[0], "contrato", "contratos")}`} />;
+  }
   return (
     <Row
       href={`/recebe/${nif}`}

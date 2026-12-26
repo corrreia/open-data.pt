@@ -23,8 +23,11 @@ export interface Grantor {
   byYear: YearAmounts;
 }
 
-/** `[nif, name, amount, subsidies, kind]` */
-export type RecipientSummary = [nif: string, name: string, amount: number, subsidies: number, kind: Kind];
+/** How many contracts, and what they came to. */
+export type Contracts = [count: number, amount: number];
+
+/** `[nif, name, amount, subsidies, kind, contracts]`: the contracts only where the search needs them. */
+export type RecipientSummary = [nif: string, name: string, amount: number, subsidies: number, kind: Kind, contracts?: Contracts];
 
 /** `data/home.json` */
 export interface Home {
@@ -68,6 +71,34 @@ export interface ProcurementEntity {
 
 export const PROCUREMENT = "base-procurement-entities";
 
+/** One row of `base-contracts-<year>`: a contract, once for each organisation that won it. */
+export interface Contract {
+  contractId: string;
+  winner: string;
+  /** How many won it together; the price is the whole contract's. */
+  winners: number;
+  buyer: string | null;
+  buyers: number;
+  object: string | null;
+  procedure: string | null;
+  price: number | null;
+  signedDate: string | null;
+  publishedDate: string | null;
+}
+
+/** The years whose contracts are served one by one, newest first. Add a year with its feed. */
+export const CONTRACT_YEARS = [2026, 2025, 2024];
+export const contractList = (year: number): string => `base-contracts-${year}`;
+
+/** Tax numbers that only organisations have. Others may be a person's, and IMPIC's register names people too. */
+const ORGANISATION = /^(?:5\d{8}|6\d{8}|7[12789]\d{7}|9[89]\d{7})$/;
+
+/** The contracts IMPIC's register counts for an organisation; undefined for a person, or when it won none. */
+export function contractsWon(entity: ProcurementEntity): Contracts | undefined {
+  if (entity.totAdjudicatario <= 0 || !ORGANISATION.test(entity.nifEntidade)) return undefined;
+  return [entity.totAdjudicatario, cents(entity.totValorContratIni)];
+}
+
 /** The year of a list of subsidies, or undefined for another product. */
 export function listYear(slug: string): number | undefined {
   const year = /^igf-public-subsidies-(\d{4})$/.exec(slug)?.[1];
@@ -89,7 +120,7 @@ export interface GrantorRecipients {
   counts: Record<Kind, number>;
 }
 
-/** `data/s/<prefix>.json`: recipients with a word that starts with the prefix, largest first. */
+/** `data/s/<prefix>.json`: organisations with a word that starts with the prefix, largest first. */
 export interface SearchShard {
   /** Whether some were left out for lack of room; a longer prefix then has a file of its own. */
   cut: boolean;
