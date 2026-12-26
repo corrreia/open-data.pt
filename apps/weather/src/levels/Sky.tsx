@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { type CSSProperties, useEffect } from "react";
 import type { SeriesPoint } from "../api.ts";
 import { brief } from "../brief.ts";
 import { Figure } from "../components/Figure.tsx";
@@ -127,6 +127,8 @@ export function Sky(props: {
     world?.setWeather(weather);
     setAir(weather.rain ?? 0, weather.wind ?? 10);
   }, [world, shown]);
+  // SAFETY: React passes custom properties through, though its types do not name them.
+  const shade = { "--shade": (scene.weather.cover ?? 0) > 0.6 ? "18 27 42" : "16 66 128" } as CSSProperties;
   const at = (moment ?? here.now).getTime();
   useEffect(() => world?.setTime(new Date(at)), [world, at]);
 
@@ -140,8 +142,9 @@ export function Sky(props: {
         <Figure text={scene.figure.text} value={scene.figure.value} />
         <div
           role="status"
-          // A breath of shade behind the words, for when what is behind them is white.
-          className="relative grid w-fit gap-1.5 pt-2 before:absolute before:-inset-x-44 before:-inset-y-36 before:-z-10 before:bg-[radial-gradient(closest-side,rgb(16_66_128/0.42),rgb(16_66_128/0.28)_40%,rgb(16_66_128/0.09)_72%,transparent)]"
+          // A breath of shade behind the words, for when what is behind them is white: blue in a blue sky, slate under cloud.
+          style={shade}
+          className="relative grid w-fit gap-1.5 pt-2 before:absolute before:-inset-x-44 before:-inset-y-36 before:-z-10 before:bg-[radial-gradient(closest-side,rgb(var(--shade)/0.42),rgb(var(--shade)/0.28)_40%,rgb(var(--shade)/0.09)_72%,transparent)]"
         >
           <p className="text-2xl leading-tight font-bold sm:text-3xl">{scene.title}</p>
           {moment === undefined && pretence === undefined && day !== undefined ? (
