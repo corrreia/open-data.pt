@@ -286,6 +286,27 @@ describe("record filters are checked against the schema and applied while readin
     expect(answered[0]!.nextCursor).toBeDefined();
   });
 
+  it("answers an id prefix from the chunks that hold it, whatever comes before and after", async () => {
+    const records = Array.from({ length: 60 }, (_, index) => ["500", "501", "5010"].map((nif) => ({ id: `${nif}-${String(index).padStart(2, "0")}`, kind: "bus" }))).flat();
+    const { serving: service, product, chunks, objects } = await serving(kind, records, 10);
+    const expected = records.filter((record) => record.id.startsWith("501-")).map((record) => record.id);
+    // The other chunks are gone, so a page that read one would fail.
+    const holding = new Set(chunks.filter((chunk) => chunk.last >= "501-" && chunk.first <= "501-~").map((chunk) => chunk.key));
+    await objects.delete(chunks.map((chunk) => chunk.key).filter((key) => !holding.has(key)));
+    const answered = await pages(service, product, { limit: 25, idPrefix: "501-" });
+    expect(answered.flatMap((page) => page.data.map((row) => row.id))).toEqual(expected);
+    expect(answered.at(-1)?.nextCursor).toBeUndefined();
+  });
+
+  it("answers an id prefix nothing has with an empty page and no cursor", async () => {
+    const { serving: service, product } = await serving(
+      kind,
+      fleet(40, () => false),
+      10,
+    );
+    for (const idPrefix of ["a", "r00015x", "z"]) expect(await service.records(product, { limit: 5, idPrefix }), idPrefix).toEqual({ data: [] });
+  });
+
   it("filters the GeoJSON export too, leaving numberMatched out", async () => {
     const { serving: service, product } = await serving(fields, records);
     const body = await geojson(service, product, { where: [{ field: "kind", value: "tram" }] });

@@ -25,6 +25,7 @@ apps/kernel/src/              storage, history and the API; serves the site
   api/                      the public read-only API and the MCP server
   pages/                    what people, crawlers and agents read besides JSON: Markdown, previews, discovery, analytics
 apps/site/                  the site, built into the kernel's static assets
+apps/dinheiro/              dinheiro.open-data.pt: files only, baked from the public API before the build (docs/dinheiro.md)
 packages/contract/          what the two Workers say to each other: the RPC, the normalized stream, JSON helpers
 packages/api/               the API's wire shapes, which the kernel builds and the site reads
 packages/lisbon/            Europe/Lisbon wall-clock arithmetic

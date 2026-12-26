@@ -213,6 +213,8 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
         const query: RecordQuery = { limit: parseInteger(url, "limit") };
         if (cursor) query.cursor = decodeCursor(cursor);
         if (validAt) query.validAt = validAt;
+        const idPrefix = optionalQuery(url, "idPrefix");
+        if (idPrefix) query.idPrefix = idPrefix;
         if (filters) query.filters = filters;
         const page = await service.records(product, query);
         const body: JsonObject = { data: page.data };

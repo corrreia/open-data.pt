@@ -883,6 +883,30 @@
     "resourceKey": "gtfs:gtfs:static:6f1cde522e2804be81be0e890cf26081a503abb4589f59be5bb81fdbcb87cd2a",
     "kind": "gtfs:static"
   },
+  "igf-public-subsidies-2020-feed": {
+    "resourceKey": "udata:udata:distribution:c3ff408f6df4693bb012892fd35090b9d586c516607e8723190c50f8b8086247",
+    "kind": "udata:distribution"
+  },
+  "igf-public-subsidies-2021-feed": {
+    "resourceKey": "udata:udata:distribution:6b4c4c408cc2e50beb08ce88e893f68b4329431486b7ad832dfa0d7b065ed838",
+    "kind": "udata:distribution"
+  },
+  "igf-public-subsidies-2022-feed": {
+    "resourceKey": "udata:udata:distribution:008e0eb9a9671db8d4e003ed5a8fde2d45fd10b74104f45f36bc4898cb7a3708",
+    "kind": "udata:distribution"
+  },
+  "igf-public-subsidies-2023-feed": {
+    "resourceKey": "udata:udata:distribution:e60ed046260c90f99aa7c35ecc49c1b9527359c51a77aaeb567e52e0c031ff82",
+    "kind": "udata:distribution"
+  },
+  "igf-public-subsidies-2024-feed": {
+    "resourceKey": "udata:udata:distribution:d37785e3b6fecfaa40842057eb8be12a97d8961aac47cc3dab1cc11327e72060",
+    "kind": "udata:distribution"
+  },
+  "igf-public-subsidies-2025-feed": {
+    "resourceKey": "udata:udata:distribution:6bf9d54e3449cd7d8a766e26625fb58b916c3c63833d3eaddf8b7636f3a2431f",
+    "kind": "udata:distribution"
+  },
   "ine-airport-passengers-embarked": {
     "resourceKey": "ine:ine:indicator:bcb39e541ff3d02b5c1b7423a95ae37833e8373b02cfffb50cb4f458012c3f06",
     "kind": "ine:indicator"
