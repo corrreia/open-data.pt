@@ -63,7 +63,8 @@ export class SubsidiesTransformer implements StreamingTransformer {
             rejected += 1;
             continue;
           }
-          const digest = (await sha256Hex(JSON.stringify(payload))).slice(0, 24);
+          // Records are kept in key order: led by the recipient, one organisation's lines are read together (`idPrefix`).
+          const digest = `${payload.recipientTaxId}-${(await sha256Hex(JSON.stringify(payload))).slice(0, 24)}`;
           const repeat = (seen.get(digest) ?? 0) + 1;
           seen.set(digest, repeat);
           const record: CanonicalRecord = { entityKey: repeat === 1 ? digest : `${digest}-${repeat}`, payload };
@@ -95,7 +96,7 @@ export class SubsidiesTransformer implements StreamingTransformer {
   }
 }
 
-function subsidy(row: OdsRow): JsonObject | undefined {
+function subsidy(row: OdsRow): (JsonObject & { recipientTaxId: string }) | undefined {
   const [grantorTaxId, grantor, recipientTaxId, recipient, amountText, decided, purpose, actType, actNumber, actDate] = row;
   const amount = Number(amountText);
   // The number names the giver in addresses and files, so anything but a number is an unreadable line.

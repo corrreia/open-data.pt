@@ -1,7 +1,7 @@
 import type { Product as ApiProduct } from "@open-data-pt/api";
 import { asObject, asString, isJsonArray, isJsonNumber, isJsonObject, type CanonicalField, type CanonicalSchema, type JsonObject, type JsonValue } from "@open-data-pt/contract";
 
-import type { ChunkObject } from "#/serving/chunks";
+import { chunkIndexFor, compareKeys, type ChunkObject, type ManifestChunk } from "#/serving/chunks";
 import type { ProductDetail, ProductView } from "#/registry/registry";
 import { NotFoundError, StorageUnavailableError } from "#/api/errors";
 import type { Feed } from "#/registry/feed-model";
@@ -33,6 +33,8 @@ export interface RecordQuery {
   limit: number;
   cursor?: string;
   validAt?: string;
+  /** Only records whose `id` starts with this. */
+  idPrefix?: string;
   filters?: RowFilters;
 }
 
@@ -122,6 +124,10 @@ export class Serving {
    * One page of records. Filters are applied while reading chunks, and a page reads on past chunks
    * with no match until it has `limit` rows or the product ends. Only a page that spends its
    * RECORD_SCAN_BUDGET first comes back short, or empty, with a cursor to continue from.
+   *
+   * Rows are kept in `id` order and every chunk lists its first id, so an `idPrefix` is found by
+   * binary search: the page starts in the chunk that holds it and ends at the first id past it. That
+   * is one or two R2 reads whatever the size of the product, where a filter reads all of it.
    */
   async records(product: ProductDetail, input: RecordQuery): Promise<RecordPage> {
     const matches = rowMatcher(product.schema, input.filters);
@@ -133,7 +139,8 @@ export class Serving {
     }
     const filtered = matches !== undefined || input.validAt !== undefined;
     const data: JsonObject[] = [];
-    const first = cursor?.chunk ?? 0;
+    const prefix = input.idPrefix;
+    const first = cursor?.chunk ?? (prefix === undefined ? 0 : firstChunkWith(chunks, prefix));
     const end = Math.min(chunks.length, first + RECORD_SCAN_BUDGET.chunks);
     const reads = new Map<number, Promise<string>>();
     const read = (index: number) => {
@@ -149,7 +156,10 @@ export class Serving {
     let chunk = first;
     let offset = cursor?.offset ?? 0;
     let chars = 0;
-    while (chunk < end && data.length < input.limit && chars < RECORD_SCAN_BUDGET.chars) {
+    /** Whether an id comes after every one the prefix can match. */
+    const isPast = (id: string) => prefix !== undefined && !id.startsWith(prefix) && compareKeys(id, prefix) > 0;
+    let past = chunk < chunks.length && isPast(chunks[chunk]!.first);
+    while (!past && chunk < end && data.length < input.limit && chars < RECORD_SCAN_BUDGET.chars) {
       if (filtered && chunk > first) for (let ahead = chunk + 1; ahead < Math.min(end, chunk + 1 + READ_AHEAD); ahead += 1) void read(ahead);
       const text = await read(chunk);
       reads.delete(chunk);
@@ -157,7 +167,11 @@ export class Serving {
       const rows = chunkRowsOf(text);
       while (offset < rows.length && data.length < input.limit) {
         const { _hash: _h, ...record } = rows[offset]!;
+        const id = String(record.id);
+        past = isPast(id);
+        if (past) break;
         offset += 1;
+        if (prefix !== undefined && !id.startsWith(prefix)) continue;
         if (input.validAt && !validAt(record, input.validAt)) continue;
         if (matches && !matches(record)) continue;
         data.push(record);
@@ -165,10 +179,11 @@ export class Serving {
       if (offset >= rows.length) {
         chunk += 1;
         offset = 0;
+        past = chunk < chunks.length && isPast(chunks[chunk]!.first);
       }
     }
     const page: RecordPage = { data };
-    if (chunk < chunks.length) page.nextCursor = `v${product.version}:${chunk}:${offset}`;
+    if (!past && chunk < chunks.length) page.nextCursor = `v${product.version}:${chunk}:${offset}`;
     return page;
   }
 
@@ -347,6 +362,13 @@ export class Serving {
     if (text === undefined) throw new StorageUnavailableError("A selected chunk of this product is unavailable; retry shortly");
     return text;
   }
+}
+
+/** The first chunk that can hold an id starting with `prefix`, or the end when every id comes before it. */
+function firstChunkWith(chunks: readonly ManifestChunk[], prefix: string): number {
+  const index = chunkIndexFor(chunks, prefix);
+  const chunk = chunks[index];
+  return chunk && compareKeys(chunk.last, prefix) < 0 ? index + 1 : index;
 }
 
 function chunkRowsOf(text: string): JsonObject[] {

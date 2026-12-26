@@ -19,6 +19,8 @@ new dataset, published between February and April: it needs a file under `feeds/
 - **Size.** An archive of 13 to 29 MB inflates to between 300 and 730 MB of XML, read a row at a time.
 - **Guarantees.** Fundo de Contragarantia Mútuo (504441434) reports the guarantees it gives on loans, 65,000 lines of
   them in 2020, many identical and all dated 1998. They are served as published; do not add them to money given.
+- **Ids.** A record's id is the recipient's tax number, a hyphen and a digest of the line, so `idPrefix=<NIF>-` reads one
+  organisation without reading the list.
 - **Repeated lines.** Other bodies repeat lines too. Nothing says whether they are errors, so each is kept.
 - **Dates.** 2021's are text (`06/12/2021`); the other years' are date cells. A decision may be years older than the list.
 - **Gaps.** IGF leaves out money between public bodies, says most of the Azores' government does not report, and does

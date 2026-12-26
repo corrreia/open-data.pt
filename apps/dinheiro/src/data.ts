@@ -6,15 +6,17 @@ import {
   type Home,
   LONG_PREFIX,
   plain,
-  type Recipient,
-  recipientPath,
-  type RecipientShard,
+  listYear,
+  PROCUREMENT,
+  type ProcurementEntity,
   type RecipientSummary,
   type SearchShard,
+  type Subsidy,
   searchPath,
   SHORT_PREFIX,
   words,
 } from "./format.ts";
+import { type Recipient, recipientOf } from "./recipient.ts";
 
 const read = new Map<string, Promise<unknown>>();
 
@@ -45,14 +47,54 @@ export const readHome = (): Promise<Home> => needed("home.json");
 export const readGrantors = (): Promise<Grantor[]> => needed("grantors.json");
 export const readGrantorRecipients = (nif: string): Promise<GrantorRecipients | undefined> => file(grantorPath(nif));
 
-export interface FoundRecipient extends Recipient {
-  purposes: string[];
+/** open-data.pt, or a kernel run with `pnpm dev` when `VITE_OPEN_DATA_API` names one. */
+const API = `${import.meta.env["VITE_OPEN_DATA_API"] ?? "https://open-data.pt"}/api/products`;
+
+/** The records of a product whose ids start with `prefix`: few, however large the product. */
+async function records<Row>(product: string, prefix: string): Promise<Row[]> {
+  const rows: Row[] = [];
+  let cursor: string | undefined;
+  do {
+    const query = new URLSearchParams({ idPrefix: prefix, limit: "500" });
+    if (cursor) query.set("cursor", cursor);
+    const response = await fetch(`${API}/${product}/records?${query}`);
+    if (!response.ok) throw new Error(`${product}: ${response.status}`);
+    // SAFETY: the records endpoint answers `{ data, nextCursor }`, and each caller names the product whose rows it reads.
+    const page = (await response.json()) as { data: Row[]; nextCursor?: string };
+    rows.push(...page.data);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return rows;
 }
 
-export async function readRecipient(nif: string): Promise<FoundRecipient | undefined> {
-  const shard = await file<RecipientShard>(recipientPath(nif));
-  const recipient = shard?.recipients[nif];
-  return shard && recipient ? { ...recipient, purposes: shard.purposes } : undefined;
+const opened = new Map<string, Promise<Recipient | undefined>>();
+
+/** One organisation, asked of the API now and kept for this visit; nothing about it is stored with the site. */
+export function readRecipient(nif: string): Promise<Recipient | undefined> {
+  let reading = opened.get(nif);
+  if (!reading) {
+    reading = askRecipient(nif);
+    reading.catch(() => opened.delete(nif));
+    opened.set(nif, reading);
+  }
+  return reading;
+}
+
+async function askRecipient(nif: string): Promise<Recipient | undefined> {
+  const { sources } = await readHome();
+  const [lists, entities] = await Promise.all([
+    Promise.all(
+      sources.flatMap(({ product }) => {
+        const year = listYear(product);
+        return year === undefined ? [] : [records<Subsidy>(product, `${nif}-`).then((rows) => ({ year, rows }))];
+      }),
+    ),
+    records<ProcurementEntity>(PROCUREMENT, nif),
+  ]);
+  return recipientOf(
+    lists,
+    entities.find((entity) => entity.nifEntidade === nif),
+  );
 }
 
 export interface Found {
@@ -80,7 +122,7 @@ export async function search(query: string): Promise<Found> {
   const number = askedNif(query);
   if (number !== undefined) {
     const [grantors, recipient] = await Promise.all([readGrantors(), readRecipient(number)]);
-    const amount = recipient?.rows.reduce((sum, row) => sum + row[2], 0) ?? 0;
+    const amount = recipient?.rows.reduce((sum, row) => sum + row.amount, 0) ?? 0;
     return {
       grantors: grantors.filter((grantor) => grantor.nif === number),
       recipients: recipient ? [[number, recipient.name, amount, recipient.rows.length, recipient.kind]] : [],

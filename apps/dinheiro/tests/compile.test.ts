@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Compiler, type Subsidy } from "../src/compile.ts";
-import { type Grantor, type GrantorRecipients, type Home, type RecipientShard, type SearchShard } from "../src/format.ts";
+import { Compiler } from "../src/compile.ts";
+import type { Grantor, GrantorRecipients, Home, SearchShard, Subsidy } from "../src/format.ts";
 import { kindOf } from "../src/kind.ts";
+import { recipientOf } from "../src/recipient.ts";
 
 const give = (over: Partial<Subsidy>): Subsidy => ({
   grantorTaxId: "502173653",
@@ -21,7 +22,6 @@ function compiled() {
     give({ recipient: "ASSOCIAÇÃO DOS BOMBEIROS", purpose: null }),
     give({ grantorTaxId: "504441434", grantor: "FUNDO DE CONTRAGARANTIA MÚTUO", recipient: "ASSOCIAÇÃO DOS BOMBEIROS", amount: 1_000_000 }),
   ]);
-  compiler.addContracts([{ nifEntidade: "501128930", totAdjudicatario: 3, totValorContratIni: 900 }]);
   return new Map(compiler.files([], "2026-12-26T00:00:00.000Z"));
 }
 
@@ -31,23 +31,6 @@ describe("Compiler", () => {
     // SAFETY: the compiler writes each path with the type format.ts gives it, which each caller names.
     return files.get(path) as Content;
   }
-
-  it("puts recipients that share a file together, with purposes once and the latest name", () => {
-    const shard = file<RecipientShard>("r/930.json");
-    expect(Object.keys(shard.recipients)).toEqual(expect.arrayContaining(["501128930", "500000930"]));
-    expect(shard.purposes).toEqual(["Apoio", ""]);
-    expect(shard.recipients["501128930"]).toEqual({
-      name: "ASSOCIAÇÃO DOS BOMBEIROS",
-      kind: "association",
-      rows: [
-        [2024, "502173653", 100.1, "2021-01-05", 0],
-        [2024, "502173653", 0.2, "2021-01-05", 0],
-        [2025, "502173653", 100.1, "2021-01-05", 1],
-      ],
-      guarantees: [1, 1_000_000],
-      contracts: [3, 900],
-    });
-  });
 
   it("keeps guarantees out of every total", () => {
     expect(file<Home>("home.json")).toMatchObject({ total: 205.4, subsidies: 4, recipients: 2, byYear: { 2024: 105.3, 2025: 100.1 } });
@@ -66,6 +49,35 @@ describe("Compiler", () => {
     expect(file<SearchShard>("s/bom.json").recipients.map((summary) => summary[0])).toEqual(["501128930"]);
     expect(files.has("s/dos.json")).toBe(true);
     expect(files.has("s/bombe.json")).toBe(false);
+  });
+});
+
+describe("recipientOf", () => {
+  const entity = { nifEntidade: "501128930", desigEntidade: "Bombeiros", totAdjudicatario: 3, totValorContratIni: 900 };
+
+  it("puts the lists together under the latest name, with guarantees and contracts apart", () => {
+    const lists = [
+      { year: 2024, rows: [give({})] },
+      { year: 2025, rows: [give({ grantorTaxId: "504441434", amount: 1_000_000 }), give({ recipient: "ASSOCIAÇÃO DOS BOMBEIROS ", purpose: null })] },
+      { year: 2026, rows: [] },
+    ];
+    const row = { grantor: "502173653", grantorName: "Município de Torres Vedras", amount: 100.1, decided: "2021-01-05" };
+    expect(recipientOf(lists, entity)).toEqual({
+      name: "ASSOCIAÇÃO DOS BOMBEIROS",
+      kind: "association",
+      rows: [
+        { year: 2024, ...row, purpose: "Apoio" },
+        { year: 2025, ...row, purpose: null },
+      ],
+      guarantees: [1, 1_000_000],
+      contracts: [3, 900],
+    });
+  });
+
+  it("knows an organisation that only won contracts, and never a person", () => {
+    expect(recipientOf([], entity)).toMatchObject({ name: "Bombeiros", rows: [], contracts: [3, 900] });
+    expect(recipientOf([], { ...entity, nifEntidade: "201128930" })).toBeUndefined();
+    expect(recipientOf([], undefined)).toBeUndefined();
   });
 });
 

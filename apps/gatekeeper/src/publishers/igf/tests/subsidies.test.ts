@@ -117,6 +117,7 @@ describe("IGF subsidies", () => {
         legalActDate: "2013-09-12",
       },
     });
+    expect(records[0]?.entityKey).toMatch(/^\d{9}-[0-9a-f]{24}$/);
     expect(records[1]?.entityKey).toBe(`${records[0]?.entityKey}-2`);
     expect(JSON.stringify(records)).not.toContain("PESSOA");
     expect(summary.quality).toEqual({ acceptedRecords: 2, rejectedRecords: 0 });

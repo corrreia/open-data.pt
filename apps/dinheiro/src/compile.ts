@@ -1,46 +1,22 @@
 import {
+  cents,
   type Grantor,
   type GrantorRecipients,
   grantorPath,
+  GUARANTEE_FUND,
   type Home,
   LONG_PREFIX,
   plain,
-  type Recipient,
-  recipientPath,
-  type RecipientShard,
   type RecipientSummary,
   type SearchShard,
   searchPath,
   SHORT_PREFIX,
   type Source,
+  type Subsidy,
   words,
   type YearAmounts,
 } from "./format.ts";
 import { kindOf } from "./kind.ts";
-
-/** One row of `igf-public-subsidies-<year>`, as open-data.pt serves it. */
-export interface Subsidy {
-  grantorTaxId: string;
-  grantor: string;
-  recipientTaxId: string;
-  recipient: string;
-  amount: number;
-  decisionDate: string | null;
-  purpose: string | null;
-}
-
-/** One row of `base-procurement-entities`. */
-export interface ProcurementEntity {
-  nifEntidade: string;
-  totAdjudicatario: number;
-  totValorContratIni: number;
-}
-
-/**
- * Fundo de Contragarantia Mútuo reports the guarantees it gives on bank loans, thousands of them word for
- * word the same, dated 1998. No money changes hands unless a loan fails, so they are not added to anything.
- */
-const GUARANTEE_FUND = "504441434";
 
 /** Recipients of each kind listed on a grantor's page. */
 const LISTED_PER_KIND = 600;
@@ -52,8 +28,6 @@ interface Tally {
   amount: number;
   subsidies: number;
 }
-
-const cents = (amount: number): number => Math.round(amount * 100) / 100;
 
 function add(tallies: Map<string, Tally>, key: string, amount: number): void {
   const tally = tallies.get(key);
@@ -67,8 +41,7 @@ const largestFirst = (a: RecipientSummary, b: RecipientSummary): number => b[2] 
 
 /** Collects the lists year by year, oldest first, and writes them out as the files the pages read. */
 export class Compiler {
-  private readonly recipients = new Map<string, Recipient>();
-  private readonly shards = new Map<string, { purposes: string[]; index: Map<string, number> }>();
+  private readonly recipients = new Map<string, Tally & { name: string }>();
   private readonly grantors = new Map<string, Grantor>();
   private readonly given = new Map<string, Map<string, Tally>>();
   private readonly byYear: YearAmounts = {};
@@ -78,18 +51,11 @@ export class Compiler {
     for (const row of rows) this.add(year, row);
   }
 
-  addContracts(entities: Iterable<ProcurementEntity>): void {
-    for (const entity of entities) {
-      const recipient = this.recipients.get(entity.nifEntidade);
-      if (recipient && entity.totAdjudicatario > 0) recipient.contracts = [entity.totAdjudicatario, cents(entity.totValorContratIni)];
-    }
-  }
-
   private add(year: number, row: Subsidy): void {
     const name = row.recipient.trim();
     let recipient = this.recipients.get(row.recipientTaxId);
     if (!recipient) {
-      recipient = { name, kind: "other", rows: [] };
+      recipient = { name, amount: 0, subsidies: 0 };
       this.recipients.set(row.recipientTaxId, recipient);
     }
     // Names are typed again every year: the latest one stands.
@@ -109,47 +75,15 @@ export class Compiler {
     grantor.byYear[year] = (grantor.byYear[year] ?? 0) + row.amount;
     add(this.given.get(row.grantorTaxId) ?? new Map(), row.recipientTaxId, row.amount);
 
-    if (grantor.guarantees) {
-      const [count, amount] = recipient.guarantees ?? [0, 0];
-      recipient.guarantees = [count + 1, amount + row.amount];
-      return;
-    }
-    recipient.rows.push([year, row.grantorTaxId, row.amount, row.decisionDate, this.purpose(row)]);
+    if (grantor.guarantees) return;
+    recipient.amount += row.amount;
+    recipient.subsidies += 1;
     this.byYear[year] = (this.byYear[year] ?? 0) + row.amount;
     this.subsidies += 1;
   }
 
-  /** Purposes repeat by the thousand: each file keeps every one of its own once. */
-  private purpose(row: Subsidy): number {
-    const path = recipientPath(row.recipientTaxId);
-    let shard = this.shards.get(path);
-    if (!shard) {
-      shard = { purposes: [], index: new Map() };
-      this.shards.set(path, shard);
-    }
-    const text = row.purpose ?? "";
-    let index = shard.index.get(text);
-    if (index === undefined) {
-      index = shard.purposes.push(text) - 1;
-      shard.index.set(text, index);
-    }
-    return index;
-  }
-
-  *files(sources: Source[], bakedAt: string): Generator<[path: string, content: Home | Grantor[] | RecipientShard | GrantorRecipients | SearchShard]> {
-    const shards = new Map<string, RecipientShard>();
-    const summaries: RecipientSummary[] = [];
-    for (const [nif, recipient] of this.recipients) {
-      recipient.kind = kindOf(recipient.name);
-      if (recipient.guarantees) recipient.guarantees[1] = cents(recipient.guarantees[1]);
-      const path = recipientPath(nif);
-      const shard = shards.get(path) ?? { purposes: this.shards.get(path)?.purposes ?? [], recipients: {} };
-      shard.recipients[nif] = recipient;
-      shards.set(path, shard);
-      const amount = recipient.rows.reduce((sum, row) => sum + row[2], 0);
-      summaries.push([nif, recipient.name, cents(amount), recipient.rows.length, recipient.kind]);
-    }
-    yield* shards;
+  *files(sources: Source[], bakedAt: string): Generator<[path: string, content: Home | Grantor[] | GrantorRecipients | SearchShard]> {
+    const summaries = [...this.recipients].map(([nif, { name, amount, subsidies }]): RecipientSummary => [nif, name, cents(amount), subsidies, kindOf(name)]);
 
     for (const [nif, tallies] of this.given) {
       const listed = this.summarize(tallies);

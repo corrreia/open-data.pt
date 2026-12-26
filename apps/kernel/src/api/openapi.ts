@@ -305,7 +305,7 @@ export function openApiDocument(origin: string) {
           tags: ["Products"],
           summary: "Read the current reference, state, summary, or event records",
           description:
-            "A cursor belongs to the exact product version that issued it. If the product updates before the next page, the API answers 400 and the walk must restart without a cursor; this prevents pages from silently mixing versions. A filtered page (`where`, `bbox` or `validAt`) reads on through the product until it holds `limit` rows or the product ends, up to a bounded amount of work per request. A page that reaches that bound before it fills comes back with fewer rows than `limit`, or with none, and still carries `nextCursor`: an empty `data` with a `nextCursor` is not the end and does not mean nothing matches. Follow `nextCursor` until it is absent. Filtered pages count against the stricter rate limit.",
+            "A cursor belongs to the exact product version that issued it. If the product updates before the next page, the API answers 400 and the walk must restart without a cursor; this prevents pages from silently mixing versions. A filtered page (`where`, `bbox` or `validAt`) reads on through the product until it holds `limit` rows or the product ends, up to a bounded amount of work per request. A page that reaches that bound before it fills comes back with fewer rows than `limit`, or with none, and still carries `nextCursor`: an empty `data` with a `nextCursor` is not the end and does not mean nothing matches. Follow `nextCursor` until it is absent. Filtered pages count against the stricter rate limit; `idPrefix` alone does not, and is the way to read one entity of a large product whose ids start with its number.",
           parameters: [
             pathParameter("slug", "Stable product slug"),
             integerParameter("limit", 50, 1, 500),
@@ -314,6 +314,7 @@ export function openApiDocument(origin: string) {
               "Opaque continuation key from the previous response's `nextCursor`. A filtered page can be short or empty and still carry one; keep following it until a response has none.",
             ),
             timeParameter("validAt", "Only records valid at this RFC 3339 time."),
+            queryParameter("idPrefix", "Only records whose `id` starts with this. Records are kept in `id` order, so this reads only the part of the product that holds them."),
             whereParameter(),
             bboxParameter(),
           ],

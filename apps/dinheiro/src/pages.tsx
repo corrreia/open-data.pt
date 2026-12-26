@@ -153,7 +153,8 @@ function NotFound({ nif }: { nif: string }) {
     <section>
       <h1>NIF {nif}</h1>
       <p>
-        Este número não aparece nas listas de 2020 em diante, ou é de uma pessoa singular, que este site não mostra. <Link href="/">Fazer outra pesquisa</Link>.
+        Este número não aparece nas listas de apoios de 2020 em diante nem ganhou contratos públicos, ou é de uma pessoa singular, que este site não mostra.{" "}
+        <Link href="/">Fazer outra pesquisa</Link>.
       </p>
     </section>
   );
@@ -161,8 +162,8 @@ function NotFound({ nif }: { nif: string }) {
 
 export function RecipientPage({ nif }: { nif: string }) {
   const reading = useReading(`recipient ${nif}`, async () => {
-    const [recipient, grantors, home] = await Promise.all([readRecipient(nif), readGrantors(), readHome()]);
-    return { recipient, grantors: new Map(grantors.map((grantor) => [grantor.nif, grantor.name])), years: home.years };
+    const [recipient, home] = await Promise.all([readRecipient(nif), readHome()]);
+    return { recipient, years: home.years };
   });
   const recipient = reading.state === "read" ? reading.content.recipient : undefined;
   const name = recipient ? readable(recipient.name) : `NIF ${nif}`;
@@ -170,18 +171,17 @@ export function RecipientPage({ nif }: { nif: string }) {
   if (reading.state !== "read") return <Waiting reading={reading} />;
   if (!recipient) return <NotFound nif={nif} />;
 
-  const { grantors, years } = reading.content;
-  const grantorName = (grantor: string): string => readable(grantors.get(grantor) ?? grantor);
+  const { years } = reading.content;
   const byYear: YearAmounts = {};
-  const byGrantor = new Map<string, { amount: number; subsidies: number }>();
+  const byGrantor = new Map<string, { name: string; amount: number; subsidies: number }>();
   let total = 0;
-  for (const [year, grantor, amount] of recipient.rows) {
+  for (const { year, grantor, grantorName, amount } of recipient.rows) {
     byYear[year] = (byYear[year] ?? 0) + amount;
     total += amount;
     const given = byGrantor.get(grantor) ?? { amount: 0, subsidies: 0 };
-    byGrantor.set(grantor, { amount: given.amount + amount, subsidies: given.subsidies + 1 });
+    byGrantor.set(grantor, { name: grantorName, amount: given.amount + amount, subsidies: given.subsidies + 1 });
   }
-  const rows = recipient.rows.toSorted((a, b) => b[0] - a[0] || b[2] - a[2]);
+  const rows = recipient.rows.toSorted((a, b) => b.year - a.year || b.amount - a.amount);
   return (
     <>
       <header className="entity">
@@ -213,7 +213,7 @@ export function RecipientPage({ nif }: { nif: string }) {
               {[...byGrantor]
                 .toSorted((a, b) => b[1].amount - a[1].amount)
                 .map(([grantor, given]) => (
-                  <Row key={grantor} href={`/da/${grantor}`} name={grantorName(grantor)} amount={given.amount} detail={plural(given.subsidies, "apoio", "apoios")} />
+                  <Row key={grantor} href={`/da/${grantor}`} name={given.name} amount={given.amount} detail={plural(given.subsidies, "apoio", "apoios")} />
                 ))}
             </ul>
           </section>
@@ -223,8 +223,8 @@ export function RecipientPage({ nif }: { nif: string }) {
         <section>
           <h2>Contratos públicos</h2>
           <p>
-            Além dos apoios, o Portal BASE conta {plural(recipient.contracts[0], "contrato público ganho", "contratos públicos ganhos")} por este NIF, com o valor inicial de{" "}
-            {euros(recipient.contracts[1])}. Um contrato paga um serviço ou uma compra: não é um apoio e não está somado acima.
+            O Portal BASE conta {plural(recipient.contracts[0], "contrato público ganho", "contratos públicos ganhos")} por este NIF, com o valor inicial de{" "}
+            {euros(recipient.contracts[1])}. Um contrato paga um serviço ou uma compra: não é um apoio e não entra na soma dos apoios.
           </p>
         </section>
       )}
@@ -234,12 +234,12 @@ export function RecipientPage({ nif }: { nif: string }) {
           <More items={rows} step={40}>
             {(shown) => (
               <ol className="subsidies">
-                {shown.map(([year, grantor, amount, decided, purpose], index) => (
+                {shown.map(({ year, grantorName, amount, decided, purpose }, index) => (
                   <li key={index}>
                     <p className="subsidy-amount">{euros(amount)}</p>
-                    <p className="subsidy-purpose">{recipient.purposes[purpose] || "Sem finalidade indicada"}</p>
+                    <p className="subsidy-purpose">{purpose || "Sem finalidade indicada"}</p>
                     <p className="quiet">
-                      {grantorName(grantor)} · decisão {date(decided)} · <a href={`https://open-data.pt/pt/product/?slug=igf-public-subsidies-${year}`}>lista de {year}</a>
+                      {readable(grantorName)} · decisão {date(decided)} · <a href={`https://open-data.pt/pt/product/?slug=igf-public-subsidies-${year}`}>lista de {year}</a>
                     </p>
                   </li>
                 ))}
@@ -248,7 +248,7 @@ export function RecipientPage({ nif }: { nif: string }) {
           </More>
         </section>
       )}
-      <Correction nif={nif} name={name} />
+      <Correction nif={nif} name={name} subsidised={rows.length > 0 || recipient.guarantees !== undefined} />
     </>
   );
 }
@@ -324,12 +324,13 @@ export function GrantorPage({ nif }: { nif: string }) {
   );
 }
 
-function Correction({ nif, name }: { nif: string; name: string }) {
+function Correction({ nif, name, subsidised = true }: { nif: string; name: string; subsidised?: boolean }) {
   return (
     <aside className="correction">
       <p>
-        Receber um apoio público é legal e comum. Os valores são os que cada entidade declarou à Inspeção-Geral de Finanças, incluem cedências de espaços e outros benefícios
-        avaliados em euros, e podem ter erros.
+        {subsidised
+          ? "Receber um apoio público é legal e comum. Os valores são os que cada entidade declarou à Inspeção-Geral de Finanças, incluem cedências de espaços e outros benefícios avaliados em euros, e podem ter erros."
+          : "Ganhar um contrato público é legal e comum. Os valores são os que o IMPIC publica a partir do Portal BASE e podem ter erros."}
       </p>
       <p>
         <a href={`${ISSUES}?title=${encodeURIComponent(`dinheiro.open-data.pt: ${name} (NIF ${nif})`)}`}>Pedir uma correção ou acrescentar uma explicação</a>
@@ -347,7 +348,8 @@ export function AboutPage() {
       <h2>De onde vêm</h2>
       <p>
         A Lei n.º 64/2013 obriga as entidades públicas a declarar os apoios que dão a privados. A Inspeção-Geral de Finanças (IGF) junta-os numa lista por ano e publica-a no
-        dados.gov.pt. O open-data.pt lê essas listas e este site é feito só com o que o open-data.pt serve.
+        dados.gov.pt. O open-data.pt lê essas listas e este site é feito só com o que o open-data.pt serve: a página de cada organização é pedida no momento em que a abre, e a
+        pesquisa e os totais são refeitos quando o site é publicado.
       </p>
       <h2>O que não está aqui</h2>
       <ul>

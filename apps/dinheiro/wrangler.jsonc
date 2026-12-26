@@ -1,7 +1,8 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  // dinheiro.open-data.pt is files only: the pages, and the data `bake.ts` made from open-data.pt's
-  // public API before the build. Everything a page shows is one of those files, so there is no Worker code here.
+  // dinheiro.open-data.pt is files only: the pages, and the search and totals `bake.ts` made from
+  // open-data.pt's public API before the build. An organisation's page asks that API from the browser, so there
+  // is no Worker code here.
   "name": "open-data-pt-dinheiro",
   "compatibility_date": "2026-09-09",
   "workers_dev": false,

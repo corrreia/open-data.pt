@@ -47,24 +47,40 @@ export interface Source {
   updatedAt: string;
 }
 
-/** `[year, grantor NIF, amount, decision date, index in purposes]` */
-export type SubsidyRow = [year: number, grantor: string, amount: number, decided: string | null, purpose: number];
-
-export interface Recipient {
-  name: string;
-  kind: Kind;
-  rows: SubsidyRow[];
-  /** How many guarantees Fundo de Contragarantia Mútuo gave through it, and their value: not money received. */
-  guarantees?: [count: number, amount: number];
-  /** Public contracts won since 2012, as IMPIC counts them: how many and their initial value. */
-  contracts?: [count: number, amount: number];
+/** One row of `igf-public-subsidies-<year>`, as open-data.pt serves it. */
+export interface Subsidy {
+  grantorTaxId: string;
+  grantor: string;
+  recipientTaxId: string;
+  recipient: string;
+  amount: number;
+  decisionDate: string | null;
+  purpose: string | null;
 }
 
-/** `data/r/<shard>.json` */
-export interface RecipientShard {
-  purposes: string[];
-  recipients: Record<string, Recipient>;
+/** One row of `base-procurement-entities`. */
+export interface ProcurementEntity {
+  nifEntidade: string;
+  desigEntidade: string;
+  totAdjudicatario: number;
+  totValorContratIni: number;
 }
+
+export const PROCUREMENT = "base-procurement-entities";
+
+/** The year of a list of subsidies, or undefined for another product. */
+export function listYear(slug: string): number | undefined {
+  const year = /^igf-public-subsidies-(\d{4})$/.exec(slug)?.[1];
+  return year === undefined ? undefined : Number(year);
+}
+
+/**
+ * Fundo de Contragarantia Mútuo reports the guarantees it gives on bank loans, thousands of them word for
+ * word the same, dated 1998. No money changes hands unless a loan fails, so they are not added to anything.
+ */
+export const GUARANTEE_FUND = "504441434";
+
+export const cents = (amount: number): number => Math.round(amount * 100) / 100;
 
 /** `data/g/<nif>.json`: the largest recipients of one body, of each kind. */
 export interface GrantorRecipients {
@@ -80,7 +96,6 @@ export interface SearchShard {
   recipients: RecipientSummary[];
 }
 
-export const recipientPath = (nif: string): string => `r/${nif.slice(-3)}.json`;
 export const grantorPath = (nif: string): string => `g/${nif}.json`;
 export const searchPath = (prefix: string): string => `s/${prefix}.json`;
 

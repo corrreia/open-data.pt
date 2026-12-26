@@ -7,13 +7,27 @@ static files, like `apps/weather/`: no Worker code, no database, and no source o
 
 ## How it gets its data
 
-`bake.ts` reads every `igf-public-subsidies-<year>` product and `base-procurement-entities` from the API and writes
-about 12,000 small JSON files under `public/data/`, which Vite copies into the build. A page reads one or two of them.
-They are not checked in: `pnpm build:dinheiro` bakes and builds, and must run where the site is deployed. It fails
-while open-data.pt does not serve the lists, so the feeds have to be live before the site's first deploy. It also
-fails when a year is missing; a new year is added to `YEARS` with its feed. The site shows new lists after its next build.
+Two ways, by what the question needs:
 
-To try it: `pnpm build:dinheiro`, then `pnpm --filter @open-data-pt/dinheiro dev`. `OPEN_DATA_API` names another kernel.
+- **One organisation is asked of the API when its page opens.** `readRecipient` in `src/data.ts` sends one request per
+  list, `/records?idPrefix=<NIF>-`, and one for its public contracts. The lists' ids start with the recipient's tax
+  number and the API keeps records in id order, so each answer reads one or two stored chunks out of about a hundred,
+  and none of them counts against the API's stricter limit. Nothing about the organisation is kept here.
+- **Finding one, and what each body gave, is baked.** Searching by a word of a name and adding up by giver take the
+  whole of the lists, a million rows that change once a year. `bake.ts` reads them before the build and writes about
+  11,000 small JSON files (49 MB) under `public/data/`, which Vite copies into the build. They are not checked in.
+
+`pnpm build:dinheiro` bakes and builds, and must run where the site is deployed. It fails while open-data.pt does not
+serve every list in `YEARS`, so the feeds have to be live before the site's first deploy, and a new year is added there
+with its feed. Search and totals show a new list after the next build; an organisation's page shows it at once if its
+year was already there.
+
+A database was considered and left out: the chunks are already sorted files with the first and last id of each, which is
+the index this needs, and a D1 copy would have to be kept in step with every collection. Reading the Parquet files by
+byte range from the browser takes several round trips per list and counts against the stricter limit.
+
+To try it: `pnpm build:dinheiro`, then `pnpm --filter @open-data-pt/dinheiro dev`. `OPEN_DATA_API` names another kernel for
+the bake, and `VITE_OPEN_DATA_API` for the pages.
 
 ## Rules for what it says
 
