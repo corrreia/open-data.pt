@@ -49,6 +49,10 @@ export const LICENCES = {
     name: "Public domain (dados.gov.pt)",
     summary: "Listed on dados.gov.pt as public domain (other-pd); the publisher may state conditions of its own on the dataset page.",
   },
+  "other-at": {
+    name: "Attribution (dados.gov.pt)",
+    summary: "Listed on dados.gov.pt as reusable with attribution (other-at), without naming a licence: reuse crediting the publisher.",
+  },
   "parlamento-dados-abertos": {
     name: "Assembleia da República open data terms",
     url: "https://www.parlamento.pt/Cidadania/Paginas/DadosAbertos.aspx",

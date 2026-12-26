@@ -23,7 +23,7 @@ Today, 35 libraries: 34 read the installed feeds, and one reads only a publisher
 | `ngsi`         | FIWARE NGSI v2 brokers                  | 4     |
 | `ogc`          | OGC API Features services               | 309   |
 | `opendatasoft` | Opendatasoft portals                    | 57    |
-| `udata`        | uData portals (dados.gov.pt)            | 13    |
+| `udata`        | uData portals (dados.gov.pt)            | 19    |
 | `wfs`          | OGC Web Feature Services                | 37    |
 | `anepc`        | ANEPC civil-protection occurrences      | 1     |
 | `bpstat`       | BPstat, Banco de Portugal               | 14    |
