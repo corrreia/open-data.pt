@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "open-data-pt": { "type": "http", "url": "https://open-data.pt/mcp" }
+  }
+}

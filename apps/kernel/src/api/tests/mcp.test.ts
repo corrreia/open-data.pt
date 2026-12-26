@@ -2,6 +2,7 @@ import type { Executor } from "@cloudflare/codemode";
 import type { JsonObject } from "@open-data-pt/contract";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_MCP_REQUEST_BYTES, MAX_READ_BYTES, fromHostedAssistant, handleMcp, limitRuns, mcpClientKey, type McpHost } from "#/api/mcp";
+import type { OpenAiRanges } from "#/api/openai-ranges";
 import { jsonBody } from "#/tests/support";
 
 /** Runs sandbox code in the test process: the Dynamic Worker's contract without its isolation. */
@@ -21,12 +22,12 @@ const localExecutor: Executor = {
 function fakeHost(answer: (request: Request) => Response, executor: Executor = localExecutor, clientKey = "203.0.113.7") {
   const seen: Request[] = [];
   const host: McpHost = {
-    executor,
+    executor: () => executor,
     read: async (request) => {
       seen.push(request);
       return answer(request);
     },
-    clientKey,
+    clientKey: async () => clientKey,
   };
   return { host, seen };
 }
@@ -57,6 +58,9 @@ const products = () =>
       { slug: "consumo-eletricidade", role: "time-series" },
     ],
   });
+
+/** One of OpenAI's published ranges. */
+const chatGpt: OpenAiRanges = { current: async () => ["100.31.168.162/32", "52.230.164.176/28"] };
 
 describe("MCP server", () => {
   it("returns a JSON-RPC 413 before executing a request body above 1 MiB", async () => {
@@ -118,6 +122,28 @@ describe("MCP server", () => {
     expect(execute).toContain("cite the licence and attribution");
   });
 
+  it("shows assistants its name and mark, and two titled tools that only read", async () => {
+    const { host } = fakeHost(products);
+    const params = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } };
+    const initialize = await jsonBody<{ result: JsonObject }>(await handleMcp(mcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize", params }), host));
+    expect(initialize.result.serverInfo).toMatchObject({
+      name: "open-data.pt",
+      title: "open-data.pt",
+      icons: [{ src: "https://open-data.pt/favicon.svg" }, { sizes: ["180x180"] }],
+    });
+
+    const listed = await jsonBody<{ result: { tools: JsonObject[] } }>(await handleMcp(mcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" }), host));
+    expect(listed.result.tools).toHaveLength(2);
+    for (const tool of listed.result.tools) {
+      expect(tool.title).toBeTruthy();
+      expect(tool.annotations).toMatchObject({ title: tool.title, readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+      expect(tool.inputSchema).toBeDefined();
+    }
+    const execute = listed.result.tools.find((tool) => tool.name === "execute");
+    expect(execute?.description).toContain('method: "GET";');
+    expect(execute?.description).not.toContain('"DELETE"');
+  });
+
   it("searches the OpenAPI document in code, without touching the API", async () => {
     const { host, seen } = fakeHost(products);
     const answer = await callTool(host, "search", "async () => Object.keys((await codemode.spec()).paths).filter((path) => path.includes('/series'))");
@@ -143,20 +169,58 @@ describe("MCP server", () => {
     expect(seen[0]?.headers.get("cf-connecting-ip")).toBe("203.0.113.7");
   });
 
-  it("counts a hosted assistant's callers by session and everyone else by address, over IPv4 and IPv6", () => {
+  it("counts a hosted assistant's callers by session and everyone else by address, over IPv4 and IPv6", async () => {
     const session = "4f9c2b1e-8a3d-4c5e-9f1a-2b3c4d5e6f70";
     const caller = (address: string, id?: string) =>
       new Request("https://open-data.pt/mcp", { method: "POST", headers: id ? { "cf-connecting-ip": address, "Mcp-Session-Id": id } : { "cf-connecting-ip": address } });
     for (const address of ["160.79.104.0", "160.79.111.255", "2607:6bc0::1", "2607:6BC0:0:ffff::abcd"]) {
       expect(fromHostedAssistant(address)).toBe(true);
-      expect(mcpClientKey(caller(address, session))).toBe(`mcp-session:${session}`);
-      expect(mcpClientKey(caller(address))).toBe(address);
+      expect(await mcpClientKey(caller(address, session), undefined, chatGpt)).toBe(`mcp-session:${session}`);
+      expect(await mcpClientKey(caller(address), undefined, chatGpt)).toBe(address);
     }
     for (const address of ["160.79.103.255", "160.79.112.0", "2607:6bc1::1", "203.0.113.7", "::1", "not-an-address"]) {
       expect(fromHostedAssistant(address)).toBe(false);
-      expect(mcpClientKey(caller(address, session))).toBe(address);
+      expect(await mcpClientKey(caller(address, session), undefined, chatGpt)).toBe(address);
     }
-    expect(mcpClientKey(caller("160.79.104.9", "made-up"))).toBe("160.79.104.9");
+    expect(await mcpClientKey(caller("160.79.104.9", "made-up"), undefined, chatGpt)).toBe("160.79.104.9");
+  });
+
+  it("counts ChatGPT's callers by the user it names, only from OpenAI's addresses", async () => {
+    const caller = (address: string) => new Request("https://open-data.pt/mcp", { method: "POST", headers: { "cf-connecting-ip": address } });
+    for (const address of ["100.31.168.162", "52.230.164.190"]) {
+      expect(await mcpClientKey(caller(address), "v1/abc", chatGpt)).toBe("openai-subject:v1/abc");
+      expect(await mcpClientKey(caller(address), undefined, chatGpt)).toBe(address);
+      expect(await mcpClientKey(caller(address), "v1/abc", { current: async () => [] })).toBe(address);
+    }
+    for (const address of ["100.31.168.163", "203.0.113.7", "160.79.104.9"]) expect(await mcpClientKey(caller(address), "v1/abc", chatGpt)).toBe(address);
+  });
+
+  it("takes ChatGPT's user from the tool call, for the code and for its reads", async () => {
+    const seen: Array<string | null> = [];
+    const asked: Array<string | undefined> = [];
+    const ran: string[] = [];
+    const host: McpHost = {
+      executor: (key) => {
+        ran.push(key);
+        return localExecutor;
+      },
+      read: async (request) => {
+        seen.push(request.headers.get("cf-connecting-ip"));
+        return products();
+      },
+      clientKey: async (subject) => {
+        asked.push(subject);
+        return subject ?? "no-subject";
+      },
+    };
+    const code = `async () => codemode.request({ method: "GET", path: "/api/products" })`;
+    for (const subject of ["v1/abc", "x".repeat(201), 7, ""]) {
+      const params = { name: "execute", arguments: { code }, _meta: { "openai/subject": subject } };
+      expect((await handleMcp(mcpRequest({ jsonrpc: "2.0", id: 7, method: "tools/call", params }), host)).status).toBe(200);
+    }
+    expect(asked).toEqual(["v1/abc", undefined, undefined, undefined]);
+    expect(seen).toEqual(["v1/abc", "no-subject", "no-subject", "no-subject"]);
+    expect(ran).toEqual(seen);
   });
 
   it("reads the API under the caller's rate-limit key", async () => {
