@@ -1,5 +1,7 @@
 # dinheiro.open-data.pt
 
+The same site also answers at `money.open-data.pt`. Both addresses are in `apps/dinheiro/wrangler.jsonc`.
+
 Which organisations receive public money in Portugal, how much, from whom and what for. `apps/dinheiro/` is a site of
 static files, like `apps/weather/`: no Worker code, no database, and no source other than open-data.pt's public API.
 

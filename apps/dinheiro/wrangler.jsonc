@@ -11,6 +11,11 @@
       "pattern": "dinheiro.open-data.pt",
       "custom_domain": true,
     },
+    // The same site, in Portuguese, at an English address.
+    {
+      "pattern": "money.open-data.pt",
+      "custom_domain": true,
+    },
   ],
   "assets": {
     "directory": "dist",
