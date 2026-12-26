@@ -27,3 +27,30 @@ export function sunPosition(at: Date, longitude: number, latitude: number): SunP
   const azimuth = Math.atan2(-Math.sin(hourAngle), Math.tan(declination) * Math.cos(phi) - Math.sin(phi) * Math.cos(hourAngle));
   return { elevation: elevation / RADIANS, azimuth: (azimuth / RADIANS + 360) % 360 };
 }
+
+/** The sun's upper edge meets the horizon, bent by the air, when its middle is this far under it. */
+const HORIZON = -0.833;
+const MINUTE_MS = 60_000;
+
+export interface SunTimes {
+  rise: Date;
+  set: Date;
+}
+
+/** When the sun rises and sets over a place on the Lisbon day that holds an instant, to the minute. */
+export function sunTimes(at: Date, longitude: number, latitude: number): SunTimes {
+  // The sun is highest when it is noon by its own clock, within a quarter of an hour, and lowest half a day either side.
+  const day = new Date(at).setUTCHours(12, 0, 0, 0);
+  const noon = day - longitude * 4 * MINUTE_MS;
+  /** The minute the sun crosses the horizon between an instant it is up and one it is down. */
+  const crossing = (up: number, down: number): Date => {
+    let [light, dark] = [up, down];
+    while (Math.abs(dark - light) > MINUTE_MS / 4) {
+      const middle = (light + dark) / 2;
+      if (sunPosition(new Date(middle), longitude, latitude).elevation > HORIZON) light = middle;
+      else dark = middle;
+    }
+    return new Date((light + dark) / 2);
+  };
+  return { rise: crossing(noon, noon - 12 * 60 * MINUTE_MS), set: crossing(noon, noon + 12 * 60 * MINUTE_MS) };
+}
