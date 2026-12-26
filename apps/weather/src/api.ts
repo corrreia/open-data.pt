@@ -146,6 +146,34 @@ export interface ShellfishZone {
   longitude: number | null;
 }
 
+/** `eumetsat-mtg-active-fires`: a pixel, some 2.5 km across, that Meteosat saw burning in one of its scans. */
+export interface FireSighting {
+  detectedAt: string;
+  region: string;
+  /** `likely` or `possible`. */
+  certainty: string;
+  latitude: number;
+  longitude: number;
+}
+
+/** `infoagua-reservoirs`, as much of it as is used here. */
+interface ReservoirRecord {
+  station: string;
+  name: string;
+  basin: string;
+  latitude: number;
+  longitude: number;
+  capacityHm3: number;
+}
+
+/** A reservoir and the water last read in it. */
+export interface Reservoir extends ReservoirRecord {
+  readAt: string;
+  storedHm3: number;
+  /** How full it is, from nought to one. */
+  full: number;
+}
+
 export const readForecasts = shared((): Promise<CityForecast[]> => read("ipma-forecast-daily/records/all"));
 export const readWarnings = shared((): Promise<Warning[]> => read("ipma-warnings/records?limit=500"));
 export const readStations = shared((): Promise<StationReading[]> => read("ipma-stations-latest/records?limit=500"));
@@ -188,4 +216,26 @@ export const readMunicipalMonth = sharedBy(async (code) => {
     readSeries("ipma-municipal-precipitation", `${code}:total-precipitation`, month),
   ]);
   return { highs, lows, rain };
+});
+
+const SCAN_MS = 10 * 60_000;
+
+/** Every fire the satellite saw in the last day and a bit. The window moves only as often as the satellite scans, so its answer can be kept that long. */
+export const readFireSightings = shared((): Promise<FireSighting[]> => {
+  const to = Math.ceil(Date.now() / SCAN_MS) * SCAN_MS;
+  const query = new URLSearchParams({ from: new Date(to - 30 * HOUR_MS).toISOString(), to: new Date(to).toISOString(), limit: "500" });
+  return read(`eumetsat-mtg-active-fires/events?${query}`);
+});
+
+/** The reservoirs, each with its last reading: some are read every day and some every few weeks. */
+export const readReservoirs = shared(async (): Promise<Reservoir[]> => {
+  const [reservoirs, points] = await Promise.all([read<ReservoirRecord>("infoagua-reservoirs/records?limit=500"), read<SeriesPoint>("snirh-reservoir-storage/series?limit=1000")]);
+  const last = new Map<string, SeriesPoint>();
+  for (const point of points) if (point.eventTime > (last.get(point.seriesKey)?.eventTime ?? "")) last.set(point.seriesKey, point);
+  return reservoirs.flatMap((reservoir) => {
+    const point = last.get(reservoir.station);
+    if (point === undefined || !(reservoir.capacityHm3 > 0)) return [];
+    const storedHm3 = point.value / 1000;
+    return [{ ...reservoir, readAt: point.eventTime, storedHm3, full: Math.min(1, storedHm3 / reservoir.capacityHm3) }];
+  });
 });

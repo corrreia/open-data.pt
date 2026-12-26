@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { readMunicipalMonth, type StationReading } from "../api.ts";
 import { Chart } from "../components/Chart.tsx";
 import { StationDay } from "../components/StationDay.tsx";
+import { Tank } from "../components/Tank.tsx";
 import { Later, Loaded, Nothing } from "../components/ui.tsx";
 import { Segmented } from "../components/ui/segmented.tsx";
 import { COMPASS, format } from "../format.ts";
@@ -9,6 +10,7 @@ import { type Here, NEAR_KM } from "../here.ts";
 import { useRead } from "../lib/data.ts";
 import { Link } from "../lib/router.tsx";
 import { MEASURES } from "../measures.ts";
+import { damOf } from "../reservoirs.ts";
 import type { Place } from "../places.ts";
 import { known, regionOf } from "../regions.ts";
 import { css, FIRE_COLOURS, uvColour, uvName } from "../scales.ts";
@@ -150,7 +152,7 @@ function Extremes(props: { stations: readonly StationReading[] }) {
 
 export function Land(props: { here: Here }) {
   const { here } = props;
-  const { place, readings, uv, fire, now } = here;
+  const { place, readings, uv, fire, reservoir, now } = here;
   const get = (key: string) => readings.get(key);
   const [wind, rain, humidity, pressure] = [get("wind-speed"), get("precipitation"), get("humidity"), get("pressure")];
   const from = COMPASS.get(wind?.station.windDirection ?? "");
@@ -182,6 +184,16 @@ export function Land(props: { here: Here }) {
           {fire === undefined ? null : (
             <Line name="Perigo de incêndio" value={fire.riskLevel} unit="de 5" note={`${fire.riskLabel}, previsto para hoje no concelho`}>
               <Steps colours={FIRE_COLOURS.slice(1)} lit={fire.riskLevel} />
+            </Line>
+          )}
+          {reservoir === undefined ? null : (
+            <Line
+              name="Barragem"
+              value={Math.round(reservoir.item.full * 100)}
+              unit="% cheia"
+              note={`${damOf(reservoir.item)}, ${format.away(reservoir.km)}. Lida a ${format.shortDate(reservoir.item.readAt)}`}
+            >
+              <Tank full={reservoir.item.full} className="size-10" />
             </Line>
           )}
           <Line

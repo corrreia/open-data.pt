@@ -33,6 +33,8 @@ import {
   SEA_VERTEX,
   SKY_FRAGMENT,
   WIPE_FRAGMENT,
+  WOOD_FRAGMENT,
+  WOOD_VERTEX,
 } from "./shaders.ts";
 
 /**
@@ -67,6 +69,13 @@ interface Shore {
   waves: number;
   /** Degrees clockwise from north that the waves come from. */
   from: number;
+}
+
+export interface Fire {
+  longitude: number;
+  latitude: number;
+  /** Whether the satellite is sure of it, or only thinks so. */
+  sure: boolean;
 }
 
 interface Quake {
@@ -199,6 +208,8 @@ export class World {
   readonly #quakes: THREE.Mesh;
   readonly #lines: THREE.Object3D[] = [];
   readonly #lights: THREE.Points;
+  readonly #woods: THREE.Mesh<THREE.InstancedBufferGeometry>;
+  readonly #mostTrees: number;
   readonly #dropBuffer: THREE.InstancedBufferAttribute;
   readonly #dropGeometry: THREE.InstancedBufferGeometry;
   readonly #wipeBuffer: THREE.InstancedBufferAttribute;
@@ -276,7 +287,10 @@ export class World {
     this.#lights = this.#makeLights(options.towns, uniforms);
     this.#quakes = new THREE.Mesh(quads(["aQuake", 4], ["aWhen", 2], 0), additive(QUAKE_VERTEX, QUAKE_FRAGMENT, uniforms));
     this.#quakes.frustumCulled = false;
-    this.#scene.add(this.#seaMesh, this.#lights, this.#quakes);
+    this.#mostTrees = modest ? 9000 : 16_000;
+    this.#woods = new THREE.Mesh(new THREE.InstancedBufferGeometry(), new THREE.ShaderMaterial({ vertexShader: WOOD_VERTEX, fragmentShader: WOOD_FRAGMENT, uniforms }));
+    this.#woods.frustumCulled = false;
+    this.#scene.add(this.#seaMesh, this.#lights, this.#quakes, this.#woods);
     this.#scene.matrixWorldAutoUpdate = false;
     this.#scene.updateMatrixWorld();
 
@@ -442,14 +456,12 @@ export class World {
   addIslands(areas: readonly Area[]): void {
     this.wake();
     for (const region of REGIONS.slice(1)) {
-      const box = new THREE.Box3();
-      for (const { geometry } of this.#ground.addIslands(areas, region)) {
-        const mesh = new THREE.Mesh(geometry, this.#land);
-        this.#scene.add(mesh);
-        mesh.updateMatrixWorld();
-        geometry.computeBoundingBox();
-        if (geometry.boundingBox !== null) box.union(geometry.boundingBox);
-      }
+      const { geometry } = this.#ground.addIslands(areas, region);
+      const mesh = new THREE.Mesh(geometry, this.#land);
+      this.#scene.add(mesh);
+      mesh.updateMatrixWorld();
+      // The box is the drawn land's: every point of the piece is on it.
+      const box = new THREE.Box3().setFromObject(mesh);
       this.#boxes.set(region, box);
     }
     this.paint(this.#painted);
@@ -471,6 +483,19 @@ export class World {
     this.#focusGoal.set(point[0], this.#ground.at(point), -point[1]);
     if (atOnce) this.#focus.copy(this.#focusGoal);
     this.#boxes.get(regionOf(place.longitude))?.getCenter(this.#under).lerp(this.#focusGoal, 0.25);
+    this.#plant();
+  }
+
+  /** Stands the woods round the place that was gone to. */
+  #plant(): void {
+    const trees = this.#ground.strew(this.#focusGoal, this.#mostTrees);
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute([-1.3, -1.3, 0, 1.3, -1.3, 0, 1.3, 1.3, 0, -1.3, 1.3, 0], 3));
+    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    geometry.setAttribute("aTree", new THREE.InstancedBufferAttribute(trees, 4));
+    geometry.instanceCount = trees.length / 4;
+    this.#woods.geometry.dispose();
+    this.#woods.geometry = geometry;
   }
 
   setShore(shore: Shore): void {
@@ -542,6 +567,17 @@ export class World {
     texture.generateMipmaps = false;
     texture.minFilter = THREE.LinearFilter;
     this.#shared.uFigure.value = texture;
+  }
+
+  /** Where fires are seen burning, each to be drawn as the smoke that rises from it. */
+  setFires(fires: readonly Fire[]): void {
+    this.wake();
+    this.#clouds.setSmoke(
+      fires.map(({ longitude, latitude, sure }) => {
+        const point = project([longitude, latitude]);
+        return { at: new THREE.Vector3(point[0], this.#ground.at(point), -point[1]), strength: sure ? 1 : 0.6 };
+      }),
+    );
   }
 
   setQuakes(quakes: readonly Quake[]): void {
@@ -891,6 +927,7 @@ export class World {
     shared.uReading.value = smoothstep(level, 0.35, 0.95) * (1 - 0.42 * smoothstep(level, 1.5, 1.95)) * (1 - 0.7 * smoothstep(level, 2.5, 2.95)) * (1 - orbit);
     shared.uDim.value = lerp(0.66, 0.78, smoothstep(level, 1.5, 2));
     this.#seaMesh.visible = under < 0.5;
+    this.#woods.visible = shared.uRise.value > 0.01;
     this.#quakes.visible = under > 0.01;
     for (const line of this.#lines) line.visible = shared.uMap.value > 0.01 || under > 0.01;
   }
@@ -1019,6 +1056,7 @@ export class World {
       this.#still ? 0 : this.#elapsed,
       this.#shared.uFigureShown.value > 0 ? 46 : -1,
       this.#shared.uSun.value,
+      this.#shared.uCastSide.value,
     );
     const pass = (name: string, camera: THREE.Camera): void => {
       const made = this.#passes.get(name);

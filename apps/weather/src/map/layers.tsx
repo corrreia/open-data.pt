@@ -3,8 +3,10 @@ import {
   CloudRainIcon,
   CloudSunIcon,
   DropletsIcon,
+  FlameKindlingIcon,
   FlameIcon,
   GaugeIcon,
+  GlassWaterIcon,
   type LucideIcon,
   SunIcon,
   SunMediumIcon,
@@ -15,10 +17,24 @@ import {
   ZapIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { type CityForecast, readDischarges, readEarthquakes, readFireRisk, readForecasts, readSea, readStations, readUv, readWarnings } from "../api.ts";
+import {
+  type CityForecast,
+  readDischarges,
+  readEarthquakes,
+  readFireRisk,
+  readFireSightings,
+  readForecasts,
+  readReservoirs,
+  readSea,
+  readStations,
+  readUv,
+  readWarnings,
+} from "../api.ts";
 import { readAreas } from "../areas.ts";
+import { Tank } from "../components/Tank.tsx";
 import { Dot, From } from "../components/ui.tsx";
 import { datesFrom } from "../dates.ts";
+import { burningAt } from "../fires.ts";
 import { COMPASS, format, lisbonToday } from "../format.ts";
 import { fresh, MEASURES, type Measure } from "../measures.ts";
 import { felt, placeOf } from "../levels/Under.tsx";
@@ -26,6 +42,7 @@ import { coastOf } from "../levels/Sea.tsx";
 import { StationDay } from "../components/StationDay.tsx";
 import { distanceKm, PLACES } from "../places.ts";
 import { known } from "../regions.ts";
+import { damOf } from "../reservoirs.ts";
 import { colourOn, css, FIRE_COLOURS, strip, uvColour, uvInk, uvName, WARNING_LEVELS } from "../scales.ts";
 import { Heights, project } from "../terrain/geometry.ts";
 import { AREAS, byArea, countOf, inForce, longitudeOf, standing } from "../warnings.ts";
@@ -296,7 +313,7 @@ const uv: Layer = {
 
 const fire: Layer = {
   slug: "incendio",
-  name: "Incêndio",
+  name: "Perigo de incêndio",
   Icon: FlameIcon,
   async load() {
     const all = await readFireRisk();
@@ -320,6 +337,83 @@ const fire: Layer = {
             name: names.get(each.municipalityCode)?.name ?? each.municipalityCode,
             value: each.riskLabel,
             node: <span className="block size-3.5 rounded-full border border-black/50" style={{ background: css(FIRE_COLOURS[each.riskLevel] ?? 0x999999) }} />,
+          })),
+      }),
+    };
+  },
+};
+
+const HOUR_MS = 3_600_000;
+
+const fires: Layer = {
+  slug: "fogos",
+  name: "Fogos",
+  Icon: FlameKindlingIcon,
+  async load() {
+    const sightings = await readFireSightings();
+    const now = Date.now();
+    // Hour by hour back through the day: a fire is shown once, at the last hour it was seen.
+    const seen: { fire: ReturnType<typeof burningAt>[number]; hours: number }[] = [];
+    for (let hours = 0; hours < 24; hours++) {
+      for (const fire of burningAt(sightings, now - hours * HOUR_MS)) if (!seen.some((each) => distanceKm(each.fire, fire) < 6)) seen.push({ fire, hours });
+    }
+    return {
+      dates: [],
+      draw: () => ({
+        empty: "O satélite não viu nenhum fogo em Portugal nas últimas 24 horas.",
+        legend: "Focos de calor vistos pelo Meteosat nas últimas 24 horas. São sinais num quadrado de 2,5 km, não incêndios confirmados. Em caso de emergência, ligue 112.",
+        marks: seen.map(({ fire, hours }) => {
+          const town = PLACES.toSorted((a, b) => distanceKm(fire, a) - distanceKm(fire, b))[0];
+          return {
+            id: `${fire.latitude}:${fire.longitude}`,
+            longitude: fire.longitude,
+            latitude: fire.latitude,
+            name: `Perto de ${town?.name ?? "Portugal"}`,
+            value: fire.sure ? "Provável" : "Possível",
+            more: () => <p>Visto pela última vez {format.when(fire.seenAt, fire.longitude)}.</p>,
+            node: (
+              <span
+                className="block size-4 rounded-full border-2 border-white bg-[#ff6a1f]"
+                style={{ opacity: 1 - hours * 0.025, boxShadow: hours < 1 ? "0 0 18px 7px rgb(255 106 31 / 0.75)" : "0 0 8px 1px rgb(255 106 31 / 0.5)" }}
+              />
+            ),
+          };
+        }),
+      }),
+    };
+  },
+};
+
+const reservoirs: Layer = {
+  slug: "barragens",
+  name: "Barragens",
+  Icon: GlassWaterIcon,
+  async load() {
+    const all = await readReservoirs();
+    return {
+      dates: [],
+      draw: () => ({
+        empty: "O SNIRH não tem leituras recentes das barragens.",
+        legend: "A água guardada em cada barragem, da que lhe cabe. Dados do SNIRH e da APA.",
+        marks: all
+          .toSorted((a, b) => b.capacityHm3 - a.capacityHm3)
+          .map((each) => ({
+            id: each.station,
+            longitude: each.longitude,
+            latitude: each.latitude,
+            name: damOf(each),
+            value: `${Math.round(each.full * 100)} %`,
+            more: () => (
+              <p>
+                {format.number(each.storedHm3)} de {format.number(each.capacityHm3)} milhões de metros cúbicos, a {format.shortDate(each.readAt)}. Bacia do {each.basin}.
+              </p>
+            ),
+            node: (
+              <span className="relative grid place-items-center">
+                <Tank full={each.full} className={each.capacityHm3 > 900 ? "size-12" : each.capacityHm3 > 150 ? "size-10" : "size-8"} />
+                <b className="absolute text-xs font-bold tabular-nums [text-shadow:0_1px_3px_#001a]">{Math.round(each.full * 100)}</b>
+              </span>
+            ),
           })),
       }),
     };
@@ -408,7 +502,9 @@ export const LAYERS: readonly Layer[] = [
   warnings,
   sea,
   uv,
+  fires,
   fire,
+  reservoirs,
   quakes,
   lightning,
 ];

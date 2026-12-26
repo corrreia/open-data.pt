@@ -1,13 +1,15 @@
-import { type CSSProperties, useEffect } from "react";
+import { type CSSProperties, useEffect, useMemo } from "react";
 import type { SeriesPoint } from "../api.ts";
 import { brief } from "../brief.ts";
 import { Figure } from "../components/Figure.tsx";
 import type { Pretence } from "../components/Pretend.tsx";
 import { Timeline } from "../components/Timeline.tsx";
 import { Failed } from "../components/ui.tsx";
+import { burningAt } from "../fires.ts";
 import { COMPASS, format } from "../format.ts";
 import type { Here } from "../here.ts";
 import { Link } from "../lib/router.tsx";
+import { nearest } from "../places.ts";
 import { known } from "../regions.ts";
 import { css, WARNING_LEVELS } from "../scales.ts";
 import { sunPosition } from "../sun.ts";
@@ -29,6 +31,8 @@ function closest(points: readonly SeriesPoint[], at: number): SeriesPoint | unde
 }
 
 const dateOf = (at: Date): string => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Lisbon" }).format(at);
+/** A fire this near is worth saying. */
+const SMELT_KM = 60;
 /** What IPMA's words for the wind's strength come to, in kilometres an hour. */
 const BLOWS = new Map([
   ["Fraco", 9],
@@ -131,6 +135,11 @@ export function Sky(props: {
   const shade = { "--shade": (scene.weather.cover ?? 0) > 0.6 ? "18 27 42" : "16 66 128" } as CSSProperties;
   const at = (moment ?? here.now).getTime();
   useEffect(() => world?.setTime(new Date(at)), [world, at]);
+  // Real fires have no place in made-up weather, nor in a day that has yet to come.
+  const pretended = pretence !== undefined;
+  const fires = useMemo(() => (pretended ? [] : burningAt(here.sightings, at)), [here.sightings, at, pretended]);
+  useEffect(() => world?.setFires(fires), [world, fires]);
+  const fire = nearest(here.place, fires);
 
   return (
     <section
@@ -196,6 +205,17 @@ export function Sky(props: {
               </li>
             ) : null}
           </ul>
+        )}
+        {fire === undefined || fire.km > SMELT_KM ? null : (
+          <Link href="/mapa/fogos" className="pane mt-1.5 flex w-fit max-w-xl items-center gap-3 rounded-full py-2 pr-4 pl-3 text-sm">
+            <span aria-hidden="true" className="size-3.5 shrink-0 rounded-full bg-[#ff7a2e] shadow-[0_0_14px_3px_#ff7a2e]" />
+            <span>
+              <b className="font-bold">
+                {fire.item.sure ? "Provável incêndio" : "Possível incêndio"} {format.away(fire.km)}
+              </b>
+              , visto por satélite às {format.hour(fire.item.seenAt, here.place.longitude)}
+            </span>
+          </Link>
         )}
       </div>
       <div className="mt-auto pt-14">

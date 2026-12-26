@@ -298,9 +298,9 @@ void main() {
  * sees of it, laid one over another from the farthest to the nearest.
  */
 export const CLOUD_VERTEX = /* glsl */ `
-attribute vec4 aPlace;   // centre, and how round it is
+attribute vec4 aPlace;   // centre, and how much of the sun gets through its cloud to it
 attribute vec4 aSpread;  // half-widths, and a seed
-attribute vec4 aWithin;  // where in its cloud it lies, minus one to one, and how solid it is
+attribute vec4 aWithin;  // how much of the sky it sees, how high in its cloud it lies, whether it is smoke (1) or flame (2), and how solid it is
 varying vec2 vAt;
 varying vec4 vColour;
 varying float vSeed, vThin, vFar;
@@ -331,18 +331,20 @@ void main() {
   vSunward = turn * uCastSide; vAxes = vec4(long_, -long_.y, long_.x);
 
   vec3 dir = normalize(aPlace.xyz - uEye);
-  // How much cloud the light has come through to get here, from where in the cloud this is.
-  float side = dot(aWithin.xyz, uCastSide);
-  float through = mix(.5, 1., exp(-(1. - side) * mix(1.1, 2., uGloom))) * (.6 + .4 * smoothstep(-1., .3, aWithin.y));
-  float powder = .72 + .28 * smoothstep(-1., .7, aWithin.y);
+  float light = aPlace.w, sky = aWithin.x, soot = min(aWithin.z, 1.), flame = max(aWithin.z - 1., 0.);
   float toward = max(dot(dir, uSun), 0.);
   float silver = pow(toward, 7.) * 1.5 + pow(toward, 48.) * 2.6;
+  // The sky lights it from above, and the bright horizon a little from below.
   vec3 under = mix(uHorizon, uMiddle, .22) * mix(.9, .42, uGloom) + uAmbient * .1;
-  vec3 colour = mix(under * mix(.8, .7, uGloom), under * 1.16, smoothstep(-.9, .6, aWithin.y));
-  colour += uSunColour * through * powder * mix(.95, .12, smoothstep(.45, 1., uCover));
+  vec3 colour = under * mix(mix(.62, .5, uGloom), 1.14, sky * .75 + .25 * smoothstep(-.9, .6, aWithin.y));
+  colour += uSunColour * light * mix(1.12, .12, smoothstep(.45, 1., uCover));
+  colour *= mix(vec3(1.), vec3(.42, .37, .34), soot);
   float bolt = uFlash * exp(-distance(aPlace.xyz, uFlashAt) * .045);
   colour += vec3(.85, .88, 1.15) * bolt * 2.6;
-  vThin = silver * (1. - smoothstep(.5, 1., uCover));
+  // The foot of the smoke is lit by the fire itself, most of all by night.
+  colour += vec3(1.5, .42, .08) * soot * (1. - smoothstep(-.8, -.4, aWithin.y)) * mix(.25, .5, uNight);
+  colour = mix(colour, vec3(3.4, 1.15, .22), flame);
+  vThin = silver * light * (1. - smoothstep(.5, 1., uCover)) * (1. - soot);
   float thick = 1. - exp(-pow(far * uHaze * .8, 1.35));
   colour = mix(colour, air(normalize(vec3(dir.x, max(dir.y, .03), dir.z))), thick);
   vColour = vec4(colour, aWithin.w * uRise * smoothstep(2., 11., far) * (1. - thick * .5));
@@ -375,9 +377,64 @@ void main() {
   // Each splat is lit as a puff with a round side to the sun: that is what makes a cloud billow.
   vec2 face = (vAxes.xy * vAt.x + vAxes.zw * vAt.y) * .5 + (torn - .5) * .9;
   float lit = dot(normalize(vec3(face, .8)), vSunward);
-  float relief = mix(.2, .1, smoothstep(.5, 1., uCover));
+  float relief = mix(.24, .1, smoothstep(.5, 1., uCover));
   vec3 colour = vColour.rgb * (1. + relief * lit - relief * .35) + uSunColour * vThin * (1. - alpha) * .55;
   gl_FragColor = vec4(colour * alpha, alpha);
+}
+`;
+
+/** The woods: each splat a crown, or a clump of them, that stands only where the ground's own colour says there is a wood. */
+export const WOOD_VERTEX = /* glsl */ `
+attribute vec4 aTree; // where it stands, and a number of its own
+varying vec2 vAt;
+varying vec3 vLight, vShade, vBody, vFoot, vAir;
+varying float vSeed, vThick;
+uniform float uMap, uRise, uDry, uWet, uSnow, uSnowLine;
+uniform vec3 uEye;
+${NOISE}${SKY}${HAZE}${LAND_LIGHT}
+void main() {
+  vec2 at = aTree.xz;
+  float broad = fbm(at * .33), fine = fbm(at * 1.7 + 3.);
+  float metres = aTree.y / 7. * 1000.;
+  float wooded = smoothstep(.45, .56, fine * .6 + broad * .45) * (1. - smoothstep(900., 1300., metres)) * smoothstep(6., 30., metres);
+  float far = distance(aTree.xyz, uEye);
+  float size = mix(.13, .3, fract(aTree.w * 7.31)) * step(aTree.w * .98 + .01, wooded) * uRise * (1. - uMap) * (1. - uUnder) * (1. - smoothstep(48., 86., far));
+  vec3 centre = aTree.xyz + vec3(0., size * .55, 0.);
+  vec4 view = viewMatrix * vec4(centre, 1.);
+  // Pines stand taller than they are wide, cork oaks the other way round.
+  float moist = clamp(.52 - at.y * .0026 - at.x * .0018 + (broad - .5) * .7, 0., 1.);
+  float tall = mix(.8, 1.35, moist * fract(aTree.w * 3.7));
+  view.xy += position.xy * size * vec2(1.1, tall);
+  gl_Position = size < .01 ? vec4(2., 2., 2., 1.) : projectionMatrix * view;
+  vAt = position.xy; vSeed = aTree.w;
+  vShade = mat3(viewMatrix) * uCastSide;
+  vec3 body = mix(vec3(.29, .35, .17), vec3(.14, .28, .14), moist) * (.8 + .6 * fract(aTree.w * 13.7));
+  body = mix(body, vec3(.86, .9, .97), max(uSnow * .75, smoothstep(uSnowLine, uSnowLine + 350., metres) * .7));
+  float open = (1. - cloudShadow(at) * .72) * (1. - uCover * .72);
+  vBody = body * (1. - uWet * .25);
+  vLight = uSunColour * open;
+  vFoot = uAmbient;
+  // Black through the haze gives what the air adds; white gives what it lets by.
+  vAir = haze(vec3(0.), uEye, centre);
+  vThick = haze(vec3(1.), uEye, centre).g - vAir.g;
+}
+`;
+
+export const WOOD_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vAt;
+varying vec3 vLight, vShade, vBody, vFoot, vAir;
+varying float vSeed, vThick;
+${NOISE}
+void main() {
+  float ragged = noise(vAt * 2.6 + vSeed * 83.) * .6 + noise(vAt * 6. + vSeed * 51.) * .4;
+  float r = dot(vAt, vAt);
+  // The splat's own fall-off, cut where it thins: with an edge, crowns hide one another without being put in order.
+  if (exp(-r * 1.5) * (.55 + ragged * .9) < .34) discard;
+  vec3 side = normalize(vec3(vAt + (ragged - .5) * .9, sqrt(max(1. - r, .05))));
+  float sun = max(dot(side, vShade) * .75 + .25, 0.);
+  vec3 colour = vBody * (vFoot * (.45 + .5 * smoothstep(-.9, .8, vAt.y)) + vLight * sun * 1.15) * (.72 + ragged * .5);
+  gl_FragColor = vec4(colour * vThick + vAir, 1.);
 }
 `;
 

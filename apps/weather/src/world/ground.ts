@@ -16,6 +16,8 @@ const metresToScene = (metres: number, taller = TALLER.mainland): number => (met
 /** The spacing of the coarse grid of ground heights. */
 const COARSE_KM = 2;
 const ISLAND_GRID_KM = 0.8;
+/** How far from a place its woods are drawn as trees and not only as a colour. */
+const STREWN_KM = 58;
 
 /** Where the islands' summits are and how high: open-data.pt has no heights for the islands, so they are shaped from these. */
 const SUMMITS: readonly (readonly [longitude: number, latitude: number, metres: number, reachKm: number])[] = [
@@ -90,8 +92,8 @@ function ringsOf(terrain: Terrain): Point[][] {
   return rings;
 }
 
-/** A surface through points of x, y and metres, keeping the triangles whose middle is on it. */
-function surface(points: Float32Array, has: (point: Point) => boolean, taller = TALLER.mainland): THREE.BufferGeometry {
+/** A surface through points of x, y and metres, keeping the triangles whose middle is on it, and those with every corner higher than `inland`. */
+function surface(points: Float32Array, has: (point: Point) => boolean, taller = TALLER.mainland, inland = Infinity): THREE.BufferGeometry {
   const count = points.length / 3;
   const flat = new Float64Array(count * 2);
   const positions = new Float32Array(count * 3);
@@ -110,7 +112,7 @@ function surface(points: Float32Array, has: (point: Point) => boolean, taller = 
     const c = triangles[index + 2] ?? 0;
     const middle: Point = [((flat[a * 2] ?? 0) + (flat[b * 2] ?? 0) + (flat[c * 2] ?? 0)) / 3, ((flat[a * 2 + 1] ?? 0) + (flat[b * 2 + 1] ?? 0) + (flat[c * 2 + 1] ?? 0)) / 3];
     // Delaunator winds its triangles the other way up once north becomes -z.
-    if (has(middle)) kept.push(a, c, b);
+    if (has(middle) || Math.min(points[a * 3 + 2] ?? 0, points[b * 3 + 2] ?? 0, points[c * 3 + 2] ?? 0) > inland) kept.push(a, c, b);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
@@ -120,29 +122,41 @@ function surface(points: Float32Array, has: (point: Point) => boolean, taller = 
   return geometry;
 }
 
-/** An island: its outline at the sea, and inside it slopes that climb to its summits and run out at its shore. */
-function islandPoints(rings: readonly Point[][]): Float32Array {
-  const points: number[] = rings.flatMap((ring) => ring.flatMap((point) => [point[0], point[1], 0]));
-  const land = new Land(rings);
-  const shore = rings.flat();
-  const xs = shore.map((point) => point[0]);
-  const ys = shore.map((point) => point[1]);
-  const summits = SUMMITS.map(([longitude, latitude, metres, reach]) => ({ at: project([longitude, latitude]), metres, reach })).filter(({ at }) => land.has(at));
+/**
+ * The outlines' points that are truly on the sea. An island comes in several areas, and where one
+ * runs along another there is a border on dry land.
+ */
+function coastOf(areas: readonly (readonly Point[][])[]): Point[] {
+  return areas.flatMap((rings, which) => {
+    const others = areas.filter((_, other) => other !== which).flat(2);
+    return rings.flat().filter((point) => !others.some((other) => Math.hypot(other[0] - point[0], other[1] - point[1]) < 0.35));
+  });
+}
+
+/** Part of an island: slopes that climb to the summits and run out at the coast. */
+function islandPoints(rings: readonly Point[][], land: Land, coast: readonly Point[]): number[] {
+  const summits = SUMMITS.map(([longitude, latitude, metres, reach]) => ({ at: project([longitude, latitude]), metres, reach }));
+  const heightAt = (point: Point): number => {
+    let toSea = Infinity;
+    for (const each of coast) toSea = Math.min(toSea, Math.hypot(each[0] - point[0], each[1] - point[1]));
+    // The slopes of neighbouring summits run into one another instead of meeting in a crease.
+    let slopes = 60 ** 4;
+    for (const summit of summits) slopes += (summit.metres * Math.exp(-((Math.hypot(summit.at[0] - point[0], summit.at[1] - point[1]) / summit.reach) ** 1.5))) ** 4;
+    const ravines = 0.86 + 0.14 * Math.sin(point[0] * 2.3 + Math.sin(point[1] * 1.9) * 2) * Math.cos(point[1] * 2.1);
+    return slopes ** 0.25 * ravines * Math.min(1, toSea / 1.6) ** 0.7;
+  };
+  const outline = rings.flat();
+  const points: number[] = outline.flatMap((point) => [point[0], point[1], heightAt(point)]);
+  const xs = outline.map((point) => point[0]);
+  const ys = outline.map((point) => point[1]);
   for (let x = Math.min(...xs); x < Math.max(...xs); x += ISLAND_GRID_KM) {
     for (let y = Math.min(...ys); y < Math.max(...ys); y += ISLAND_GRID_KM) {
       // Off the lattice a little, or the slopes come out combed.
       const point: Point = [x + Math.sin(x * 91 + y * 37) * 0.3, y + Math.cos(x * 53 - y * 71) * 0.3];
-      if (!land.has(point)) continue;
-      const toShore = Math.min(...shore.map((each) => Math.hypot(each[0] - point[0], each[1] - point[1])));
-      // The slopes of neighbouring summits run into one another instead of meeting in a crease.
-      let slopes = 60 ** 4;
-      for (const summit of summits) slopes += (summit.metres * Math.exp(-((Math.hypot(summit.at[0] - point[0], summit.at[1] - point[1]) / summit.reach) ** 1.5))) ** 4;
-      const metres = slopes ** 0.25;
-      const ravines = 0.86 + 0.14 * Math.sin(point[0] * 2.3 + Math.sin(point[1] * 1.9) * 2) * Math.cos(point[1] * 2.1);
-      points.push(point[0], point[1], metres * ravines * Math.min(1, toShore / 1.6) ** 0.7);
+      if (land.has(point)) points.push(point[0], point[1], heightAt(point));
     }
   }
-  return new Float32Array(points);
+  return points;
 }
 
 /** Lines laid a little above the ground they cross. */
@@ -178,7 +192,7 @@ export class Ground {
   readonly #coarse: Float32Array;
   readonly #columns: number;
   readonly #rows: number;
-  readonly #islands: { land: Land; heights: Heights }[] = [];
+  readonly #islands: { has: (point: Point) => boolean; heights: Heights }[] = [];
 
   constructor(terrain: Terrain) {
     const rings = ringsOf(terrain);
@@ -228,19 +242,54 @@ export class Ground {
     return surface(new Float32Array(points), (point) => iberia.has(point) && !this.#land.has(point));
   }
 
-  /** Adds an archipelago's islands and answers with their pieces. */
-  addIslands(areas: readonly Area[], region: string): Piece[] {
-    return areas
-      .filter((area) => partOf(area.code) === region)
-      .map(({ rings, land }) => {
-        const points = islandPoints(rings);
-        const heights = new Heights(2);
-        for (let index = 0; index < points.length; index += 3) heights.add([points[index] ?? 0, points[index + 1] ?? 0], points[index + 2] ?? 0);
-        const piece = { points, geometry: surface(points, (point) => land.has(point), TALLER.island) };
-        this.pieces.push(piece);
-        this.#islands.push({ land, heights });
-        return piece;
-      });
+  /** Adds an archipelago's islands, all in one piece. */
+  addIslands(areas: readonly Area[], region: string): Piece {
+    const own = areas.filter((area) => partOf(area.code) === region);
+    const coast = coastOf(own.map((area) => area.rings));
+    const points = new Float32Array(own.flatMap(({ rings, land }) => islandPoints(rings, land, coast)));
+    const has = (point: Point): boolean => own.some(({ land }) => land.has(point));
+    const heights = new Heights(2);
+    for (let index = 0; index < points.length; index += 3) heights.add([points[index] ?? 0, points[index + 1] ?? 0], points[index + 2] ?? 0);
+    // Two areas' outlines do not quite meet along their border: what is between them is land too, and high enough to tell from the sea.
+    const piece = { points, geometry: surface(points, has, TALLER.island, 12) };
+    this.pieces.push(piece);
+    this.#islands.push({ has, heights });
+    return piece;
+  }
+
+  /**
+   * Points strewn over the dry land about a place, thick near it and thinner farther off, each on
+   * the very surface that is drawn: x, y, z and a number of its own from nought to one.
+   */
+  strew(about: THREE.Vector3, most: number): Float32Array {
+    const found = new Float32Array(most * 4);
+    // As thick as uses them all up were it dry all round.
+    const densest = most / (0.67 * STREWN_KM ** 2);
+    let count = 0;
+    let state = 7;
+    const roll = (): number => (state = (state * 16_807) % 2_147_483_647) / 2_147_483_647;
+    const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (const { geometry } of this.pieces) {
+      const positions = geometry.getAttribute("position");
+      const index = geometry.getIndex();
+      if (index === null) continue;
+      for (let corner = 0; corner < index.count; corner += 3) {
+        a.fromBufferAttribute(positions, index.getX(corner));
+        const away = Math.hypot(a.x - about.x, a.z - about.z);
+        if (away > STREWN_KM) continue;
+        b.fromBufferAttribute(positions, index.getX(corner + 1));
+        c.fromBufferAttribute(positions, index.getX(corner + 2));
+        const area = Math.abs((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)) / 2;
+        const thick = densest * (1 - away / STREWN_KM) ** 1.6;
+        for (let left = area * thick + roll(); left >= 1 && count < most; left--) {
+          const [u, v] = [Math.sqrt(roll()), roll()];
+          const [wa, wb, wc] = [1 - u, u * (1 - v), u * v];
+          found.set([a.x * wa + b.x * wb + c.x * wc, a.y * wa + b.y * wb + c.y * wc, a.z * wa + b.z * wb + c.z * wc, roll()], count * 4);
+          count++;
+        }
+      }
+    }
+    return found.slice(0, count * 4);
   }
 
   /** How high the ground is at a point, in the scene's units; nought at sea. */
@@ -248,7 +297,7 @@ export class Ground {
     const column = Math.round((point[0] - this.box.min.x) / COARSE_KM);
     const row = Math.round((point[1] + this.box.max.z) / COARSE_KM);
     if (column < 0 || row < 0 || column >= this.#columns || row >= this.#rows) {
-      const island = this.#islands.find(({ land }) => land.has(point));
+      const island = this.#islands.find(({ has }) => has(point));
       return island === undefined ? 0 : metresToScene(island.heights.at(point, 3, 0.3), TALLER.island);
     }
     if (!this.#land.has(point)) return 0;
@@ -261,7 +310,7 @@ export class Ground {
   }
 
   /** Whether a point is on dry land that is drawn. */
-  dry = (point: Point): boolean => this.#land.has(point) || this.#islands.some(({ land }) => land.has(point));
+  dry = (point: Point): boolean => this.#land.has(point) || this.#islands.some(({ has }) => has(point));
 
   rivers(water: Water): THREE.BufferGeometry {
     const lines: number[] = [];

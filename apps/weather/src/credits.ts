@@ -27,6 +27,9 @@ const USES: [product: string, use: string][] = [
   ["dgt-serras-cumes-principais", "Altitudes dos cumes para o relevo do mapa."],
   ["ipma-warning-areas", "Os contornos das áreas de aviso, e os das ilhas no mapa."],
   ["dgt-caop-municipios", "O nome e o centro de cada concelho."],
+  ["eumetsat-mtg-active-fires", "Os fogos vistos por satélite, no mapa e no fumo que se vê no céu."],
+  ["infoagua-reservoirs", "O sítio e a capacidade das barragens."],
+  ["snirh-reservoir-storage", "A água guardada em cada barragem."],
   ["apa-river-water-bodies", "O traçado dos rios no mapa."],
   ["apa-public-lagoons", "O contorno das lagoas no mapa."],
 ];
