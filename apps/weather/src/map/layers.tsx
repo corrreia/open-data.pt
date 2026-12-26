@@ -394,7 +394,7 @@ const reservoirs: Layer = {
       dates: [],
       draw: () => ({
         empty: "O SNIRH não tem leituras recentes das barragens.",
-        legend: "A água guardada em cada barragem, da que lhe cabe. Dados do SNIRH e da APA.",
+        legend: "A percentagem de cada barragem que está cheia. Dados do SNIRH e da APA.",
         marks: all
           .toSorted((a, b) => b.capacityHm3 - a.capacityHm3)
           .map((each) => ({
