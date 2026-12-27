@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import type { Contracts, Kind } from "../format.ts";
 import { Link } from "../router.tsx";
 import { council, speech } from "../text.ts";
+import type { GivenAndPaid, NearlyAll, SignalContract } from "../signals.ts";
 import type { Theme } from "../theme.ts";
 
-const { count, euros, saidEuros, span, plural, date } = speech("pt");
+const { count, euros, shortEuros, saidEuros, percent, span, plural, date } = speech("pt");
 const organisations = (many: number): string => plural(many, "organização", "organizações");
 const strongEuros = (amount: number): ReactNode => <strong>{saidEuros(amount)}</strong>;
 const ECB = <a href="https://www.ecb.europa.eu/euro/banknotes/future_banknotes/selected-design/html/index.en.html">Banco Central Europeu</a>;
@@ -267,6 +268,18 @@ export const pt = {
             Os temas também não são oficiais: são deduzidos da finalidade de cada apoio ou, quando não diz nada, do nome de quem recebeu. Alguns apoios estarão no tema errado.
           </li>
         </ul>
+        <h2>O que salta à vista</h2>
+        <p>
+          Para algumas câmaras, há uma página com os contratos fora do comum. As regras são sempre as mesmas: contratos escolhidos só pelo valor que passam o limite da lei,
+          empresas com três ou mais contratos a menos de 5% desse limite, concursos públicos com um só concorrente, quem recebeu pelo menos 20 mil euros em apoios e outro tanto em
+          contratos, e empresas com pelo menos 90% dos contratos públicos numa só câmara, a partir de 10 contratos e 200 mil euros.
+        </p>
+        <p>
+          Os limites são os do Código dos Contratos Públicos em cada altura. Sem consultar outras empresas, para bens e serviços: 75 mil euros até 2017, 20 mil de 2018 a setembro
+          de 2026 e 75 mil desde então. Para obras: 150 mil, 30 mil e 150 mil. Com consulta a pelo menos três empresas, desde 2018: 75 mil para bens e serviços e 150 mil para
+          obras, que passaram a 130 mil e 1 milhão em outubro de 2026. A limpeza de terrenos contra incêndios, a pandemia e as tempestades de 2026 tiveram regras próprias e não
+          contam como acima do limite.
+        </p>
         <h2>O que este site não diz</h2>
         <p>Não diz que alguém fez algo errado. Um valor alto, só por si, não prova nada: pode pagar uma creche, um lar ou um quartel de bombeiros durante um ano.</p>
         <h2>A nota</h2>
@@ -278,6 +291,86 @@ export const pt = {
       </>
     ),
     rows: (many: number): string => plural(many, "linha", "linhas"),
+  },
+
+  signals: {
+    title: (place: string): string => `O que salta à vista em ${place}`,
+    lead: (contracts: number, years: number[]): ReactNode => (
+      <>
+        Cinco perguntas aos {count(contracts)} contratos que a câmara fez com empresas e associações, {span(years)}. Invulgar não quer dizer errado: cada caso traz o contrato, para
+        que possa ver por si.
+      </>
+    ),
+    link: (place: string): string => `O que salta à vista nos contratos de ${place}`,
+    why: "Porque chama a atenção",
+    normal: "O que pode explicar",
+    seeContract: "Ver o contrato no Portal BASE",
+    limit: (limit: number): string => `limite ${shortEuros(limit)}`,
+    caution:
+      "Estes casos são escolhidos por regras fixas, a partir do que a câmara registou no Portal BASE e declarou à IGF. O registo pode ter erros. Não dizem que alguém fez algo errado.",
+    above: {
+      heading: "Acima do limite para escolher sem concurso",
+      why: "Uma câmara só pode entregar um contrato diretamente a uma empresa, só por ser de valor baixo, até um certo limite.",
+      normal: "O motivo ou o tipo de escolha pode ter sido mal registado, ou havia outra razão legal que não ficou escrita.",
+      all: "Ver todos os casos",
+    },
+    aboveCase: ({ price, limit = 0, signed }: SignalContract, name: ReactNode): ReactNode => (
+      <>
+        A {signed === null ? "" : date(signed)}, a câmara fez um contrato de {strongEuros(price)} com {name}. O limite para o motivo registado era de {saidEuros(limit)}.
+      </>
+    ),
+    next: {
+      heading: "Sempre à beira do limite",
+      why: "Um valor mesmo abaixo do limite evita um processo mais aberto. Uma vez é comum. Várias vezes com a mesma empresa merece uma pergunta.",
+      normal: "A câmara pode fixar como preço máximo o próprio limite, e a empresa propõe quase isso.",
+      all: "Ver todas as empresas com três ou mais",
+    },
+    nextCase: (many: number, name: ReactNode): ReactNode => (
+      <>
+        {name} ganhou <strong>{count(many)} contratos</strong> a menos de 5% do limite legal.
+      </>
+    ),
+    nextOverall: (contracts: number, checked: number): string => `Ao todo, foram ${count(contracts)} dos ${count(checked)} contratos escolhidos pelo valor.`,
+    alone: {
+      heading: "Um concurso, um só concorrente",
+      why: "Sem ninguém a competir, não há outra proposta que faça baixar o preço.",
+      normal: "Há trabalhos que poucas empresas fazem, ou preços que não interessam a mais ninguém.",
+      all: "Ver todos os concursos com um só concorrente",
+    },
+    aloneCase: ({ price, full }: SignalContract, name: ReactNode): ReactNode => (
+      <>
+        {name} foi o único concorrente registado e ganhou {strongEuros(price)}
+        {full ? ", o preço máximo que a câmara aceitava pagar" : ""}.
+      </>
+    ),
+    aloneOverall: (alone: number, tenders: number): string => `Aconteceu em ${count(alone)} dos ${count(tenders)} contratos por concurso público que indicam os concorrentes.`,
+    full: "pelo preço máximo",
+    both: {
+      heading: "Recebe apoios e também ganha contratos",
+      why: "A mesma câmara dá-lhe dinheiro de duas maneiras, que são publicadas em sítios diferentes e raramente se veem juntas.",
+      normal: "Uma associação pode ter apoio para a sua atividade e, à parte, prestar um serviço à câmara.",
+      all: "Ver todas, com pelo menos 20 mil € de cada lado",
+    },
+    bothCase: ({ given, paid }: GivenAndPaid, name: ReactNode, years: number[]): ReactNode => (
+      <>
+        {name} recebeu {strongEuros(given[1])} em apoios e ganhou {strongEuros(paid[1])} em contratos, {span(years)}.
+      </>
+    ),
+    bothDetail: ({ given, paid }: GivenAndPaid): string =>
+      `${shortEuros(given[1])} em ${plural(given[0], "apoio", "apoios")} · ${shortEuros(paid[1])} em ${plural(paid[0], "contrato", "contratos")}`,
+    nearlyAll: {
+      heading: "Quase tudo da mesma câmara",
+      why: "Quase tudo o que a empresa ganhou em contratos públicos veio de um só cliente. O que faz para privados não se sabe.",
+      normal: "É comum numa empresa pequena da terra, que trabalha perto de casa.",
+      all: "Ver todas as empresas",
+    },
+    nearlyAllCase: ({ here, everywhere }: NearlyAll, name: ReactNode, years: number[]): ReactNode => (
+      <>
+        {name} ganhou {strongEuros(everywhere[1])} em contratos públicos, {span(years)}. <strong>{percent(here[1], everywhere[1])}</strong> vieram desta câmara.
+      </>
+    ),
+    nearlyAllDetail: ({ here, everywhere }: NearlyAll): string =>
+      `${percent(here[1], everywhere[1])} de ${shortEuros(everywhere[1])} · ${plural(here[0], "contrato", "contratos")} com esta câmara`,
   },
 };
 

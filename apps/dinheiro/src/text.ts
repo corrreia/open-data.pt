@@ -51,6 +51,8 @@ export function speech(language: Language) {
     euros: (value: number): string => exact.format(value),
     shortEuros,
     saidEuros,
+    /** Rounded down, so that only the whole of something is 100%. */
+    percent: (part: number, whole: number): string => `${Math.floor((part / whole) * 100)}%`,
     date,
     span,
     plural: (value: number, one: string, many: string): string => `${count(value)} ${value === 1 ? one : many}`,

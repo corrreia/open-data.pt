@@ -14,7 +14,8 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import { Compiler } from "./src/compile.ts";
 import { digestRegister, digestSubsidies, type SubsidyDigest } from "./src/digest.ts";
-import { listYear, PROCUREMENT, type Source } from "./src/format.ts";
+import { CONTRACT_YEARS, contractList, listYear, PROCUREMENT, type Source } from "./src/format.ts";
+import { type ContractDigest, digestContracts, SIGNAL_COUNCILS, signalsOf, signalsPath } from "./src/signals.ts";
 
 /** open-data.pt, or a kernel run with `pnpm dev` when `OPEN_DATA_API` names one. */
 const ORIGIN = process.env["OPEN_DATA_API"] ?? "https://open-data.pt";
@@ -53,7 +54,9 @@ const READERS = 3;
 /** The API's answers may come from a cache this old, so rows read sooner after a change may be the ones before it. */
 const CACHED_MS = 10 * 60_000;
 /** The code a digest comes from: when it changes, digests made by the old one are not used. */
-const MADE_BY = ["digest", "format", "theme"].reduce((hash, name) => hash.update(readFileSync(new URL(`src/${name}.ts`, import.meta.url))), createHash("sha256")).digest("hex");
+const MADE_BY = ["digest", "format", "signals", "theme"]
+  .reduce((hash, name) => hash.update(readFileSync(new URL(`src/${name}.ts`, import.meta.url))), createHash("sha256"))
+  .digest("hex");
 
 interface Published<Digest> {
   madeBy: string;
@@ -112,6 +115,24 @@ async function reader(): Promise<void> {
 }
 const [contracts] = await Promise.all([digestOf(register, digestRegister), ...Array.from({ length: READERS }, reader)]);
 
+/** Every year of contracts, for what no one organisation's own can answer. Nothing, unless all of them say what they were based on. */
+const contractYears = new Map<number, ContractDigest>();
+const contractLists = CONTRACT_YEARS.map((year) => {
+  const product = catalog.find(({ slug }) => slug === contractList(year));
+  if (!product) throw new Error(`${ORIGIN} does not serve ${contractList(year)}`);
+  return { year, product };
+});
+const unread = [...contractLists];
+async function contractReader(): Promise<void> {
+  for (let next = unread.shift(); next; next = unread.shift()) {
+    const digest = await digestOf(next.product, digestContracts);
+    if (digest) contractYears.set(next.year, digest);
+  }
+}
+await Promise.all(Array.from({ length: READERS }, contractReader));
+const signalled = contractYears.size === contractLists.length;
+if (!signalled) console.warn(`No signals: ${contractLists.length - contractYears.size} years of contracts do not say yet what they were based on`);
+
 const compiler = new Compiler();
 for (const product of lists) {
   const digest = years.get(product);
@@ -120,13 +141,16 @@ for (const product of lists) {
 compiler.addRegister(contracts);
 const sources = [...lists, register].map(sourceOf);
 
+const subsidyYears = new Map([...years].map(([product, digest]) => [listYear(product.slug) ?? 0, digest]));
+const signals = signalled ? SIGNAL_COUNCILS.map((nif) => [signalsPath(nif), signalsOf(nif, contractYears, subsidyYears)] as const) : [];
+
 const target = resolve(import.meta.dirname, "public/data");
 rmSync(target, { recursive: true, force: true });
 let files = 0;
 let bytes = 0;
 let largest = 0;
 const made = new Set<string>();
-for (const [path, content] of [...compiler.files(sources, new Date().toISOString()), ...digests]) {
+for (const [path, content] of [...compiler.files(sources, new Date().toISOString()), ...signals, ...digests]) {
   const file = resolve(target, path);
   // Paths are made from tax numbers and names in the lists: none may lead out of the folder.
   if (!file.startsWith(`${target}${sep}`)) throw new Error(`${path} is outside ${target}`);

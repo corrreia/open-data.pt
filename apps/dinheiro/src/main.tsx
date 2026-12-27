@@ -6,6 +6,7 @@ import { AboutPage, CountryPage, GrantorPage, HomePage, LostPage, RecipientPage,
 import { LANGUAGE } from "./language.ts";
 import { t } from "./messages.ts";
 import { isTheme } from "./theme.ts";
+import { SignalsPage } from "./signals-page.tsx";
 import { Link, useOtherAddress, usePath } from "./router.tsx";
 
 function Page() {
@@ -15,6 +16,8 @@ function Page() {
   if (page === "da" && nif) return <GrantorPage key={nif} nif={nif} />;
   const [, council, theme] = /^\/camara\/(\d{9})\/([a-z]+)\/?$/.exec(path) ?? [];
   if (council && isTheme(theme)) return <ThemePage key={path} nif={council} theme={theme} />;
+  const [, looked] = /^\/invulgar\/(\d{9})\/?$/.exec(path) ?? [];
+  if (looked) return <SignalsPage key={looked} nif={looked} />;
   if (/^\/procurar\/?$/.test(path)) return <SearchPage />;
   if (/^\/pais\/?$/.test(path)) return <CountryPage />;
   if (/^\/sobre\/?$/.test(path)) return <AboutPage />;

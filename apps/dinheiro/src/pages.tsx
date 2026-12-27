@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode, useDeferredValue, useEffect, useRef, useState } from "react";
-import { matches, readContracts, readCouncilThemes, readGrantorRecipients, readGrantors, readHome, readRecipient, search, type WonContract } from "./data.ts";
+import { matches, readContracts, readCouncilThemes, readGrantorRecipients, readGrantors, readHome, readRecipient, readSignals, search, type WonContract } from "./data.ts";
 import {
   askedNif,
   CONTRACT_YEARS,
@@ -19,6 +19,7 @@ import { t } from "./messages.ts";
 import { Note } from "./note.tsx";
 import { BackLink, cameFrom, Link, setInAddress, useInAddress, useKept } from "./router.tsx";
 import { cut, type Part } from "./share.ts";
+import { SIGNAL_COUNCILS } from "./signals.ts";
 import { council, count, euros, readable } from "./text.ts";
 import { type Theme, THEMES } from "./theme.ts";
 import { More, Outside, RecipientRow, Row, useReading, useTitle, Waiting, Years } from "./ui.tsx";
@@ -61,6 +62,7 @@ export function HomePage() {
         <h1>{t.home.question(picker, chosen?.name ?? FIRST_COUNCIL_NAME)}</h1>
         {chosen ? <ThemesNote key={chosen.nif} grantor={chosen} /> : <Waiting reading={reading} />}
       </section>
+      {chosen && SIGNAL_COUNCILS.includes(chosen.nif) && <SignalsLink key={`signals ${chosen.nif}`} grantor={chosen} />}
       <SearchSection />
       <section>
         <h2>{t.home.twoColours}</h2>
@@ -134,6 +136,19 @@ function ThemesNote({ grantor: { nif } }: { grantor: Grantor }) {
         <Link href={`/da/${nif}`}>{t.home.everyone}</Link>
       </p>
     </>
+  );
+}
+
+/** The way to what stands out in a council's contracts, once there is something to show. */
+function SignalsLink({ grantor: { nif, name } }: { grantor: Grantor }) {
+  const reading = useReading(`signals ${nif}`, () => readSignals(nif));
+  if (reading.state !== "read" || !reading.content) return null;
+  return (
+    <p className="aside">
+      <Link href={`/invulgar/${nif}`}>
+        {t.signals.link(council(name).place)} <span aria-hidden="true">→</span>
+      </Link>
+    </p>
   );
 }
 

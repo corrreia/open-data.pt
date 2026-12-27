@@ -125,7 +125,10 @@ describe("IMPIC contracts", () => {
   });
 
   it("does not take an empty list of bidders or a base price of zero for an answer", async () => {
-    const { records } = await read([contract({ concorrentes: [], precoBaseProcedimento: 0 }), contract({ idcontrato: "2", concorrentes: null, regime: "Decreto-Lei n.º 40-A/2026" })]);
+    const { records } = await read([
+      contract({ concorrentes: [], precoBaseProcedimento: 0 }),
+      contract({ idcontrato: "2", concorrentes: null, regime: "Decreto-Lei n.º 40-A/2026" }),
+    ]);
     expect(records.map(({ payload }) => [payload.bidders, payload.basePrice, payload.regime])).toEqual([
       [null, null, "( DL 111-B/2017 )"],
       [null, 9500, "Decreto-Lei n.º 40-A/2026"],

@@ -23,6 +23,7 @@ import {
 } from "./format.ts";
 import { kindOf } from "./kind.ts";
 import { type Recipient, recipientOf } from "./recipient.ts";
+import { type Signals, signalsPath } from "./signals.ts";
 
 const read = new Map<string, Promise<unknown>>();
 
@@ -54,6 +55,8 @@ export const readGrantors = (): Promise<Grantor[]> => needed("grantors.json");
 export const readGrantorRecipients = (nif: string): Promise<GrantorRecipients | undefined> => file(grantorPath(nif));
 
 export const readCouncilThemes = (nif: string): Promise<CouncilThemes | undefined> => file(councilPath(nif));
+
+export const readSignals = (nif: string): Promise<Signals | undefined> => file(signalsPath(nif));
 
 /** open-data.pt, or a kernel run with `pnpm dev` when `VITE_OPEN_DATA_API` names one. */
 const API = `${import.meta.env["VITE_OPEN_DATA_API"] ?? "https://open-data.pt"}/api/products`;

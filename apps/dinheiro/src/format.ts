@@ -76,6 +76,7 @@ export const PROCUREMENT = "base-procurement-entities";
 /** One row of `base-contracts-<year>`: a contract, once for each organisation that won it. */
 export interface Contract {
   contractId: string;
+  winnerTaxId: string;
   winner: string;
   /** How many won it together; the price is the whole contract's. */
   winners: number;
@@ -83,8 +84,16 @@ export interface Contract {
   buyer: string | null;
   buyers: number;
   object: string | null;
+  contractType: string | null;
   procedure: string | null;
+  /** The article it was awarded under. This and the next two are missing from a year collected before they were served. */
+  legalBasis?: string | null;
+  /** The law it followed, as the buyer named it. */
+  regime?: string | null;
+  bidders?: number | null;
   price: number | null;
+  /** The most the buyer said it would pay. */
+  basePrice?: number | null;
   signedDate: string | null;
   publishedDate: string | null;
 }
