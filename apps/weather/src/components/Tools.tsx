@@ -1,3 +1,4 @@
+import { LANGUAGE, say } from "../language.ts";
 import { LayersIcon, LocateFixedIcon, LoaderCircleIcon, MinusIcon, NavigationIcon, PlusIcon, SparklesIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
@@ -12,6 +13,8 @@ import { Button } from "./ui/button.tsx";
 
 /** Turned less than this the map still has north at the top, and needs no compass. */
 const STRAIGHT = 0.03;
+
+const OTHER = LANGUAGE === "en" ? "pt" : "en";
 
 function Compass() {
   const world = useWorld();
@@ -28,8 +31,8 @@ function Compass() {
   return (
     <Button
       size="icon"
-      aria-label="Virar o mapa para norte"
-      title="Virar o mapa para norte"
+      aria-label={say("Virar o mapa para norte", "Turn the map to north")}
+      title={say("Virar o mapa para norte", "Turn the map to north")}
       tabIndex={turned ? 0 : -1}
       className={cn("transition-opacity duration-300", !turned && "invisible opacity-0")}
       onClick={() => world?.faceNorth()}
@@ -49,6 +52,8 @@ export function Tools(props: {
   /** The layer laid over the map, if one is. */
   layer: string | undefined;
   locating: boolean;
+  /** This page in the other language. */
+  elsewhere: string;
   onLocate: () => void;
   pretence: Pretence | undefined;
   onPretend: (chosen: Pretence | undefined) => void;
@@ -81,33 +86,39 @@ export function Tools(props: {
       <Button
         size="icon"
         aria-expanded={open === "layers"}
-        aria-label="Camadas do mapa"
-        title="Camadas do mapa"
+        aria-label={say("Camadas do mapa", "Map layers")}
+        title={say("Camadas do mapa", "Map layers")}
         className={cn(open === "layers" && pressed)}
         onClick={() => setOpen(open === "layers" ? undefined : "layers")}
       >
         <LayersIcon className="size-5" />
       </Button>
-      <Button size="icon" aria-label="Usar a minha localização" title="Usar a minha localização" onClick={props.onLocate}>
+      <Button size="icon" aria-label={say("Usar a minha localização", "Use my location")} title={say("Usar a minha localização", "Use my location")} onClick={props.onLocate}>
         {props.locating ? <LoaderCircleIcon className="size-5 animate-spin" /> : <LocateFixedIcon className="size-5" />}
       </Button>
       {props.layer === undefined ? (
         <Button
           size="icon"
           aria-expanded={open === "play"}
-          aria-label="Brincar com o tempo"
-          title="Brincar com o tempo"
+          aria-label={say("Brincar com o tempo", "Play with the weather")}
+          title={say("Brincar com o tempo", "Play with the weather")}
           className={cn((open === "play" || props.pretence !== undefined) && pressed)}
           onClick={() => setOpen(open === "play" ? undefined : "play")}
         >
           <SparklesIcon className="size-5" />
         </Button>
       ) : null}
+      <Button asChild size="icon">
+        <a href={props.elsewhere} hrefLang={OTHER} lang={OTHER} title={say("Read in English", "Ler em português")}>
+          <span aria-hidden="true">{OTHER.toUpperCase()}</span>
+          <span className="sr-only">{say("Read in English", "Ler em português")}</span>
+        </a>
+      </Button>
       <div className="pane grid rounded-full max-lg:hidden">
-        <Button variant="ghost" size="icon" aria-label="Aproximar" title="Aproximar" onClick={() => world?.zoom(0.5)}>
+        <Button variant="ghost" size="icon" aria-label={say("Aproximar", "Zoom in")} title={say("Aproximar", "Zoom in")} onClick={() => world?.zoom(0.5)}>
           <PlusIcon className="size-5" />
         </Button>
-        <Button variant="ghost" size="icon" aria-label="Afastar" title="Afastar" onClick={() => world?.zoom(2)}>
+        <Button variant="ghost" size="icon" aria-label={say("Afastar", "Zoom out")} title={say("Afastar", "Zoom out")} onClick={() => world?.zoom(2)}>
           <MinusIcon className="size-5" />
         </Button>
       </div>
@@ -115,7 +126,7 @@ export function Tools(props: {
 
       {open === "layers" ? (
         <Panel>
-          <nav aria-label="Camadas do mapa" className="pane rounded-3xl p-2">
+          <nav aria-label={say("Camadas do mapa", "Map layers")} className="pane rounded-3xl p-2">
             <ul className="grid grid-cols-3 gap-1 sm:grid-cols-4">
               {LAYERS.map((each) => (
                 <li key={each.slug}>
@@ -157,7 +168,7 @@ export function Tools(props: {
               className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl text-sm font-semibold -outline-offset-2 transition-colors hover:bg-white/15 [&_svg]:size-5"
             >
               {loud ? <Volume2Icon aria-hidden="true" /> : <VolumeXIcon aria-hidden="true" />}
-              {loud ? "Som ligado" : "Som desligado"}
+              {loud ? say("Som ligado", "Sound on") : say("Som desligado", "Sound off")}
             </button>
           </div>
         </Panel>

@@ -1,3 +1,4 @@
+import { say } from "../language.ts";
 import { CloudFogIcon, CloudLightningIcon, CloudRainIcon, CloudyIcon, type LucideIcon, SnowflakeIcon, SunIcon, ThermometerSunIcon } from "lucide-react";
 import { cn } from "../lib/cn.ts";
 import type { Weather } from "../world/world.ts";
@@ -15,18 +16,18 @@ export interface Pretence {
 }
 
 const PRETENCES: readonly Pretence[] = [
-  { slug: "sol", name: "Sol", Icon: SunIcon, weather: { ...skyOf("clear"), temperature: 24, wind: 8 }, sunny: true },
-  { slug: "nuvens", name: "Nuvens", Icon: CloudyIcon, weather: { ...skyOf("partly"), cover: 0.55, temperature: 18, wind: 18 }, sunny: true },
-  { slug: "chuva", name: "Chuva", Icon: CloudRainIcon, weather: { ...skyOf("rain"), temperature: 13, wind: 28 }, sunny: false },
-  { slug: "trovoada", name: "Trovoada", Icon: CloudLightningIcon, weather: { ...skyOf("storm"), temperature: 15, wind: 42 }, sunny: false },
-  { slug: "neve", name: "Neve", Icon: SnowflakeIcon, weather: { ...skyOf("snow"), temperature: -3, wind: 10 }, sunny: false },
-  { slug: "nevoeiro", name: "Nevoeiro", Icon: CloudFogIcon, weather: { ...skyOf("fog"), temperature: 8, wind: 3 }, sunny: true },
-  { slug: "calor", name: "Calor", Icon: ThermometerSunIcon, weather: { ...skyOf("clear"), cover: 0.03, temperature: 41, wind: 6 }, sunny: true },
+  { slug: "sol", name: say("Sol", "Sun"), Icon: SunIcon, weather: { ...skyOf("clear"), temperature: 24, wind: 8 }, sunny: true },
+  { slug: "nuvens", name: say("Nuvens", "Clouds"), Icon: CloudyIcon, weather: { ...skyOf("partly"), cover: 0.55, temperature: 18, wind: 18 }, sunny: true },
+  { slug: "chuva", name: say("Chuva", "Rain"), Icon: CloudRainIcon, weather: { ...skyOf("rain"), temperature: 13, wind: 28 }, sunny: false },
+  { slug: "trovoada", name: say("Trovoada", "Storm"), Icon: CloudLightningIcon, weather: { ...skyOf("storm"), temperature: 15, wind: 42 }, sunny: false },
+  { slug: "neve", name: say("Neve", "Snow"), Icon: SnowflakeIcon, weather: { ...skyOf("snow"), temperature: -3, wind: 10 }, sunny: false },
+  { slug: "nevoeiro", name: say("Nevoeiro", "Fog"), Icon: CloudFogIcon, weather: { ...skyOf("fog"), temperature: 8, wind: 3 }, sunny: true },
+  { slug: "calor", name: say("Calor", "Heat"), Icon: ThermometerSunIcon, weather: { ...skyOf("clear"), cover: 0.03, temperature: 41, wind: 6 }, sunny: true },
 ];
 
 export function Pretend(props: { chosen: Pretence | undefined; onChoose: (chosen: Pretence | undefined) => void }) {
   return (
-    <ul aria-label="Brincar com o tempo" className="grid grid-cols-4 gap-1">
+    <ul aria-label={say("Brincar com o tempo", "Play with the weather")} className="grid grid-cols-4 gap-1">
       {PRETENCES.map((each) => (
         <li key={each.slug}>
           <button

@@ -10,8 +10,14 @@ export default defineConfig({
     // three.js is most of the bundle and all of it is needed for the first frame.
     chunkSizeWarningLimit: 900,
     emptyOutDir: true,
-    // Two pages: the weather, and the sources at /credits/.
-    rollupOptions: { input: { map: resolve(import.meta.dirname, "index.html"), credits: resolve(import.meta.dirname, "credits/index.html") } },
+    // The weather, and the sources at /credits/ in each language: at the English address the Worker answers it with credits/en/.
+    rollupOptions: {
+      input: {
+        map: resolve(import.meta.dirname, "index.html"),
+        credits: resolve(import.meta.dirname, "credits/index.html"),
+        creditsEnglish: resolve(import.meta.dirname, "credits/en/index.html"),
+      },
+    },
     target: "es2022",
   },
 });

@@ -1,3 +1,4 @@
+import { say } from "../language.ts";
 import {
   ActivityIcon,
   CloudRainIcon,
@@ -28,10 +29,10 @@ import { coastOf } from "../details/Sea.tsx";
 import { StationDay } from "../components/StationDay.tsx";
 import { distanceKm, PLACES } from "../places.ts";
 import { known } from "../regions.ts";
-import { colourOn, css, FIRE_COLOURS, strip, uvColour, uvInk, uvName, WARNING_LEVELS } from "../scales.ts";
+import { colourOn, css, FIRE_COLOURS, fireName, strip, uvColour, uvInk, uvName, WARNING_LEVELS } from "../scales.ts";
 import { Heights, project } from "../terrain/geometry.ts";
-import { AREAS, byArea, countOf, inForce, longitudeOf, standing } from "../warnings.ts";
-import { WeatherIcon } from "../WeatherIcon.tsx";
+import { AREAS, byArea, countOf, inForce, kindOf, longitudeOf, standing } from "../warnings.ts";
+import { nameOf, WeatherIcon } from "../WeatherIcon.tsx";
 import type { Layer } from "./layer.ts";
 
 /** Everything the map can show, each with how it is read and drawn. */
@@ -56,19 +57,30 @@ function Keys(props: { of: readonly (readonly [colour: number, name: string])[] 
   );
 }
 
+/** IPMA's words for the wind's strength, in English. */
+const BLOWS = new Map([
+  ["Fraco", "Light wind"],
+  ["Moderado", "Moderate wind"],
+  ["Forte", "Strong wind"],
+  ["Muito forte", "Very strong wind"],
+]);
+
 function forecastMore(day: CityForecast): ReactNode {
   const wind = COMPASS.get(day.windDirection ?? "");
   return (
     <p>
-      {day.weatherType}.{known(day.precipitationProbability) ? ` Chuva: ${Math.round(day.precipitationProbability)} % de probabilidade.` : ""}
-      {wind === undefined ? "" : ` Vento ${(day.windSpeedClass ?? "").toLowerCase()} de ${wind.name}.`}
+      {nameOf(day)}.
+      {known(day.precipitationProbability)
+        ? say(` Chuva: ${Math.round(day.precipitationProbability)} % de probabilidade.`, ` ${Math.round(day.precipitationProbability)}% chance of rain.`)
+        : ""}
+      {wind === undefined ? "" : say(` Vento ${(day.windSpeedClass ?? "").toLowerCase()} de ${wind.name}.`, ` ${BLOWS.get(day.windSpeedClass ?? "") ?? "Wind"} from ${wind.name}.`)}
     </p>
   );
 }
 
 const forecast: Layer = {
   slug: "previsao",
-  name: "Previsão",
+  name: say("Previsão", "Forecast"),
   Icon: CloudSunIcon,
   async load() {
     const today = lisbonToday();
@@ -82,8 +94,8 @@ const forecast: Layer = {
         today,
       ),
       draw: (date) => ({
-        legend: "Tempo previsto e temperatura máxima.",
-        empty: "O IPMA ainda não publicou a previsão.",
+        legend: say("Tempo previsto e temperatura máxima.", "Forecast weather and highest temperature."),
+        empty: say("O IPMA ainda não publicou a previsão.", "IPMA has not published the forecast yet."),
         marks: days
           .filter((day) => day.forecastDate === date)
           .toSorted((a, b) => order(a.city) - order(b.city))
@@ -126,11 +138,11 @@ function observed(measure: Measure, Icon: LucideIcon): Layer {
       return {
         dates: [],
         draw: () => ({
-          empty: "Nenhuma estação mediu isto nas últimas horas.",
+          empty: say("Nenhuma estação mediu isto nas últimas horas.", "No station has measured this in the last hours."),
           legend: (
             <div className="grid gap-1">
               <span>
-                {measure.name} na última hora, {unit}
+                {measure.name} {say("na última hora", "in the last hour")}, {unit}
               </span>
               <span aria-hidden="true" className="block h-2 rounded-full" style={{ background: strip(scale) }} />
               <span className="flex justify-between tabular-nums">
@@ -150,8 +162,9 @@ function observed(measure: Measure, Icon: LucideIcon): Layer {
             more: () => (
               <div className="grid gap-2">
                 <p>
-                  Medido às {format.hour(station.observationTime, station.longitude)}
-                  {measure.key === "wind-speed" && COMPASS.has(station.windDirection ?? "") ? `, de ${COMPASS.get(station.windDirection ?? "")?.name}` : ""}. Últimas 24 horas:
+                  {say("Medido às", "Measured at")} {format.hour(station.observationTime, station.longitude)}
+                  {measure.key === "wind-speed" && COMPASS.has(station.windDirection ?? "") ? `, ${say("de", "from")} ${COMPASS.get(station.windDirection ?? "")?.name}` : ""}.{" "}
+                  {say("Últimas 24 horas", "Last 24 hours")}:
                 </p>
                 <StationDay station={station} measure={measure} />
               </div>
@@ -171,7 +184,7 @@ function observed(measure: Measure, Icon: LucideIcon): Layer {
 
 const warnings: Layer = {
   slug: "avisos",
-  name: "Avisos",
+  name: say("Avisos", "Warnings"),
   Icon: TriangleAlertIcon,
   async load() {
     const [all, areas] = await Promise.all([readWarnings(), readAreas()]);
@@ -184,7 +197,7 @@ const warnings: Layer = {
     return {
       dates: [],
       draw: () => ({
-        empty: "Não há avisos em vigor nem previstos.",
+        empty: say("Não há avisos em vigor nem previstos.", "There are no warnings in force or ahead."),
         legend: <Keys of={[...WARNING_LEVELS.values()].map((level) => [level.colour, level.name] as const)} />,
         paint: (point, into) => void into.setHex(colours.find((area) => area.land.has(point))?.colour ?? CALM),
         marks: [...warned].flatMap(([code, list]) => {
@@ -202,8 +215,9 @@ const warnings: Layer = {
                 <ul className="grid gap-1">
                   {list.map((warning) => (
                     <li key={`${warning.type}:${warning.startTime}`}>
-                      <b className="font-semibold">{warning.type}</b>, {inForce(warning, now) ? "em vigor" : `de ${format.when(warning.startTime, longitudeOf(warning.areaCode))}`}{" "}
-                      até {format.when(warning.endTime, longitudeOf(warning.areaCode))}. {warning.text}
+                      <b className="font-semibold">{kindOf(warning)}</b>,{" "}
+                      {inForce(warning, now) ? say("em vigor", "in force") : `${say("de", "from")} ${format.when(warning.startTime, longitudeOf(warning.areaCode))}`}{" "}
+                      {say("até", "until")} {format.when(warning.endTime, longitudeOf(warning.areaCode))}. <span lang="pt">{warning.text}</span>
                     </li>
                   ))}
                 </ul>
@@ -223,7 +237,7 @@ const warnings: Layer = {
 
 const sea: Layer = {
   slug: "mar",
-  name: "Mar",
+  name: say("Mar", "Sea"),
   Icon: WavesIcon,
   async load() {
     const all = await readSea();
@@ -233,8 +247,8 @@ const sea: Layer = {
         lisbonToday(),
       ),
       draw: (date) => ({
-        empty: "O IPMA ainda não publicou a previsão do mar.",
-        legend: "Altura máxima das ondas, e para onde vão.",
+        empty: say("O IPMA ainda não publicou a previsão do mar.", "IPMA has not published the sea forecast yet."),
+        legend: say("Altura máxima das ondas, e para onde vão.", "Highest waves, and where they are heading."),
         marks: all
           .filter((each) => each.forecastDate === date)
           .toSorted((a, b) => (b.waveHeightMax ?? 0) - (a.waveHeightMax ?? 0))
@@ -246,8 +260,9 @@ const sea: Layer = {
             value: format.range(each.waveHeightMin, each.waveHeightMax, "m"),
             more: () => (
               <p>
-                {COMPASS.has(each.waveDirection ?? "") ? `Ondas de ${COMPASS.get(each.waveDirection ?? "")?.name}. ` : ""}Período de{" "}
-                {format.range(each.wavePeriodMin, each.wavePeriodMax, "s")}. Água a {format.range(each.seaSurfaceTemperatureMin, each.seaSurfaceTemperatureMax, "°C")}.
+                {COMPASS.has(each.waveDirection ?? "") ? `${say("Ondas de", "Waves from")} ${COMPASS.get(each.waveDirection ?? "")?.name}. ` : ""}
+                {say("Período de", "Period of")} {format.range(each.wavePeriodMin, each.wavePeriodMax, "s")}. {say("Água a", "Water at")}{" "}
+                {format.range(each.seaSurfaceTemperatureMin, each.seaSurfaceTemperatureMax, "°C")}.
               </p>
             ),
             node: (
@@ -264,7 +279,7 @@ const sea: Layer = {
 
 const uv: Layer = {
   slug: "uv",
-  name: "Índice UV",
+  name: say("Índice UV", "UV index"),
   Icon: SunIcon,
   async load() {
     const all = await readUv();
@@ -274,7 +289,7 @@ const uv: Layer = {
         lisbonToday(),
       ),
       draw: (date) => ({
-        empty: "O IPMA não tem previsão do índice ultravioleta.",
+        empty: say("O IPMA não tem previsão do índice ultravioleta.", "IPMA has no forecast of the UV index."),
         legend: <Keys of={[1, 4, 7, 9, 11].map((index) => [uvColour(index), uvName(index)] as const)} />,
         marks: all
           .filter((each) => each.date === date)
@@ -298,19 +313,19 @@ const uv: Layer = {
 
 const fire: Layer = {
   slug: "incendio",
-  name: "Perigo de incêndio",
+  name: say("Perigo de incêndio", "Fire danger"),
   Icon: FlameIcon,
   async load() {
     const all = await readFireRisk();
     const names = new Map(PLACES.map((place) => [place.code, place]));
-    const labels = new Map(all.map((each) => [each.riskLevel, each.riskLabel]));
+    const labels = new Map(all.map((each) => [each.riskLevel, fireName(each.riskLevel, each.riskLabel)]));
     return {
       dates: datesFrom(
         all.map((each) => each.forecastDate),
         lisbonToday(),
       ),
       draw: (date) => ({
-        empty: "O IPMA não tem previsão do perigo de incêndio.",
+        empty: say("O IPMA não tem previsão do perigo de incêndio.", "IPMA has no forecast of fire danger."),
         legend: <Keys of={[...labels].toSorted(([a], [b]) => a - b).map(([level, label]) => [FIRE_COLOURS[level] ?? 0x999999, label] as const)} />,
         marks: all
           .filter((each) => each.forecastDate === date && names.has(each.municipalityCode))
@@ -320,7 +335,7 @@ const fire: Layer = {
             longitude: each.longitude,
             latitude: each.latitude,
             name: names.get(each.municipalityCode)?.name ?? each.municipalityCode,
-            value: each.riskLabel,
+            value: fireName(each.riskLevel, each.riskLabel),
             node: <span className="block size-3.5 rounded-full border border-black/50" style={{ background: css(FIRE_COLOURS[each.riskLevel] ?? 0x999999) }} />,
           })),
       }),
@@ -332,7 +347,7 @@ const HOUR_MS = 3_600_000;
 
 const fires: Layer = {
   slug: "fogos",
-  name: "Fogos",
+  name: say("Fogos", "Fires"),
   Icon: FlameKindlingIcon,
   async load() {
     const sightings = await readFireSightings();
@@ -345,17 +360,24 @@ const fires: Layer = {
     return {
       dates: [],
       draw: () => ({
-        empty: "O satélite não viu nenhum fogo em Portugal nas últimas 24 horas.",
-        legend: "Focos de calor vistos pelo Meteosat nas últimas 24 horas. São sinais num quadrado de 2,5 km, não incêndios confirmados. Em caso de emergência, ligue 112.",
+        empty: say("O satélite não viu nenhum fogo em Portugal nas últimas 24 horas.", "The satellite has seen no fire in Portugal in the last 24 hours."),
+        legend: say(
+          "Focos de calor vistos pelo Meteosat nas últimas 24 horas. São sinais num quadrado de 2,5 km, não incêndios confirmados. Em caso de emergência, ligue 112.",
+          "Heat seen by Meteosat in the last 24 hours. These are signals in a square of 2.5 km, not confirmed fires. In an emergency, call 112.",
+        ),
         marks: seen.map(({ fire, hours }) => {
           const town = PLACES.toSorted((a, b) => distanceKm(fire, a) - distanceKm(fire, b))[0];
           return {
             id: `${fire.latitude}:${fire.longitude}`,
             longitude: fire.longitude,
             latitude: fire.latitude,
-            name: `Perto de ${town?.name ?? "Portugal"}`,
-            value: fire.sure ? "Provável" : "Possível",
-            more: () => <p>Visto pela última vez {format.when(fire.seenAt, fire.longitude)}.</p>,
+            name: `${say("Perto de", "Near")} ${town?.name ?? "Portugal"}`,
+            value: fire.sure ? say("Provável", "Likely") : say("Possível", "Possible"),
+            more: () => (
+              <p>
+                {say("Visto pela última vez", "Last seen")} {format.when(fire.seenAt, fire.longitude)}.
+              </p>
+            ),
             node: (
               <span
                 className="block size-4 rounded-full border-2 border-white bg-[#ff6a1f]"
@@ -371,15 +393,15 @@ const fires: Layer = {
 
 const quakes: Layer = {
   slug: "sismos",
-  name: "Sismos",
+  name: say("Sismos", "Earthquakes"),
   Icon: ActivityIcon,
   async load() {
     const all = await readEarthquakes();
     return {
       dates: [],
       draw: () => ({
-        empty: "O IPMA não registou sismos nos últimos trinta dias.",
-        legend: "Sismos dos últimos trinta dias. O círculo cresce com a magnitude.",
+        empty: say("O IPMA não registou sismos nos últimos trinta dias.", "IPMA has recorded no earthquakes in the last thirty days."),
+        legend: say("Sismos dos últimos trinta dias. O círculo cresce com a magnitude.", "Earthquakes of the last thirty days. The circle grows with the magnitude."),
         marks: all
           .filter((quake) => known(quake.magnitude))
           .toSorted((a, b) => (b.magnitude ?? 0) - (a.magnitude ?? 0))
@@ -394,7 +416,8 @@ const quakes: Layer = {
               more: () => (
                 <p>
                   {format.when(quake.time)}
-                  {known(quake.depth) ? `, a ${format.number(quake.depth)} km de profundidade` : ""}.{felt(quake) ? " Sentido pela população." : ""}
+                  {known(quake.depth) ? say(`, a ${format.number(quake.depth)} km de profundidade`, `, ${format.number(quake.depth)} km deep`) : ""}.
+                  {felt(quake) ? say(" Sentido pela população.", " Felt by people.") : ""}
                 </p>
               ),
               node: <span className="block rounded-full border-2 border-[#ff6a4d] bg-[#ff6a4d]/25" style={{ width: size, height: size }} />,
@@ -407,7 +430,7 @@ const quakes: Layer = {
 
 const lightning: Layer = {
   slug: "trovoada",
-  name: "Trovoada",
+  name: say("Trovoada", "Lightning"),
   Icon: ZapIcon,
   async load() {
     const now = Date.now();
@@ -415,8 +438,8 @@ const lightning: Layer = {
     return {
       dates: [],
       draw: () => ({
-        empty: "Nenhuma descarga elétrica localizada nas últimas 24 horas.",
-        legend: "Descargas elétricas das últimas 24 horas. As mais recentes são as mais carregadas.",
+        empty: say("Nenhuma descarga elétrica localizada nas últimas 24 horas.", "No lightning located in the last 24 hours."),
+        legend: say("Descargas elétricas das últimas 24 horas. As mais recentes são as mais carregadas.", "Lightning of the last 24 hours. The most recent is the darkest."),
         marks: recent
           .toSorted((a, b) => b.occurredAt.localeCompare(a.occurredAt))
           .map((each, index) => {
@@ -425,9 +448,13 @@ const lightning: Layer = {
               id: `${each.occurredAt}:${index}`,
               longitude: each.longitude,
               latitude: each.latitude,
-              name: `Perto de ${town?.name ?? each.region}`,
+              name: `${say("Perto de", "Near")} ${town?.name ?? each.region}`,
               value: format.when(each.occurredAt),
-              more: () => <p>Descarga {each.type === "in-cloud" ? "dentro da nuvem" : "entre a nuvem e o solo"}.</p>,
+              more: () => (
+                <p>
+                  {each.type === "in-cloud" ? say("Descarga dentro da nuvem.", "Within the cloud.") : say("Descarga entre a nuvem e o solo.", "Between the cloud and the ground.")}
+                </p>
+              ),
               node: <span className="block size-2.5 rotate-45 border border-white bg-violet-700" style={{ opacity: 1 - ((now - Date.parse(each.occurredAt)) / DAY_MS) * 0.7 }} />,
             };
           }),

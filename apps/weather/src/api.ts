@@ -4,6 +4,7 @@
  * have and reads them. Whatever is worked out from them is worked out by the page that shows it.
  */
 
+import { say } from "./language.ts";
 import { shared, sharedBy } from "./lib/data.ts";
 
 /** open-data.pt, or a kernel run with `pnpm dev` when the build is given `VITE_OPEN_DATA_API`. */
@@ -11,8 +12,9 @@ const API = `${import.meta.env["VITE_OPEN_DATA_API"] ?? "https://open-data.pt"}/
 
 async function read<Row>(path: string): Promise<Row[]> {
   const answer = await fetch(`${API}/${path}`);
-  if (answer.status === 429) throw new Error("open-data.pt recebeu demasiados pedidos desta rede: espere um minuto");
-  if (!answer.ok) throw new Error(`open-data.pt respondeu ${answer.status}`);
+  if (answer.status === 429)
+    throw new Error(say("open-data.pt recebeu demasiados pedidos desta rede: espere um minuto", "open-data.pt has had too many requests from this network: wait a minute"));
+  if (!answer.ok) throw new Error(say(`open-data.pt respondeu ${answer.status}`, `open-data.pt answered ${answer.status}`));
   // SAFETY: every list open-data.pt answers is `{ data: [...] }`, and each caller names the product whose rows it reads.
   return ((await answer.json()) as { data: Row[] }).data;
 }

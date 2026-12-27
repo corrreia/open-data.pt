@@ -1,3 +1,4 @@
+import { say } from "../language.ts";
 import { LoaderCircleIcon, LocateFixedIcon, MapPinIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { locate } from "../lib/locate.ts";
@@ -14,7 +15,7 @@ export function find(typed: string): Place[] {
   if (wanted === "") return [];
   const rank = (place: Place): number => {
     const name = plain(place.name);
-    if (name.startsWith(wanted)) return 0;
+    if (name.startsWith(wanted) || plain(place.official).startsWith(wanted)) return 0;
     if (name.includes(` ${wanted}`)) return 1;
     return plain(place.district).includes(wanted) ? 2 : 3;
   };
@@ -50,23 +51,25 @@ export function PlaceSearch(props: { open: boolean; onOpenChange: (open: boolean
   };
 
   return (
-    <CommandDialog open={props.open} onOpenChange={props.onOpenChange} title="Escolher o concelho">
+    <CommandDialog open={props.open} onOpenChange={props.onOpenChange} title={say("Escolher o concelho", "Choose a municipality")}>
       <Command shouldFilter={false} className="flex min-h-0 flex-1 flex-col">
-        <CommandInput value={typed} onValueChange={setTyped} placeholder="Procurar um concelho" onCancel={() => props.onOpenChange(false)} />
+        <CommandInput value={typed} onValueChange={setTyped} placeholder={say("Procurar um concelho", "Search for a municipality")} onCancel={() => props.onOpenChange(false)} />
         <Command.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
           {searching ? null : (
             <CommandGroup>
               <CommandItem value="here" onSelect={here} disabled={locating} className="font-medium">
                 {locating ? <LoaderCircleIcon className="animate-spin" /> : <LocateFixedIcon />}
-                {locating ? "A localizar…" : "Usar a minha localização"}
+                {locating ? say("A localizar…", "Finding you…") : say("Usar a minha localização", "Use my location")}
               </CommandItem>
               <p role="status" className="px-3 text-sm text-bad empty:hidden">
                 {problem}
               </p>
             </CommandGroup>
           )}
-          {searching && found.length === 0 ? <p className="p-6 text-center text-sm text-white/70">Nenhum concelho com esse nome.</p> : null}
-          <CommandGroup {...(searching ? {} : { heading: "Sugestões" })}>
+          {searching && found.length === 0 ? (
+            <p className="p-6 text-center text-sm text-white/70">{say("Nenhum concelho com esse nome.", "No municipality by that name.")}</p>
+          ) : null}
+          <CommandGroup {...(searching ? {} : { heading: say("Sugestões", "Suggestions") })}>
             {(searching ? found : SUGGESTED).map((place) => (
               <CommandItem key={place.code} value={place.code} onSelect={() => choose(place, false)}>
                 <MapPinIcon />

@@ -270,7 +270,7 @@ async function bakePlaces(): Promise<void> {
     outlines[areaCode] = polygons.flatMap((polygon) => polygon.slice(0, 1)).map((ring) => ring.map(([longitude, latitude]) => [rounded(longitude), rounded(latitude)]));
   }
 
-  const places: Place[] = [];
+  const places: Omit<Place, "official">[] = [];
   for (const row of mainland.rows) {
     const area = DISTRICT_AREAS[Number(row.dtmn?.slice(0, 2)) - 1];
     if (row.dtmn === undefined || row.municipio === undefined || row.distrito_ilha === undefined || row.longitude === undefined || row.latitude === undefined || area === undefined)

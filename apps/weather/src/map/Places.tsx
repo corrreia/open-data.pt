@@ -45,7 +45,7 @@ export function Places(props: { here: Here; chosen: Place | undefined; day: stri
   const marks = useMemo((): MapMark[] => {
     const date = day ?? here.today;
     const cities = (forecasts ?? []).filter((each) => each.forecastDate === date);
-    const cityOf = (place: Place): CityForecast | undefined => cities.find((city) => city.city === place.name && distanceKm(place, city) < NEAR_KM);
+    const cityOf = (place: Place): CityForecast | undefined => cities.find((city) => city.city === place.official && distanceKm(place, city) < NEAR_KM);
     return PLACES.toSorted((a, b) => Number(b === chosen) - Number(a === chosen) || rank(a) - rank(b)).map((place) => {
       const city = cityOf(place);
       const reading = TEMPERATURE === undefined || day !== undefined ? undefined : nearestReading(place, here.stations, TEMPERATURE);

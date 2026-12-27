@@ -1,3 +1,4 @@
+import { say } from "../language.ts";
 import { type ReactNode, useState } from "react";
 import { readMunicipalMonth, type StationReading } from "../api.ts";
 import { Chart } from "../components/Chart.tsx";
@@ -11,7 +12,7 @@ import { Link } from "../lib/router.tsx";
 import { MEASURES } from "../measures.ts";
 import type { Place } from "../places.ts";
 import { known, regionOf } from "../regions.ts";
-import { css, FIRE_COLOURS, uvColour, uvName } from "../scales.ts";
+import { css, FIRE_COLOURS, fireName, uvColour, uvName } from "../scales.ts";
 import { sunTimes } from "../sun.ts";
 
 /** On land: what is measured there now, line by line, and what the last day and month were like. */
@@ -68,8 +69,11 @@ function LastDay(props: { here: Here }) {
   if (measure === undefined || reading === undefined) return null;
   return (
     <div className="grid min-w-0 gap-3">
-      <Heading title="Últimas 24 horas" about={`${measure.name} em ${measure.unit}, na estação ${reading.station.stationName}, ${format.away(reading.km)}.`} />
-      <Segmented label="Medida" segments={measured.map((each) => ({ value: each.key, label: each.short }))} value={measure.key} onChange={setKey} />
+      <Heading
+        title={say("Últimas 24 horas", "Last 24 hours")}
+        about={`${measure.name} ${say("em", "in")} ${measure.unit}, ${say("na estação", "at the station")} ${reading.station.stationName}, ${format.away(reading.km)}.`}
+      />
+      <Segmented label={say("Medida", "Measure")} segments={measured.map((each) => ({ value: each.key, label: each.short }))} value={measure.key} onChange={setKey} />
       <StationDay station={reading.station} measure={measure} />
     </div>
   );
@@ -80,25 +84,37 @@ function LastMonth(props: { place: Place }) {
   const month = useRead(props.place.code, () => readMunicipalMonth(props.place.code));
   return (
     <div className="grid min-w-0 gap-3">
-      <Heading title="Últimos 30 dias" about={`A temperatura e a chuva de cada dia, em média no concelho de ${props.place.name}.`} />
-      <Loaded read={month} what="os últimos trinta dias" height="h-[430px]">
+      <Heading
+        title={say("Últimos 30 dias", "Last 30 days")}
+        about={`${say("A temperatura e a chuva de cada dia, em média no concelho de", "Each day's temperature and rain, on average over the municipality of")} ${props.place.name}.`}
+      />
+      <Loaded read={month} what={say("os últimos trinta dias", "the last thirty days")} height="h-[430px]">
         {({ highs, lows, rain }) => {
-          if (highs.length < 2 && rain.length < 2) return <Nothing>O IPMA não tem valores diários recentes para este concelho.</Nothing>;
+          if (highs.length < 2 && rain.length < 2)
+            return <Nothing>{say("O IPMA não tem valores diários recentes para este concelho.", "IPMA has no recent daily values for this municipality.")}</Nothing>;
           const total = rain.reduce((sum, day) => sum + day.value, 0);
           return (
             <div className="grid gap-5">
               <Chart
                 series={[
-                  { name: "Máxima, °C", colour: "var(--chart-warm)", points: highs },
-                  { name: "Mínima, °C", colour: "var(--chart-cool)", points: lows },
+                  { name: say("Máxima, °C", "High, °C"), colour: "var(--chart-warm)", points: highs },
+                  { name: say("Mínima, °C", "Low, °C"), colour: "var(--chart-cool)", points: lows },
                 ]}
                 unit="°C"
-                name="Temperatura máxima e mínima por dia"
+                name={say("Temperatura máxima e mínima por dia", "Highest and lowest temperature by day")}
                 time={format.shortDate}
               />
               <div className="grid gap-2">
-                <h4 className="text-sm font-semibold">Chuva: {format.measure(total, "mm")} no total</h4>
-                <Chart series={[{ name: "Chuva", colour: "var(--chart-cool)", points: rain }]} bars unit="mm" name="Chuva por dia" time={format.shortDate} />
+                <h4 className="text-sm font-semibold">
+                  {say("Chuva", "Rain")}: {format.measure(total, "mm")} {say("no total", "in all")}
+                </h4>
+                <Chart
+                  series={[{ name: say("Chuva", "Rain"), colour: "var(--chart-cool)", points: rain }]}
+                  bars
+                  unit="mm"
+                  name={say("Chuva por dia", "Rain by day")}
+                  time={format.shortDate}
+                />
               </div>
             </div>
           );
@@ -121,14 +137,14 @@ function Extremes(props: { stations: readonly StationReading[] }) {
   };
   const rain = best("precipitation", 1);
   const rows = [
-    { name: "Mais quente", found: best("temperature", 1), unit: "°C", layer: "temperatura" },
-    { name: "Mais frio", found: best("temperature", -1), unit: "°C", layer: "temperatura" },
-    { name: "Mais vento", found: best("wind-speed", 1), unit: "km/h", layer: "vento" },
-    { name: "Mais chuva numa hora", found: rain !== undefined && rain.value > 0 ? rain : undefined, unit: "mm", layer: "chuva" },
+    { name: say("Mais quente", "Warmest"), found: best("temperature", 1), unit: "°C", layer: "temperatura" },
+    { name: say("Mais frio", "Coldest"), found: best("temperature", -1), unit: "°C", layer: "temperatura" },
+    { name: say("Mais vento", "Windiest"), found: best("wind-speed", 1), unit: "km/h", layer: "vento" },
+    { name: say("Mais chuva numa hora", "Most rain in an hour"), found: rain !== undefined && rain.value > 0 ? rain : undefined, unit: "mm", layer: "chuva" },
   ];
   return (
     <div className="grid gap-3">
-      <Heading title="Agora, no país" />
+      <Heading title={say("Agora, no país", "Now, across the country")} />
       <ul>
         {rows.map(({ name, found, unit, layer }) =>
           found === undefined ? null : (
@@ -161,7 +177,7 @@ export function Land(props: { here: Here }) {
     <div className="grid gap-12">
       <ul>
         {wind === undefined ? null : (
-          <Line name="Vento" value={format.number(wind.value)} unit="km/h" note={`${from === undefined ? "" : `De ${from.name}. `}${where(wind)}`}>
+          <Line name={say("Vento", "Wind")} value={format.number(wind.value)} unit="km/h" note={`${from === undefined ? "" : `${say("De", "From")} ${from.name}. `}${where(wind)}`}>
             {from === undefined ? null : (
               <svg viewBox="0 0 40 40" aria-hidden="true" className="size-10" style={{ rotate: `${from.degrees + 180}deg` }}>
                 <path d="M20 4l10 30-10-7-10 7z" fill="#fff" />
@@ -169,28 +185,39 @@ export function Land(props: { here: Here }) {
             )}
           </Line>
         )}
-        {rain === undefined ? null : <Line name="Chuva" value={format.number(rain.value)} unit="mm" note={`Na última hora medida. ${where(rain)}`} />}
-        {humidity === undefined ? null : <Line name="Humidade" value={Math.round(humidity.value)} unit="%" note={where(humidity)} />}
-        {pressure === undefined ? null : <Line name="Pressão" value={format.number(pressure.value)} unit="hPa" note={where(pressure)} />}
+        {rain === undefined ? null : (
+          <Line name={say("Chuva", "Rain")} value={format.number(rain.value)} unit="mm" note={`${say("Na última hora medida.", "In the last hour measured.")} ${where(rain)}`} />
+        )}
+        {humidity === undefined ? null : <Line name={say("Humidade", "Humidity")} value={Math.round(humidity.value)} unit="%" note={where(humidity)} />}
+        {pressure === undefined ? null : <Line name={say("Pressão", "Pressure")} value={format.number(pressure.value)} unit="hPa" note={where(pressure)} />}
         {uv === undefined ? null : (
-          <Line name="Índice UV" value={format.number(uv.uvIndex)} note={`Máximo previsto para hoje: ${uvName(uv.uvIndex)}`}>
+          <Line
+            name={say("Índice UV", "UV index")}
+            value={format.number(uv.uvIndex)}
+            note={`${say("Máximo previsto para hoje", "Highest forecast for today")}: ${uvName(uv.uvIndex)}`}
+          >
             <Steps colours={[1, 4, 7, 9, 11].map(uvColour)} lit={[0, 3, 6, 8, 11].filter((step) => uv.uvIndex >= step).length} />
           </Line>
         )}
         {fire === undefined ? null : (
-          <Line name="Perigo de incêndio" value={fire.riskLevel} unit="de 5" note={`${fire.riskLabel}, previsto para hoje no concelho`}>
+          <Line
+            name={say("Perigo de incêndio", "Fire danger")}
+            value={fire.riskLevel}
+            unit={say("de 5", "of 5")}
+            note={`${fireName(fire.riskLevel, fire.riskLabel)}, ${say("previsto para hoje no concelho", "forecast for the municipality today")}`}
+          >
             <Steps colours={FIRE_COLOURS.slice(1)} lit={fire.riskLevel} />
           </Line>
         )}
         <Line
-          name="Sol"
+          name={say("Sol", "Sun")}
           value={`${Math.floor(daylight / 60)}:${String(daylight % 60).padStart(2, "0")}`}
           unit="h"
-          note={`Nasce às ${format.hour(rise.toISOString(), place.longitude)}, põe-se às ${format.hour(set.toISOString(), place.longitude)}`}
+          note={`${say("Nasce às", "Rises at")} ${format.hour(rise.toISOString(), place.longitude)}, ${say("põe-se às", "sets at")} ${format.hour(set.toISOString(), place.longitude)}`}
         />
       </ul>
       <div className="grid min-w-0 gap-12">
-        <Loaded read={here.stationRead} what="as estações" height="h-80">
+        <Loaded read={here.stationRead} what={say("as estações", "the stations")} height="h-80">
           {() => (
             <Later height="h-80">
               <LastDay here={here} />

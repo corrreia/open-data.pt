@@ -1,3 +1,5 @@
+import { ORIGINS, SITE, titleOf } from "../worker/language.ts";
+import { LANGUAGE, say } from "./language.ts";
 import { ChevronDownIcon, ChevronUpIcon, SearchIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Days } from "./components/Days.tsx";
@@ -141,7 +143,7 @@ function Site() {
   }, [world, settle]);
 
   useEffect(() => {
-    document.title = layered ? "Mapa · Tempo em Portugal" : known === undefined ? "Tempo em Portugal" : `Tempo em ${known.name}`;
+    document.title = layered ? `${say("Mapa", "Map")} · ${SITE[LANGUAGE].title}` : known === undefined ? SITE[LANGUAGE].title : titleOf(LANGUAGE, known.name);
   }, [layered, known]);
 
   return (
@@ -150,7 +152,7 @@ function Site() {
         href="#conteudo"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-900"
       >
-        Saltar para o conteúdo
+        {say("Saltar para o conteúdo", "Skip to content")}
       </a>
       {layered ? (
         <LayerView layer={layer} place={place} />
@@ -165,13 +167,13 @@ function Site() {
           <div className="pointer-events-none fixed inset-x-0 top-0 z-20 grid justify-items-start gap-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pr-17 pl-3 sm:pl-5">
             <Button className="pointer-events-auto max-w-full text-base" onClick={() => setSearching(true)}>
               {known === undefined ? <SearchIcon /> : null}
-              <span className="truncate">{known?.name ?? "Escolher um sítio"}</span>
+              <span className="truncate">{known?.name ?? say("Escolher um sítio", "Choose a place")}</span>
               {known === undefined ? null : <ChevronDownIcon />}
-              <span className="sr-only">, mudar de concelho</span>
+              <span className="sr-only">{say(", mudar de concelho", ", change municipality")}</span>
             </Button>
             {known === undefined ? (
               <p data-over-map className="max-w-[18ch] pl-1.5 text-2xl leading-tight font-bold text-shadow-sky">
-                {locating ? "À procura de onde está…" : "Toque num sítio para ver o tempo lá."}
+                {locating ? say("À procura de onde está…", "Finding where you are…") : say("Toque num sítio para ver o tempo lá.", "Tap a place to see its weather.")}
               </p>
             ) : (
               <Now here={here} day={day} pretence={pretence} fire={fire !== undefined && fire.km < SMELT_KM ? fire : undefined} onReal={() => setPretence(undefined)} />
@@ -183,8 +185,8 @@ function Site() {
           {known === undefined ? null : (
             <div className="pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mx-auto grid max-w-xl justify-items-center gap-2 px-3">
               <Button size="sm" className="pointer-events-auto pr-3" aria-expanded={reading} onClick={() => setReading(true)}>
-                Mais
-                <span className="sr-only"> sobre o tempo, o mar e os sismos</span>
+                {say("Mais", "More")}
+                <span className="sr-only">{say(" sobre o tempo, o mar e os sismos", " about the weather, the sea and earthquakes")}</span>
                 <ChevronUpIcon />
               </Button>
               {pretence === undefined ? <Days days={here.days} today={here.today} chosen={day?.forecastDate} onChoose={setChosenDay} /> : null}
@@ -204,6 +206,7 @@ function Site() {
       <Tools
         layer={layer}
         locating={locating}
+        elsewhere={`${ORIGINS[LANGUAGE === "en" ? "pt" : "en"]}${path === "/" && known !== undefined ? `/local/${known.slug}` : path}`}
         onLocate={() => find(true)}
         pretence={pretence}
         onPretend={(chosen) => {

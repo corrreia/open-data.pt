@@ -1,3 +1,4 @@
+import { say } from "../language.ts";
 import { ChevronDownIcon, ListIcon, MaximizeIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Failed, Nothing } from "../components/ui.tsx";
@@ -12,7 +13,7 @@ import { useWide } from "../lib/useWide.ts";
 import { LAYERS } from "./layers.tsx";
 import type { Drawn, MapMark } from "./layer.ts";
 import { Marks } from "./Marks.tsx";
-import { REGIONS, type Region, regionOf } from "../regions.ts";
+import { nameOf, REGIONS, type Region, regionOf } from "../regions.ts";
 import type { Place } from "../places.ts";
 import { useWorld } from "../world/Stage.tsx";
 
@@ -28,7 +29,7 @@ function Chosen(props: { mark: MapMark; onClose: () => void }) {
           <h2 className="font-semibold">{props.mark.name}</h2>
           <p className="text-2xl font-bold tabular-nums">{props.mark.value}</p>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Fechar" className="-mt-2 -mr-2" onClick={props.onClose}>
+        <Button variant="ghost" size="icon" aria-label={say("Fechar", "Close")} className="-mt-2 -mr-2" onClick={props.onClose}>
           <XIcon />
         </Button>
       </div>
@@ -95,7 +96,9 @@ export function LayerView(props: { layer: string | undefined; place: Place }) {
 
   return (
     <main id="conteudo" tabIndex={-1} className="outline-none">
-      <h1 className="sr-only">Mapa: {layer.name}</h1>
+      <h1 className="sr-only">
+        {say("Mapa", "Map")}: {layer.name}
+      </h1>
       <Marks marks={drawn.marks} chosen={chosenId} onChoose={setChosenId} />
 
       <div className="pointer-events-none fixed inset-x-0 top-0 z-20 grid justify-items-start gap-2 pt-[calc(0.75rem+env(safe-area-inset-top))] pr-17 pl-3 sm:pl-5 *:pointer-events-auto">
@@ -103,10 +106,10 @@ export function LayerView(props: { layer: string | undefined; place: Place }) {
           <layer.Icon aria-hidden="true" />
           <span className="truncate">{layer.name}</span>
           <XIcon />
-          <span className="sr-only">, voltar ao tempo</span>
+          <span className="sr-only">{say(", voltar ao tempo", ", back to the weather")}</span>
         </Button>
         {dates.length < 2 || date === undefined ? null : (
-          <Segmented label="Dia" segments={dates.map((each) => ({ value: each, label: format.dayWord(each, today) }))} value={date} onChange={setWanted} />
+          <Segmented label={say("Dia", "Day")} segments={dates.map((each) => ({ value: each, label: format.dayWord(each, today) }))} value={date} onChange={setWanted} />
         )}
       </div>
 
@@ -121,17 +124,17 @@ export function LayerView(props: { layer: string | undefined; place: Place }) {
           <>
             <div role="status" className="px-1 text-xs font-medium text-shadow-sky">
               {read.state === "loading"
-                ? "A ler os dados…"
+                ? say("A ler os dados…", "Loading the data…")
                 : drawn.marks.length === 0
                   ? drawn.empty
                   : elsewhere.includes(region)
                     ? drawn.legend
-                    : `Nada nesta parte do país. Há em: ${elsewhere.join(" e ")}.`}
+                    : `${say("Nada nesta parte do país. Há em", "Nothing in this part of the country. There is in")}: ${elsewhere.map(nameOf).join(say(" e ", " and "))}.`}
             </div>
             <div className="flex items-center gap-2">
               <Segmented
-                label="Parte do país"
-                segments={REGIONS.map((each) => ({ value: each, label: each }))}
+                label={say("Parte do país", "Part of the country")}
+                segments={REGIONS.map((each) => ({ value: each, label: nameOf(each) }))}
                 value={region}
                 onChange={(next) => {
                   const found = REGIONS.find((each) => each === next);
@@ -139,10 +142,10 @@ export function LayerView(props: { layer: string | undefined; place: Place }) {
                 }}
                 className="min-w-0"
               />
-              <Button variant="glass" size="icon" className="ml-auto" aria-label="Ver tudo" title="Ver tudo" onClick={() => show(region)}>
+              <Button variant="glass" size="icon" className="ml-auto" aria-label={say("Ver tudo", "Show all")} title={say("Ver tudo", "Show all")} onClick={() => show(region)}>
                 <MaximizeIcon />
               </Button>
-              <Button variant="glass" size="icon" aria-label="Ver em lista" title="Ver em lista" onClick={() => setListing(true)}>
+              <Button variant="glass" size="icon" aria-label={say("Ver em lista", "Show as a list")} title={say("Ver em lista", "Show as a list")} onClick={() => setListing(true)}>
                 <ListIcon />
               </Button>
             </div>
@@ -155,7 +158,7 @@ export function LayerView(props: { layer: string | undefined; place: Place }) {
         onOpenChange={setListing}
         wide={wide}
         title={layer.name}
-        description={date === undefined ? "Tudo o que está no mapa, em lista." : `${format.day(date, today)}. Tudo o que está no mapa, em lista.`}
+        description={`${date === undefined ? "" : `${format.day(date, today)}. `}${say("Tudo o que está no mapa, em lista.", "Everything on the map, as a list.")}`}
       >
         {drawn.marks.length === 0 ? <Nothing>{drawn.empty}</Nothing> : null}
         <ul>

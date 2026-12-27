@@ -1,3 +1,4 @@
+import { say } from "../language.ts";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { readAreas } from "../areas.ts";
 import { PLACES } from "../places.ts";
@@ -89,12 +90,18 @@ export function Stage(props: { children: ReactNode }) {
       <canvas
         ref={canvas}
         tabIndex={0}
-        aria-label="Mapa de Portugal em relevo. Arraste para mover, use a roda ou dois dedos para aproximar e rodar, e toque num sítio para ver o tempo lá; com o mapa selecionado, as setas e as teclas + e − fazem o mesmo."
+        aria-label={say(
+          "Mapa de Portugal em relevo. Arraste para mover, use a roda ou dois dedos para aproximar e rodar, e toque num sítio para ver o tempo lá; com o mapa selecionado, as setas e as teclas + e − fazem o mesmo.",
+          "Relief map of Portugal. Drag to move it, use the wheel or two fingers to zoom and turn, and tap a place to see its weather; with the map selected, the arrow keys and + and − do the same.",
+        )}
         className={`fixed inset-0 z-0 block h-lvh w-full -outline-offset-4 transition-opacity duration-1000 cursor-grab touch-none active:cursor-grabbing ${world === undefined || failed ? "opacity-0" : "opacity-100"}`}
       />
       {failed ? (
         <p role="status" className="fixed inset-x-6 top-1/3 z-10 mx-auto max-w-md text-center text-sm font-semibold text-balance text-shadow-sky">
-          Este aparelho não conseguiu desenhar o mapa em relevo. O tempo e a previsão continuam aqui, e os outros concelhos na pesquisa.
+          {say(
+            "Este aparelho não conseguiu desenhar o mapa em relevo. O tempo e a previsão continuam aqui, e os outros concelhos na pesquisa.",
+            "This device could not draw the relief map. The weather and the forecast are still here, and the other municipalities are in the search.",
+          )}
         </p>
       ) : null}
       {props.children}

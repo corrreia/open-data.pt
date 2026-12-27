@@ -1,3 +1,4 @@
+import { say } from "../language.ts";
 import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from "react";
 import type { SeriesPoint } from "../api.ts";
 import { format } from "../format.ts";
@@ -93,7 +94,7 @@ export function Chart(props: { series: readonly Series[]; bars?: boolean; unit: 
   return (
     <figure className="grid min-w-0 gap-2" aria-labelledby={caption}>
       <figcaption id={caption} className="sr-only">
-        {props.name}, de {props.time(first)} a {props.time(last)}
+        {props.name}, {say("de", "from")} {props.time(first)} {say("a", "to")} {props.time(last)}
       </figcaption>
       {series.length < 2 ? null : (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/80">
@@ -110,7 +111,7 @@ export function Chart(props: { series: readonly Series[]; bars?: boolean; unit: 
           ref={plot}
           role="slider"
           tabIndex={0}
-          aria-label={`${props.name}: percorrer com as setas`}
+          aria-label={`${props.name}: ${say("percorrer com as setas", "step through with the arrow keys")}`}
           aria-valuemin={0}
           aria-valuemax={times.length - 1}
           aria-valuenow={at ?? times.length - 1}
@@ -194,7 +195,7 @@ export function Chart(props: { series: readonly Series[]; bars?: boolean; unit: 
         <caption>{props.name}</caption>
         <thead>
           <tr>
-            <th scope="col">Quando</th>
+            <th scope="col">{say("Quando", "When")}</th>
             {series.map((each) => (
               <th key={each.name} scope="col">
                 {each.name}

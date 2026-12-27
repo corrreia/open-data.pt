@@ -1,3 +1,5 @@
+import { titleOf } from "../../worker/language.ts";
+import { LANGUAGE, say } from "../language.ts";
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon } from "lucide-react";
 import type { CityForecast } from "../api.ts";
 import type { Burning } from "../fires.ts";
@@ -6,8 +8,8 @@ import type { Here } from "../here.ts";
 import { Link } from "../lib/router.tsx";
 import { css, WARNING_LEVELS } from "../scales.ts";
 import { sunPosition } from "../sun.ts";
-import { inForce } from "../warnings.ts";
-import { WeatherIcon } from "../WeatherIcon.tsx";
+import { inForce, kindOf } from "../warnings.ts";
+import { nameOf, WeatherIcon } from "../WeatherIcon.tsx";
 import { Failed } from "./ui.tsx";
 import type { Pretence } from "./Pretend.tsx";
 
@@ -30,9 +32,10 @@ export function Now(props: {
   const night = props.day === undefined && sunPosition(here.now, here.place.longitude, here.place.latitude).elevation < -1;
   const warning = here.warnings[0];
   const level = warning === undefined ? undefined : WARNING_LEVELS.get(warning.level);
+  const titled = titleOf(LANGUAGE, here.place.name);
   return (
-    <section data-over-map aria-label={`O tempo em ${here.place.name}`} className="grid justify-items-start gap-2 text-shadow-sky">
-      <h1 className="sr-only">O tempo em {here.place.name}</h1>
+    <section data-over-map aria-label={titled} className="grid justify-items-start gap-2 text-shadow-sky">
+      <h1 className="sr-only">{titled}</h1>
       <div className="flex items-center gap-2 pl-1">
         <p className="text-[6.5rem] leading-[0.84] font-[720] tracking-[-0.045em] tabular-nums [font-stretch:88%] sm:text-[8.5rem]">{format.degrees(value).replace("-", "−")}</p>
         {pretence !== undefined ? (
@@ -43,13 +46,15 @@ export function Now(props: {
       </div>
       {pretence !== undefined ? (
         <div className="grid justify-items-start gap-2 pl-1.5">
-          <p className="text-base font-semibold">A fingir: {pretence.name.toLowerCase()}. Não é o tempo real.</p>
+          <p className="text-base font-semibold">
+            {say("A fingir", "Pretending")}: {pretence.name.toLowerCase()}. {say("Não é o tempo real.", "Not the real weather.")}
+          </p>
           <button
             type="button"
             onClick={props.onReal}
             className="pointer-events-auto h-11 cursor-pointer rounded-full bg-white px-4 text-sm font-semibold text-slate-900 text-shadow-none"
           >
-            Voltar ao tempo real
+            {say("Voltar ao tempo real", "Back to the real weather")}
           </button>
         </div>
       ) : (
@@ -57,19 +62,19 @@ export function Now(props: {
           {shown === undefined ? null : (
             <p className="flex flex-wrap items-center gap-x-3 pl-1.5 text-lg font-bold tabular-nums">
               <span className="flex items-center gap-0.5">
-                <ArrowUpIcon aria-label="Máxima" strokeWidth={3} className="size-4 text-[#ffb27a]" />
+                <ArrowUpIcon aria-label={say("Máxima", "High")} strokeWidth={3} className="size-4 text-[#ffb27a]" />
                 {format.degrees(shown.maximumTemperature)}
               </span>
               <span className="flex items-center gap-0.5">
-                <ArrowDownIcon aria-label="Mínima" strokeWidth={3} className="size-4 text-[#9ad4ff]" />
+                <ArrowDownIcon aria-label={say("Mínima", "Low")} strokeWidth={3} className="size-4 text-[#9ad4ff]" />
                 {format.degrees(shown.minimumTemperature)}
               </span>
-              <span className="text-base font-semibold">{shown.weatherType}</span>
+              <span className="text-base font-semibold">{nameOf(shown)}</span>
             </p>
           )}
           {here.forecastRead.state === "failed" ? (
             <div className="pointer-events-auto">
-              <Failed what="a previsão" message={here.forecastRead.message} retry={here.forecastRead.retry} />
+              <Failed what={say("a previsão", "the forecast")} message={here.forecastRead.message} retry={here.forecastRead.retry} />
             </div>
           ) : null}
           {warning === undefined ? null : (
@@ -77,10 +82,10 @@ export function Now(props: {
               <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={level === undefined ? undefined : { background: css(level.colour) }} />
               <span className="truncate">
                 <b className="font-bold">
-                  Aviso {level?.name.toLowerCase()}: {warning.type.toLowerCase()}
+                  {say(`Aviso ${level?.name.toLowerCase()}`, `${level?.name} warning`)}: {kindOf(warning).toLowerCase()}
                 </b>
                 {inForce(warning, here.now.getTime()) ? "" : `, ${format.when(warning.startTime, here.place.longitude)}`}
-                {here.warnings.length > 1 ? ` e mais ${here.warnings.length - 1}` : ""}
+                {here.warnings.length > 1 ? ` ${say("e mais", "and")} ${here.warnings.length - 1}${say("", " more")}` : ""}
               </span>
               <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 opacity-70" />
             </Link>
@@ -89,7 +94,7 @@ export function Now(props: {
             <Link href="/mapa/fogos" className={PILL}>
               <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-[#ff7a2e]" />
               <b className="truncate font-bold">
-                {fire.item.sure ? "Provável incêndio" : "Possível incêndio"} {format.away(fire.km)}
+                {fire.item.sure ? say("Provável incêndio", "Likely fire") : say("Possível incêndio", "Possible fire")} {format.away(fire.km)}
               </b>
               <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 opacity-70" />
             </Link>
