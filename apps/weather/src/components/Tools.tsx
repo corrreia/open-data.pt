@@ -1,12 +1,11 @@
 import { LANGUAGE, say } from "../language.ts";
-import { LayersIcon, LocateFixedIcon, LoaderCircleIcon, MinusIcon, NavigationIcon, PlusIcon, SparklesIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
+import { LayersIcon, LocateFixedIcon, LoaderCircleIcon, MinusIcon, NavigationIcon, PlusIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
 import { Link } from "../lib/router.tsx";
 import { LAYERS } from "../map/layers.tsx";
 import { setSound } from "../world/sound.ts";
 import { useWorld } from "../world/Stage.tsx";
-import { type Pretence, Pretend } from "./Pretend.tsx";
 import { Button } from "./ui/button.tsx";
 
 /** What there is to do to the map, down its right-hand side where a thumb finds it. */
@@ -55,22 +54,20 @@ export function Tools(props: {
   /** This page in the other language. */
   elsewhere: string;
   onLocate: () => void;
-  pretence: Pretence | undefined;
-  onPretend: (chosen: Pretence | undefined) => void;
 }) {
   const world = useWorld();
-  const [open, setOpen] = useState<"layers" | "play">();
+  const [open, setOpen] = useState(false);
   const [loud, setLoud] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
 
   // A press anywhere else puts the panel away, and still does what it was meant to.
   useEffect(() => {
-    if (open === undefined) return;
+    if (!open) return;
     const away = (event: PointerEvent): void => {
-      if (event.target instanceof Node && bar.current?.contains(event.target) !== true) setOpen(undefined);
+      if (event.target instanceof Node && bar.current?.contains(event.target) !== true) setOpen(false);
     };
     const escape = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") setOpen(undefined);
+      if (event.key === "Escape") setOpen(false);
     };
     window.addEventListener("pointerdown", away);
     window.addEventListener("keydown", escape);
@@ -85,29 +82,30 @@ export function Tools(props: {
     <div ref={bar} data-over-map className="fixed top-[calc(0.75rem+env(safe-area-inset-top))] right-3 z-30 grid gap-2 sm:right-5">
       <Button
         size="icon"
-        aria-expanded={open === "layers"}
+        aria-expanded={open}
         aria-label={say("Camadas do mapa", "Map layers")}
         title={say("Camadas do mapa", "Map layers")}
-        className={cn(open === "layers" && pressed)}
-        onClick={() => setOpen(open === "layers" ? undefined : "layers")}
+        className={cn(open && pressed)}
+        onClick={() => setOpen(!open)}
       >
         <LayersIcon className="size-5" />
       </Button>
       <Button size="icon" aria-label={say("Usar a minha localização", "Use my location")} title={say("Usar a minha localização", "Use my location")} onClick={props.onLocate}>
         {props.locating ? <LoaderCircleIcon className="size-5 animate-spin" /> : <LocateFixedIcon className="size-5" />}
       </Button>
-      {props.layer === undefined ? (
-        <Button
-          size="icon"
-          aria-expanded={open === "play"}
-          aria-label={say("Brincar com o tempo", "Play with the weather")}
-          title={say("Brincar com o tempo", "Play with the weather")}
-          className={cn((open === "play" || props.pretence !== undefined) && pressed)}
-          onClick={() => setOpen(open === "play" ? undefined : "play")}
-        >
-          <SparklesIcon className="size-5" />
-        </Button>
-      ) : null}
+      <Button
+        size="icon"
+        aria-pressed={loud}
+        aria-label={say("Som do tempo", "Sound of the weather")}
+        title={say("Som do tempo", "Sound of the weather")}
+        className={cn(loud && pressed)}
+        onClick={() => {
+          setSound(!loud);
+          setLoud(!loud);
+        }}
+      >
+        {loud ? <Volume2Icon className="size-5" /> : <VolumeXIcon className="size-5" />}
+      </Button>
       <Button asChild size="icon">
         <a href={props.elsewhere} hrefLang={OTHER} lang={OTHER} title={say("Read in English", "Ler em português")}>
           <span aria-hidden="true">{OTHER.toUpperCase()}</span>
@@ -124,7 +122,7 @@ export function Tools(props: {
       </div>
       <Compass />
 
-      {open === "layers" ? (
+      {open ? (
         <Panel>
           <nav aria-label={say("Camadas do mapa", "Map layers")} className="pane rounded-3xl p-2">
             <ul className="grid grid-cols-3 gap-1 sm:grid-cols-4">
@@ -133,7 +131,7 @@ export function Tools(props: {
                   <Link
                     href={each.slug === props.layer ? "/" : `/mapa/${each.slug}`}
                     aria-current={each.slug === props.layer ? "true" : undefined}
-                    onClick={() => setOpen(undefined)}
+                    onClick={() => setOpen(false)}
                     className={cn(
                       "grid h-18 place-items-center content-center gap-1.5 rounded-2xl px-2 text-center text-xs font-semibold -outline-offset-2 transition-colors [&_svg]:size-6",
                       each.slug === props.layer ? "bg-white text-slate-900" : "hover:bg-white/15",
@@ -146,31 +144,6 @@ export function Tools(props: {
               ))}
             </ul>
           </nav>
-        </Panel>
-      ) : null}
-      {open === "play" ? (
-        <Panel>
-          <div className="pane grid gap-1 rounded-3xl p-2">
-            <Pretend
-              chosen={props.pretence}
-              onChoose={(chosen) => {
-                setOpen(undefined);
-                props.onPretend(chosen);
-              }}
-            />
-            <button
-              type="button"
-              aria-pressed={loud}
-              onClick={() => {
-                setSound(!loud);
-                setLoud(!loud);
-              }}
-              className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl text-sm font-semibold -outline-offset-2 transition-colors hover:bg-white/15 [&_svg]:size-5"
-            >
-              {loud ? <Volume2Icon aria-hidden="true" /> : <VolumeXIcon aria-hidden="true" />}
-              {loud ? say("Som ligado", "Sound on") : say("Som desligado", "Sound off")}
-            </button>
-          </div>
         </Panel>
       ) : null}
     </div>

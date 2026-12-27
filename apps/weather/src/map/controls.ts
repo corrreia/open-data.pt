@@ -120,6 +120,11 @@ export class MapControls {
     return this.#pointers.size > 0 || this.#flight !== undefined || this.#glide[0] !== 0 || this.#glide[1] !== 0;
   }
 
+  /** Whether it is on its way somewhere it was sent. */
+  get flying(): boolean {
+    return this.#flight !== undefined;
+  }
+
   /**
    * Flies somewhere in so many seconds, rising on the way when it is far, as an aeroplane does; any
    * touch takes over. The turn is made the short way round.

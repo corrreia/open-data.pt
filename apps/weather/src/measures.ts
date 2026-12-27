@@ -95,3 +95,6 @@ export const MEASURES: readonly Measure[] = [
 const FRESH_MS = 3 * 3_600_000;
 
 export const fresh = (stations: readonly StationReading[], now: number): StationReading[] => stations.filter((station) => now - Date.parse(station.observationTime) < FRESH_MS);
+
+/** What a station is called where there is only room for its town: IPMA writes the island before some, and after others which of the town's stations it is. */
+export const shortName = (name: string): string => name.replace(/^(?:Madeira, |.+ \/ )/u, "").replace(/\s*[(/,].*$/u, "");

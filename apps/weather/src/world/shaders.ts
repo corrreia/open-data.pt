@@ -156,7 +156,7 @@ export const LAND_FRAGMENT = /* glsl */ `
 precision highp float;
 varying vec3 vAt, vNormal, vPaint;
 uniform vec3 uEye;
-uniform float uPainted, uMap, uRise, uDry, uWet, uSnow, uForeign, uSnowLine, uPhotographed, uTileIn, uLit;
+uniform float uPainted, uRise, uDry, uWet, uSnow, uForeign, uSnowLine, uPhotographed, uTileIn, uLit;
 uniform sampler2D uTile, uTileMasks;
 uniform vec4 uTileAt;
 ${NOISE}${SKY}${HAZE}${LAND_LIGHT}${PHOTOGRAPH}
@@ -226,7 +226,7 @@ void main() {
     float road = (1. - smoothstep(-soft, soft, edge)) * mix(clamp(.05 / pixel, 0., .85), clamp(.16 / pixel, 0., 1.), main_);
     vec3 tar = mix(vec3(.66, .62, .55), vec3(.5, .5, .52), main_);
     tar = mix(tar, vec3(.95, .93, .86), main_ * smoothstep(.012, .0, abs(edge + .05) - .002) * (1. - smoothstep(.01, .03, pixel)));
-    ground = mix(ground, tar, road * (1. - uMap * .5));
+    ground = mix(ground, tar, road);
     // At night every spot that is built on has its lamps: one by one from near, and their glow together from far.
     if (uLit > .01) {
       vec3 warm = vec3(0.);
@@ -254,14 +254,12 @@ void main() {
     float rough = smoothstep(20., 600., metres) * .8 + .25;
     normal = normalize(normal - vec3(slope.x, 0., slope.y) * 2.2 * rough * (.3 + .7 * exp(-far * .012)));
     ground = imagined(at, metres, normal, broad, fine, grain, pixel);
-    ground = mix(ground, vec3(dot(ground, vec3(.33))) * vec3(.62, .68, .72), uForeign * uMap);
   }
   float white = max(uSnow * smoothstep(.35, .6, normal.y + grain * .3), smoothstep(uSnowLine, uSnowLine + 350., metres + (fine - .5) * 500.)) * (1. - water);
   ground = mix(ground, vec3(.9, .94, 1.), white * .92);
   ground *= 1. - uWet * .28;
 
-  ground = mix(ground, vPaint, uPainted * (1. - uForeign));
-  float shadow = cloudShadow(at) * (1. - uMap);
+  float shadow = cloudShadow(at);
   float sun = max(dot(normal, uCastSide), 0.);
   float wrap = max(dot(normal, uCastSide) * .5 + .5, 0.);
   vec3 lit = ground * (uAmbient * (.55 + .45 * normal.y) + uSunColour * (sun * 1.05 + wrap * .12) * (1. - shadow * .72) * (1. - uCover * .72));
@@ -274,19 +272,17 @@ void main() {
     float share = .05 + .95 * pow(1. - max(dot(calm, -normalize(way)), 0.), 4.);
     vec3 surface = mix(vec3(.02, .1, .14) * (uAmbient + uSunColour * .3), air(normalize(vec3(mirror.x, abs(mirror.y) + .02, mirror.z))), share);
     surface += uSunColour * pow(max(dot(calm, normalize(uCastSide - normalize(way))), 0.), 260.) * 1.6 * (1. - uCover * .93);
-    lit = mix(lit, surface, water * (1. - uMap));
-    ground = mix(ground, vec3(.16, .3, .38), water * uMap * (1. - uPainted));
+    lit = mix(lit, surface, water);
   }
   // Wet ground takes some of the sky.
   lit += air(normalize(vec3(back.x, abs(back.y), back.z))) * uWet * .16 * pow(1. - max(dot(normal, -normalize(way)), 0.), 3.);
   lit += night * uLit * (1. - white * .4);
-  // On the map the relief is modelled softly, whatever the hour, so a colour keeps its meaning.
-  vec3 plate = ground * (.5 + .62 * max(dot(normal, normalize(vec3(-.55, .75, -.4))), 0.));
-  plate *= 1. - uForeign * .55;
-  lit = mix(lit, mix(plate, vec3(.085, .125, .15), uForeign * .85), uMap);
+  // A layer's colour is laid over the land and keeps its meaning at any hour: the relief models it softly, and what is under it still shows. Below nought there is none.
+  vec3 plate = vPaint * (.34 + .42 * max(dot(normal, normalize(vec3(-.55, .75, -.4))), 0.)) * (.8 + dot(ground, vec3(.5)));
+  lit = mix(lit, plate, uPainted * .82 * step(0., vPaint.r) * (1. - uForeign) * (1. - water));
   // Spain is only there to be stood in front of: from high up it sinks into the sea's own dark, away from the frontier.
-  lit = mix(lit, lit * .55 + (uZenith * .3 + vec3(.02, .05, .08)) * .3, uForeign * (1. - uRise) * (1. - uMap));
-  lit = mix(lit, uZenith * .32 + vec3(.01, .04, .07), uForeign * (1. - uRise) * (1. - uMap) * smoothstep(40., 330., max(at.x - 110., -at.y - 240.)));
+  lit = mix(lit, lit * .55 + (uZenith * .3 + vec3(.02, .05, .08)) * .3, uForeign * (1. - uRise));
+  lit = mix(lit, uZenith * .32 + vec3(.01, .04, .07), uForeign * (1. - uRise) * smoothstep(40., 330., max(at.x - 110., -at.y - 240.)));
   lit = haze(lit, uEye, vAt);
 
   gl_FragColor = vec4(lit, 1.);
@@ -333,7 +329,7 @@ precision highp float;
 varying vec3 vAt, vNormal;
 varying float vCrest;
 uniform vec3 uEye;
-uniform float uMap, uRain, uWaves;
+uniform float uRain, uWaves;
 uniform vec3 uCentre;
 ${NOISE}${SKY}${HAZE}${LAND_LIGHT}
 void main() {
@@ -374,8 +370,7 @@ void main() {
     colour += (uAmbient * .5) * smoothstep(.05, .0, abs(ring - age * .4)) * (1. - age) * uRain * close;
   }
   colour = haze(colour, uEye, vAt);
-  vec3 chart = mix(vec3(.055, .115, .155), vec3(.07, .15, .2), noise(vAt.xz * .02));
-  gl_FragColor = vec4(mix(colour, chart, uMap), 1.);
+  gl_FragColor = vec4(colour, 1.);
 }
 `;
 
@@ -475,7 +470,7 @@ attribute vec4 aTree; // where it stands, and a number of its own, negative wher
 varying vec2 vAt;
 varying vec3 vLight, vShade, vBody, vFoot, vAir;
 varying float vSeed, vThick;
-uniform float uMap, uRise, uDry, uWet, uSnow, uSnowLine;
+uniform float uRise, uDry, uWet, uSnow, uSnowLine;
 uniform vec3 uEye;
 ${NOISE}${SKY}${HAZE}${LAND_LIGHT}${PHOTOGRAPH}
 void main() {
@@ -487,7 +482,7 @@ void main() {
   float wooded = mapped ? 1. : smoothstep(.45, .56, fine * .6 + broad * .45) * (1. - smoothstep(900., 1300., metres)) * smoothstep(6., 30., metres);
   float far = distance(aTree.xyz, uEye);
   // Far off a crown is thinner than a pixel, and the photograph has the wood already.
-  float size = mix(.055, .125, fract(own * 7.31)) * step(own * .98 + .01, wooded) * uRise * (1. - uMap) * (1. - smoothstep(38., 62., far + own * 14.));
+  float size = mix(.034, .078, fract(own * 7.31)) * step(own * .98 + .01, wooded) * uRise * (1. - smoothstep(38., 62., far + own * 14.));
   vec3 centre = aTree.xyz + vec3(0., size * .55, 0.);
   vec4 view = viewMatrix * vec4(centre, 1.);
   // Pines stand taller than they are wide, cork oaks the other way round.
@@ -529,65 +524,59 @@ void main() {
 }
 `;
 
-/** Houses: a box under a pitched roof, or under a flat one in the middle of a city, many times larger than life so that they can be seen. */
+/**
+ * Houses: two Gaussian splats each, a wall and the roof over it, drawn on one square that faces the
+ * eye. They blend into the photograph at their edges, and thin out with distance instead of vanishing.
+ */
 export const HOUSE_VERTEX = /* glsl */ `
-attribute vec3 aFace;  // which way the side faces
 attribute vec4 aHouse; // where it stands, and a number of its own
 attribute float aDense; // how much of what is round it is built on
-varying vec3 vColour;
-varying vec3 vAir;
-varying float vThick;
-varying vec2 vWall;
-varying float vWindow, vOwn;
-uniform float uRise, uMap, uWet, uSnow, uSnowLine;
+varying vec2 vAt;
+varying vec3 vRoof, vWall, vLamp, vAir;
+varying float vThick, vThere, vAbove;
+uniform float uRise, uWet, uSnow, uSnowLine, uLit;
 uniform vec3 uEye;
 ${NOISE}${SKY}${HAZE}${LAND_LIGHT}
 void main() {
   float own = aHouse.w, far = distance(aHouse.xyz, uEye);
-  float city = step(.93, aDense) * step(.4, fract(own * 17.3));
-  float shown = uRise * (1. - uMap) * (1. - smoothstep(26., 44., far + own * 9.));
-  vec3 size = mix(vec3(.034, .03, .026) * (.8 + .6 * fract(own * 7.7)), vec3(.045, .06 + .09 * fract(own * 5.1), .04), city) * shown;
-  vec3 at = position;
-  // The ridge comes down to the eaves where the roof is flat.
-  at.y = mix(at.y, min(at.y, 1.), city);
-  at *= size;
-  float turn = own * 6.2832, c = cos(turn), s = sin(turn);
-  mat2 round = mat2(c, s, -s, c);
-  at.xz = round * at.xz;
-  vec3 face = normalize(mix(aFace, vec3(0., 1., 0.), city * step(.2, aFace.y)));
-  face.xz = round * face.xz;
-  vec3 stand = aHouse.xyz + at;
-  gl_Position = shown < .02 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(stand, 1.);
-  bool roof = aFace.y > .2;
-  vec3 wall = mix(vec3(.93, .9, .84), mix(vec3(.9, .78, .58), vec3(.86, .66, .56), fract(own * 41.)), step(.72, fract(own * 23.)));
-  vec3 tiles = mix(vec3(.72, .36, .22), vec3(.58, .29, .19), fract(own * 31.));
-  vec3 body = roof ? mix(tiles, vec3(.62, .6, .58), city) : wall;
+  float city = step(.93, aDense) * step(.5, fract(own * 17.3));
+  vThere = uRise * (1. - smoothstep(20., 40., far + own * 6.));
+  float size = mix(.02, .027, fract(own * 7.7));
+  // From above there is only roof to see, and from the side as much wall as roof.
+  vAbove = clamp((uEye.y - aHouse.y) / far, 0., 1.);
+  vec2 wide = size * vec2(1.25, 1. + city * (.4 + 1.1 * fract(own * 5.1)) * (1. - vAbove));
+  vec4 view = viewMatrix * vec4(aHouse.xyz + vec3(0., wide.y * .6, 0.), 1.);
+  view.xy += position.xy * wide * 1.7;
+  gl_Position = vThere < .02 ? vec4(2., 2., 2., 1.) : projectionMatrix * view;
+  vAt = position.xy * 1.7;
   float metres = aHouse.y / ${TALLER.toFixed(1)} * 1000.;
-  if (roof) body = mix(body, vec3(.92, .95, 1.), max(uSnow, smoothstep(uSnowLine, uSnowLine + 350., metres)) * .9);
-  body *= 1. - uWet * .2;
+  vec3 wall = mix(vec3(.93, .9, .84), mix(vec3(.9, .78, .58), vec3(.86, .66, .56), fract(own * 41.)), step(.72, fract(own * 23.)));
+  vec3 tiles = mix(mix(vec3(.72, .36, .22), vec3(.58, .29, .19), fract(own * 31.)), vec3(.62, .6, .58), city);
+  tiles = mix(tiles, vec3(.92, .95, 1.), max(uSnow, smoothstep(uSnowLine, uSnowLine + 350., metres)) * .9);
   float open = (1. - cloudShadow(aHouse.xz) * .72) * (1. - uCover * .72);
-  vColour = body * (uAmbient * (.6 + .4 * face.y) + uSunColour * open * (max(dot(face, uCastSide), 0.) * 1.05 + .1)) * (roof ? 1. : .75 + .25 * position.y);
-  vWall = roof ? vec2(-1.) : vec2(abs(aFace.x) > .5 ? position.z : position.x, position.y);
-  vWindow = roof ? 0. : 1.; vOwn = own;
-  vAir = haze(vec3(0.), uEye, stand);
-  vThick = haze(vec3(1.), uEye, stand).g - vAir.g;
+  float wet = 1. - uWet * .2;
+  // Which way each front looks is its own, so that some stand in the sun and some in the shade.
+  vRoof = tiles * wet * (uAmbient + uSunColour * open * (max(uCastSide.y, 0.) * .9 + .12));
+  vWall = wall * wet * (uAmbient * .7 + uSunColour * open * (length(uCastSide.xz) * fract(own * 13.1) * .9 + .1));
+  vLamp = uLit * step(.35, fract(own * 57.)) * vec3(1.7, 1.02, .44) + uLit * vec3(.2, .12, .05);
+  vAir = haze(vec3(0.), uEye, aHouse.xyz);
+  vThick = haze(vec3(1.), uEye, aHouse.xyz).g - vAir.g;
 }
 `;
 export const HOUSE_FRAGMENT = /* glsl */ `
 precision highp float;
-varying vec3 vColour, vAir;
-varying float vThick, vWindow, vOwn;
-varying vec2 vWall;
-uniform float uLit;
+varying vec2 vAt;
+varying vec3 vRoof, vWall, vLamp, vAir;
+varying float vThick, vThere, vAbove;
 void main() {
-  vec3 colour = vColour;
-  // Two windows to a wall, and a light on in some.
-  vec2 pane = abs(fract(vec2(vWall.x + 1., vWall.y * 1.4)) - vec2(.5, .55));
-  float glass = vWindow * (1. - step(.2, pane.x)) * (1. - step(.24, pane.y));
-  colour = mix(colour, colour * .35, glass);
-  colour += glass * uLit * step(.4, fract(vOwn * 57. + floor(vWall.x + 1.) * .37)) * vec3(1.9, 1.15, .5);
-  colour += vWindow * uLit * vec3(.32, .19, .08);
-  gl_FragColor = vec4(colour * vThick + vAir, 1.);
+  // Each fourth power falls off late and then at once, so that a splat this small still reads as a house.
+  vec2 over = (vAt - vec2(0., mix(.42, .0, vAbove))) / vec2(1., mix(.5, .85, vAbove));
+  vec2 under = (vAt + vec2(0., .38)) / vec2(.82, .55);
+  float roof = exp(-dot(over * over, over * over) * 1.4), wall = exp(-dot(under * under, under * under) * 1.4) * (1. - vAbove * .8);
+  float there = max(roof, wall);
+  if (there < .04) discard;
+  vec3 colour = mix(vWall + vLamp, vRoof, roof / (roof + wall));
+  gl_FragColor = vec4(colour * vThick + vAir, there * vThere);
 }
 `;
 
@@ -644,7 +633,7 @@ attribute vec4 aDrop;
 varying float vFade;
 varying vec2 vAt;
 uniform vec3 uEye;
-uniform float uTime, uRain, uSnowing;
+uniform float uTime, uRain, uSnowing, uNearGround;
 uniform vec2 uWind;
 void main() {
   bool snow = uSnowing > uRain;
@@ -661,7 +650,7 @@ void main() {
   view.xy += vec2(-way.y, way.x) * position.x * wide + way * position.y * tall;
   gl_Position = projectionMatrix * vec4(view, 1.);
   vAt = position.xy;
-  vFade = smoothstep(.4, 1.6, -view.z) * smoothstep(6.5, 3., -view.z) * step(aDrop.w * 1.02, max(uRain, uSnowing) * 1.1);
+  vFade = smoothstep(.4, 1.6, -view.z) * smoothstep(6.5, 3., -view.z) * step(aDrop.w * 1.02, max(uRain, uSnowing) * 1.1) * uNearGround;
 }
 `;
 export const FALL_FRAGMENT = /* glsl */ `
@@ -865,7 +854,7 @@ void main() {
 }
 `;
 
-/** The map's lines: borders, shores and rivers. */
+/** The borders of the districts, drawn while a layer colours the land. */
 export const LINE_VERTEX = /* glsl */ `
 varying vec3 vAt;
 void main() { vec4 at = modelMatrix * vec4(position, 1.); vAt = at.xyz; gl_Position = projectionMatrix * viewMatrix * at; }
@@ -874,6 +863,6 @@ export const LINE_FRAGMENT = /* glsl */ `
 precision highp float;
 varying vec3 vAt;
 uniform vec4 uInk;
-uniform float uMap;
-void main() { gl_FragColor = vec4(uInk.rgb, uInk.a * uMap); }
+uniform float uPainted;
+void main() { gl_FragColor = vec4(uInk.rgb, uInk.a * uPainted); }
 `;

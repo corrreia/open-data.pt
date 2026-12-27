@@ -21,7 +21,7 @@ export function unproject(point: Point): Position {
 }
 
 /** How many times taller than it is the mainland stands: enough for its hills to be seen from above, and not so much that they turn to spikes. */
-export const TALLER = 4;
+export const TALLER = 2.8;
 
 /** Lines that share endpoints, joined end to end into closed rings. Lines that never close are left out. */
 export function stitchRings(lines: readonly (readonly Point[])[], toleranceKm: number): Point[][] {

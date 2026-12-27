@@ -15,8 +15,9 @@ function subscribe(listener: () => void): () => void {
 
 export const usePath = (): string => useSyncExternalStore(subscribe, () => window.location.pathname);
 
-export function go(path: string): void {
-  if (path !== window.location.pathname) window.history.pushState(null, "", path);
+/** Goes to an address. One that only keeps up with what is on the screen takes the place of the last, so that Back does not walk through each. */
+export function go(path: string, kept = true): void {
+  if (path !== window.location.pathname) window.history[kept ? "pushState" : "replaceState"](null, "", path);
   for (const listener of listeners) listener();
 }
 
