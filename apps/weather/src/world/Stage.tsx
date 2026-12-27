@@ -2,7 +2,7 @@ import { say } from "../language.ts";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { readAreas } from "../areas.ts";
 import { PLACES } from "../places.ts";
-import { decodeTerrain, decodeWater, type TerrainManifest, type WaterManifest } from "../terrain/format.ts";
+import { decodeTerrain, type TerrainManifest } from "../terrain/format.ts";
 import { decodeTraffic, type TrafficManifest } from "../terrain/tiles.ts";
 import { regionOf } from "../regions.ts";
 import type { World } from "./world.ts";
@@ -39,16 +39,9 @@ async function addTraffic(world: World): Promise<void> {
   world.addTraffic(decodeTraffic(manifest, await roads.arrayBuffer()));
 }
 
-async function addWater(world: World): Promise<void> {
-  const [about, bytes] = await Promise.all([fetch("/water.json"), fetch("/water.bin")]);
-  if (!about.ok || !bytes.ok || about.headers.get("content-type")?.includes("json") !== true) return;
-  // SAFETY: water.json is written by bake.ts from a WaterManifest and ships beside this script.
-  world.addWater(decodeWater((await about.json()) as WaterManifest, await bytes.arrayBuffer()));
-}
-
-/** What can come after the first frame, each whether or not the others do: the islands, the cars, and the map's rivers. */
+/** What can come after the first frame, each whether or not the others do: the islands and the cars. */
 async function finish(world: World): Promise<void> {
-  await Promise.allSettled([readAreas().then((areas) => world.addIslands(areas)), addTraffic(world), addWater(world)]);
+  await Promise.allSettled([readAreas().then((areas) => world.addIslands(areas)), addTraffic(world)]);
 }
 
 export function Stage(props: { children: ReactNode }) {

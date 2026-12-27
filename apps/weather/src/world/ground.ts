@@ -1,7 +1,7 @@
 import Delaunator from "delaunator";
 import * as THREE from "three";
 import { partOf, type Area } from "../areas.ts";
-import type { Terrain, Water } from "../terrain/format.ts";
+import type { Terrain } from "../terrain/format.ts";
 import { Heights, Land, type Point, project, TALLER } from "../terrain/geometry.ts";
 import { tileOf } from "../terrain/tiles.ts";
 
@@ -389,16 +389,4 @@ export class Ground {
 
   /** Whether a point is on dry land that is drawn. */
   dry = (point: Point): boolean => this.#land.has(point) || this.#islands.some(({ has }) => has(point));
-
-  rivers(water: Water): THREE.BufferGeometry {
-    const lines: number[] = [];
-    for (const river of water.rivers) {
-      for (let index = 0; index < river.length - 1; index++) {
-        for (const vertex of [river[index], river[index + 1]]) if (vertex !== undefined) lines.push(vertex[0], this.at(vertex) + 0.16, -vertex[1]);
-      }
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3));
-    return geometry;
-  }
 }

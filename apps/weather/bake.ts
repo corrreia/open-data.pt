@@ -1,6 +1,6 @@
 /**
  * Bakes what the page draws and does not read live:
- * `pnpm --filter @open-data-pt/weather bake terrain`, `… bake water`, `… bake places` and `… bake ground`.
+ * `pnpm --filter @open-data-pt/weather bake terrain`, `… bake places` and `… bake ground`.
  *
  * The shore and the frontier come from DGT's boundary segments (CAOP) on open-data.pt, and the
  * height of the land from DGT's geodetic vertices and principal summits there. Those stand on high
@@ -9,11 +9,11 @@
  * segments alone are 70 MB, so the result is checked in under `public/` rather than read on every visit.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { bakeGround, heightField } from "./bake-ground.ts";
 import type { Place } from "./src/places.ts";
-import type { TerrainManifest, TerrainSource, WaterManifest } from "./src/terrain/format.ts";
+import type { TerrainManifest, TerrainSource } from "./src/terrain/format.ts";
 import { densify, Heights, Land, type Point, project, signedArea, simplify, stitchRings } from "./src/terrain/geometry.ts";
 
 /** open-data.pt, or a kernel run with `pnpm dev` when `OPEN_DATA_API` names one. */
@@ -29,8 +29,6 @@ const SHORE_CLEARANCE_KM = 0.35;
 const SMALLEST_RING_KM2 = 0.5;
 const STEP_KM = 0.01;
 const STEP_METRES = 0.1;
-const RIVER_KM = 0.12;
-const LAGOON_KM = 0.04;
 
 interface Row {
   geometry?: { type: string; coordinates: never };
@@ -66,16 +64,6 @@ function linesOf(row: Row): Point[][] {
   const lines =
     geometry.type === "LineString" ? [geometry.coordinates as [number, number][]] : geometry.type === "MultiLineString" ? (geometry.coordinates as [number, number][][]) : [];
   return lines.map((line) => line.map((position) => project(position)));
-}
-
-/** The outer outline of every polygon of a row; holes (islands in a lagoon) are left to the eye. */
-function outlinesOf(row: Row): Point[][] {
-  const geometry = row.geometry;
-  if (geometry === undefined) return [];
-  // SAFETY: GeoJSON says a Polygon holds rings of positions and a MultiPolygon holds lists of them.
-  const polygons =
-    geometry.type === "Polygon" ? [geometry.coordinates as [number, number][][]] : geometry.type === "MultiPolygon" ? (geometry.coordinates as [number, number][][][]) : [];
-  return polygons.flatMap((polygon) => (polygon[0] === undefined ? [] : [polygon[0].map((position) => project(position))]));
 }
 
 const target = resolve(import.meta.dirname, "public");
@@ -173,38 +161,6 @@ async function bakeTerrain(): Promise<void> {
   writeFileSync(resolve(target, "terrain.bin"), stored);
   writeFileSync(resolve(target, "terrain.json"), `${JSON.stringify(manifest)}\n`);
   console.log(`${manifest.points} points, ${rings.length} rings, ${borderLines.length} border lines, ${stored.byteLength} bytes`);
-}
-
-/** Rivers and lagoons, as APA draws them, thinned to what a map of the whole country can show. */
-async function bakeWater(): Promise<void> {
-  const rivers = await read("apa-river-water-bodies");
-  const lagoons = await read("apa-public-lagoons");
-  // SAFETY: terrain.json is what bakeTerrain wrote from a TerrainManifest.
-  const terrain = JSON.parse(readFileSync(resolve(target, "terrain.json"), "utf8")) as TerrainManifest;
-
-  const riverLines = rivers.rows
-    .flatMap(linesOf)
-    .map((line) => simplify(line, RIVER_KM))
-    .filter((line) => line.length > 1);
-  const lagoonRings = lagoons.rows
-    .flatMap(outlinesOf)
-    .map((ring) => simplify(ring, LAGOON_KM))
-    .filter((ring) => ring.length > 3);
-  const stored = new Uint16Array(
-    [...riverLines, ...lagoonRings].flat(2).map((value, index) => Math.max(0, Math.min(65_535, Math.round((value - (index % 2 === 0 ? terrain.west : terrain.south)) / STEP_KM)))),
-  );
-  const manifest: WaterManifest = {
-    bakedAt: new Date().toISOString(),
-    west: terrain.west,
-    south: terrain.south,
-    stepKm: STEP_KM,
-    rivers: riverLines.map((line) => line.length),
-    lagoons: lagoonRings.map((ring) => ring.length),
-    sources: [rivers.source, lagoons.source],
-  };
-  writeFileSync(resolve(target, "water.bin"), stored);
-  writeFileSync(resolve(target, "water.json"), `${JSON.stringify(manifest)}\n`);
-  console.log(`${riverLines.length} river lines, ${lagoonRings.length} lagoon outlines, ${stored.byteLength} bytes`);
 }
 
 /**
@@ -306,7 +262,6 @@ async function bakePlaces(): Promise<void> {
 
 const part = process.argv[2];
 if (part === "terrain") await bakeTerrain();
-else if (part === "water") await bakeWater();
 else if (part === "places") await bakePlaces();
 else if (part === "ground") await bakeGround();
-else throw new Error("say what to bake: terrain, water, places or ground");
+else throw new Error("say what to bake: terrain, places or ground");

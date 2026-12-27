@@ -85,14 +85,18 @@ export interface Here {
 
 const UNSEEN: FireSighting[] = [];
 
-export function useHere(place: Place): Here {
+/**
+ * What is known of every place at once follows the map as it is moved. What has to be asked for place
+ * by place is only asked for once it is to be read, since open-data.pt answers so many a minute.
+ */
+export function useHere(place: Place, reading: boolean): Here {
   const now = useNow();
   const today = lisbonToday();
   const forecastRead = useRead("forecasts", readForecasts);
   const stationRead = useRead("stations", readStations);
   const sea = dataOf(useRead("sea", readSea));
-  const mainland = regionOf(place.longitude) === "Continente";
-  const fires = dataOf(useRead(`fire:${place.code}`, () => (mainland ? readFireRiskAt(place.code) : Promise.resolve([]))));
+  const mainland = reading && regionOf(place.longitude) === "Continente";
+  const fires = dataOf(useRead(mainland ? `fire:${place.code}` : "fire:", () => (mainland ? readFireRiskAt(place.code) : Promise.resolve([]))));
   const warnings = dataOf(useRead("warnings", readWarnings));
   const discharges = dataOf(useRead("discharges", readDischarges));
   const sightings = dataOf(useRead("sightings", readFireSightings)) ?? UNSEEN;
@@ -106,7 +110,8 @@ export function useHere(place: Place): Here {
   );
   const cityId = city?.item.cityId;
   const days = forecasts.filter((each) => each.cityId === cityId).toSorted((a, b) => a.forecastDate.localeCompare(b.forecastDate));
-  const uv = dataOf(useRead(`uv:${cityId ?? ""}`, () => (cityId === undefined ? Promise.resolve([]) : readUvAt(cityId))))?.find((each) => each.date === today);
+  const asked = reading ? cityId : undefined;
+  const uv = dataOf(useRead(`uv:${asked ?? ""}`, () => (asked === undefined ? Promise.resolve([]) : readUvAt(asked))))?.find((each) => each.date === today);
 
   const all = dataOf(stationRead);
   const stations = useMemo(() => fresh(all ?? [], now.getTime()), [all, now]);

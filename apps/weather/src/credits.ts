@@ -32,8 +32,6 @@ const USES: [product: string, use: string][] = [
   ["ipma-warning-areas", say("Os contornos das áreas de aviso, e os das ilhas no mapa.", "The outlines of the warning areas, and of the islands on the map.")],
   ["dgt-caop-municipios", say("O nome e o centro de cada concelho.", "The name and centre of each municipality.")],
   ["eumetsat-mtg-active-fires", say("Os fogos vistos por satélite, no mapa e no fumo que se vê no céu.", "The fires seen by satellite, on the map and in the smoke in the sky.")],
-  ["apa-river-water-bodies", say("O traçado dos rios no mapa.", "The course of the rivers on the map.")],
-  ["apa-public-lagoons", say("O contorno das lagoas no mapa.", "The outline of the lagoons on the map.")],
 ];
 
 interface Product {
