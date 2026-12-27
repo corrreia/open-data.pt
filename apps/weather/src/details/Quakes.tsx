@@ -84,12 +84,11 @@ async function readLightning() {
   return { discharges, hours };
 }
 
-function Lightning() {
+export function Lightning() {
   const read = useRead("lightning", readLightning);
   const now = Date.now();
   return (
     <section className="grid gap-4">
-      <h3 className="text-xl font-bold">{say("Trovoada", "Lightning")}</h3>
       <Loaded read={read} what={say("a trovoada", "the lightning")} height="h-40">
         {({ discharges, hours }) => {
           const recent = discharges.filter((each) => now - Date.parse(each.occurredAt) < DAY_MS);
@@ -129,27 +128,24 @@ function Lightning() {
 export function Quakes() {
   const read = useRead("quakes", readEarthquakes);
   return (
-    <div className="grid gap-12">
-      <Loaded read={read} what={say("os sismos", "the earthquakes")} height="h-96">
-        {(quakes) => {
-          if (quakes.length === 0)
-            return <Nothing>{say("O IPMA não registou sismos nos últimos trinta dias.", "IPMA has recorded no earthquakes in the last thirty days.")}</Nothing>;
-          const strongest = Math.max(0, ...quakes.flatMap((quake) => (known(quake.magnitude) ? [quake.magnitude] : [])));
-          return (
-            <div className="grid gap-5">
-              <p>
-                {quakes.length} {say("sismos em 30 dias, o maior de magnitude", "earthquakes in 30 days, the largest of magnitude")} {format.number(strongest)}.{" "}
-                {feltOf(quakes.filter(felt).length)}{" "}
-                <Link href="/mapa/sismos" className="font-semibold underline underline-offset-4">
-                  {say("Ver no mapa", "See on the map")}
-                </Link>
-              </p>
-              <List quakes={quakes} />
-            </div>
-          );
-        }}
-      </Loaded>
-      <Lightning />
-    </div>
+    <Loaded read={read} what={say("os sismos", "the earthquakes")} height="h-96">
+      {(quakes) => {
+        if (quakes.length === 0)
+          return <Nothing>{say("O IPMA não registou sismos nos últimos trinta dias.", "IPMA has recorded no earthquakes in the last thirty days.")}</Nothing>;
+        const strongest = Math.max(0, ...quakes.flatMap((quake) => (known(quake.magnitude) ? [quake.magnitude] : [])));
+        return (
+          <div className="grid gap-5">
+            <p>
+              {quakes.length} {say("sismos em 30 dias, o maior de magnitude", "earthquakes in 30 days, the largest of magnitude")} {format.number(strongest)}.{" "}
+              {feltOf(quakes.filter(felt).length)}{" "}
+              <Link href="/mapa/sismos" className="font-semibold underline underline-offset-4">
+                {say("Ver no mapa", "See on the map")}
+              </Link>
+            </p>
+            <List quakes={quakes} />
+          </div>
+        );
+      }}
+    </Loaded>
   );
 }

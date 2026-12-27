@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   type CityForecast,
+  type Discharge,
+  type Earthquake,
   type FireRisk,
   type FireSighting,
   readDischarges,
+  readEarthquakes,
   readFireSightings,
-  readFireRiskAt,
+  readFireRisk,
   readForecasts,
   readSea,
   readStations,
@@ -20,7 +23,7 @@ import { lisbonToday } from "./format.ts";
 import { type Read, useRead } from "./lib/data.ts";
 import { fresh, MEASURES, type Measure } from "./measures.ts";
 import { distanceKm, nearest, type Place } from "./places.ts";
-import { known, regionOf } from "./regions.ts";
+import { known } from "./regions.ts";
 import { standing } from "./warnings.ts";
 
 /** Everything known of the weather at one place, gathered from the nearest of each thing IPMA has. */
@@ -29,6 +32,8 @@ import { standing } from "./warnings.ts";
 const SUMMIT = { city: "Penhas Douradas", reachKm: 10 };
 /** Lightning this near, this lately, is overhead. */
 const OVERHEAD = { km: 45, ms: 45 * 60_000 };
+/** Farther than this a place's coast is not its own. */
+export const SHORE_KM = 30;
 /** Past this a station says little of the place. */
 export const NEAR_KM = 40;
 
@@ -79,11 +84,22 @@ export interface Here {
   warnings: Warning[];
   /** Whether lightning has just struck nearby. */
   lightning: boolean;
+  /** The lightning of the last hours, the last month's earthquakes and the sea off every shore, wherever they are. */
+  strikes: readonly Discharge[];
+  quakes: readonly Earthquake[];
+  sea: readonly SeaForecast[];
   /** Every fire the satellite has seen since yesterday. */
   sightings: readonly FireSighting[];
 }
 
-const UNSEEN: FireSighting[] = [];
+const NONE: never[] = [];
+
+/** A day cannot have been warmer than its high or colder than its low: what has been measured widens what was forecast, which is often for a town some way off. */
+export function widened(day: CityForecast, measured: number | undefined): CityForecast {
+  const { minimumTemperature: low, maximumTemperature: high } = day;
+  if (measured === undefined) return day;
+  return { ...day, minimumTemperature: low === null ? null : Math.min(low, measured), maximumTemperature: high === null ? null : Math.max(high, measured) };
+}
 
 /**
  * What is known of every place at once follows the map as it is moved. What has to be asked for place
@@ -94,12 +110,12 @@ export function useHere(place: Place, reading: boolean): Here {
   const today = lisbonToday();
   const forecastRead = useRead("forecasts", readForecasts);
   const stationRead = useRead("stations", readStations);
-  const sea = dataOf(useRead("sea", readSea));
-  const mainland = reading && regionOf(place.longitude) === "Continente";
-  const fires = dataOf(useRead(mainland ? `fire:${place.code}` : "fire:", () => (mainland ? readFireRiskAt(place.code) : Promise.resolve([]))));
+  const sea = dataOf(useRead("sea", readSea)) ?? NONE;
+  const risks = dataOf(useRead("fire-risk", readFireRisk));
   const warnings = dataOf(useRead("warnings", readWarnings));
-  const discharges = dataOf(useRead("discharges", readDischarges));
-  const sightings = dataOf(useRead("sightings", readFireSightings)) ?? UNSEEN;
+  const strikes = dataOf(useRead("discharges", readDischarges)) ?? NONE;
+  const quakes = dataOf(useRead("quakes", readEarthquakes)) ?? NONE;
+  const sightings = dataOf(useRead("sightings", readFireSightings)) ?? NONE;
 
   const forecasts = (dataOf(forecastRead) ?? []).filter((each) => each.forecastDate >= today);
   const summit = forecasts.find((each) => each.city === SUMMIT.city);
@@ -109,7 +125,6 @@ export function useHere(place: Place, reading: boolean): Here {
     forecasts.filter((each) => nearSummit || each.city !== SUMMIT.city),
   );
   const cityId = city?.item.cityId;
-  const days = forecasts.filter((each) => each.cityId === cityId).toSorted((a, b) => a.forecastDate.localeCompare(b.forecastDate));
   const asked = reading ? cityId : undefined;
   const uv = dataOf(useRead(`uv:${asked ?? ""}`, () => (asked === undefined ? Promise.resolve([]) : readUvAt(asked))))?.find((each) => each.date === today);
 
@@ -125,6 +140,12 @@ export function useHere(place: Place, reading: boolean): Here {
       ),
     [place, stations],
   );
+  const warmth = readings.get("temperature");
+  const measured = warmth !== undefined && warmth.km < NEAR_KM ? warmth.value : undefined;
+  const days = forecasts
+    .filter((each) => each.cityId === cityId)
+    .toSorted((a, b) => a.forecastDate.localeCompare(b.forecastDate))
+    .map((each) => (each.forecastDate === today ? widened(each, measured) : each));
 
   return {
     place,
@@ -137,13 +158,16 @@ export function useHere(place: Place, reading: boolean): Here {
     stations,
     readings,
     uv,
-    fire: fires?.find((each) => each.forecastDate === today),
+    fire: risks?.find((each) => each.municipalityCode === place.code && each.forecastDate === today),
     coast: nearest(
       place,
-      (sea ?? []).filter((each) => each.forecastDate === today),
+      sea.filter((each) => each.forecastDate === today),
     ),
     warnings: standing(warnings ?? [], now.getTime()).filter((warning) => warning.areaCode === place.area),
-    lightning: (discharges ?? []).some((each) => now.getTime() - Date.parse(each.occurredAt) < OVERHEAD.ms && distanceKm(place, each) < OVERHEAD.km),
+    lightning: strikes.some((each) => now.getTime() - Date.parse(each.occurredAt) < OVERHEAD.ms && distanceKm(place, each) < OVERHEAD.km),
     sightings,
+    strikes,
+    quakes,
+    sea,
   };
 }

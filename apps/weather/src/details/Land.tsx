@@ -3,7 +3,8 @@ import { type ReactNode, useState } from "react";
 import { readMunicipalMonth, type StationReading } from "../api.ts";
 import { Chart } from "../components/Chart.tsx";
 import { StationDay } from "../components/StationDay.tsx";
-import { Later, Loaded, Nothing } from "../components/ui.tsx";
+import { Fold } from "../components/Fold.tsx";
+import { Loaded, Nothing } from "../components/ui.tsx";
 import { Segmented } from "../components/ui/segmented.tsx";
 import { COMPASS, format } from "../format.ts";
 import { type Here, NEAR_KM } from "../here.ts";
@@ -12,7 +13,6 @@ import { Link } from "../lib/router.tsx";
 import { MEASURES } from "../measures.ts";
 import type { Place } from "../places.ts";
 import { known, regionOf } from "../regions.ts";
-import { css, FIRE_COLOURS, fireName, uvColour, uvName } from "../scales.ts";
 import { sunTimes } from "../sun.ts";
 
 /** On land: what is measured there now, line by line, and what the last day and month were like. */
@@ -33,21 +33,6 @@ export function Line(props: { name: string; value: ReactNode; unit?: string; not
         </span>
       </span>
     </li>
-  );
-}
-
-/** Steps lit up to where the value has got to. */
-function Steps(props: { colours: readonly number[]; lit: number }) {
-  return (
-    <span aria-hidden="true" className="flex items-end gap-1">
-      {props.colours.map((colour, index) => (
-        <span
-          key={colour}
-          className="w-2 rounded-full bg-white/20"
-          style={index < props.lit ? { height: 14 + index * 6, background: css(colour), boxShadow: `0 0 12px ${css(colour)}` } : { height: 14 + index * 6 }}
-        />
-      ))}
-    </span>
   );
 }
 
@@ -84,10 +69,6 @@ function LastMonth(props: { place: Place }) {
   const month = useRead(props.place.code, () => readMunicipalMonth(props.place.code));
   return (
     <div className="grid min-w-0 gap-3">
-      <Heading
-        title={say("Últimos 30 dias", "Last 30 days")}
-        about={`${say("A temperatura e a chuva de cada dia, em média no concelho de", "Each day's temperature and rain, on average over the municipality of")} ${props.place.name}.`}
-      />
       <Loaded read={month} what={say("os últimos trinta dias", "the last thirty days")} height="h-[430px]">
         {({ highs, lows, rain }) => {
           if (highs.length < 2 && rain.length < 2)
@@ -143,96 +124,69 @@ function Extremes(props: { stations: readonly StationReading[] }) {
     { name: say("Mais chuva numa hora", "Most rain in an hour"), found: rain !== undefined && rain.value > 0 ? rain : undefined, unit: "mm", layer: "chuva" },
   ];
   return (
-    <div className="grid gap-3">
-      <Heading title={say("Agora, no país", "Now, across the country")} />
-      <ul>
-        {rows.map(({ name, found, unit, layer }) =>
-          found === undefined ? null : (
-            <li key={name} className="border-t border-white/15">
-              <Link href={`/mapa/${layer}`} className="group flex min-h-14 items-center gap-3 py-2">
-                <span className="grid min-w-0 flex-1">
-                  <span className="text-sm text-white/75">{name}</span>
-                  <span className="truncate font-semibold group-hover:underline">{found.station.stationName}</span>
-                </span>
-                <span className="text-xl font-bold whitespace-nowrap tabular-nums">{format.measure(found.value, unit)}</span>
-              </Link>
-            </li>
-          ),
-        )}
-      </ul>
+    <ul>
+      {rows.map(({ name, found, unit, layer }) =>
+        found === undefined ? null : (
+          <li key={name} className="border-t border-white/15">
+            <Link href={`/mapa/${layer}`} className="group flex min-h-14 items-center gap-3 py-2">
+              <span className="grid min-w-0 flex-1">
+                <span className="text-sm text-white/75">{name}</span>
+                <span className="truncate font-semibold group-hover:underline">{found.station.stationName}</span>
+              </span>
+              <span className="text-xl font-bold whitespace-nowrap tabular-nums">{format.measure(found.value, unit)}</span>
+            </Link>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
+
+/** What the numbers are of: where each was measured, and which town the forecast is for. */
+export function Sources(props: { here: Here }) {
+  const { place, readings, city, now } = props.here;
+  const { rise, set } = sunTimes(now, place.longitude, place.latitude);
+  const warmth = readings.get("temperature");
+  const wind = readings.get("wind-speed");
+  const from = COMPASS.get(wind?.station.windDirection ?? "");
+  return (
+    <div className="grid gap-1.5 text-sm text-white/80">
+      <p>
+        {say("O sol nasce às", "The sun rises at")} {format.hour(rise.toISOString(), place.longitude)} {say("e põe-se às", "and sets at")}{" "}
+        {format.hour(set.toISOString(), place.longitude)}.{from === undefined ? null : ` ${say("O vento vem de", "The wind is from")} ${from.name}.`}
+      </p>
+      <p>
+        {warmth === undefined
+          ? null
+          : `${say("Temperatura medida às", "Temperature measured at")} ${format.hour(warmth.station.observationTime, place.longitude)} ${say("em", "at")} ${warmth.station.stationName}, ${format.away(warmth.km)}. `}
+        {city === undefined ? null : `${say("A previsão mais próxima do IPMA é a de", "IPMA's nearest forecast is for")} ${city.item.city}, ${format.away(city.km)}.`}
+      </p>
     </div>
   );
 }
 
 export function Land(props: { here: Here }) {
   const { here } = props;
-  const { place, readings, uv, fire, now } = here;
-  const get = (key: string) => readings.get(key);
-  const [wind, rain, humidity, pressure] = [get("wind-speed"), get("precipitation"), get("humidity"), get("pressure")];
-  const from = COMPASS.get(wind?.station.windDirection ?? "");
-  const { rise, set } = sunTimes(now, place.longitude, place.latitude);
-  const daylight = Math.round((set.getTime() - rise.getTime()) / 60_000);
-  const where = (reading: { km: number; station: StationReading }): string => `${reading.station.stationName}, ${format.away(reading.km)}`;
   return (
-    <div className="grid gap-12">
-      <ul>
-        {wind === undefined ? null : (
-          <Line name={say("Vento", "Wind")} value={format.number(wind.value)} unit="km/h" note={`${from === undefined ? "" : `${say("De", "From")} ${from.name}. `}${where(wind)}`}>
-            {from === undefined ? null : (
-              <svg viewBox="0 0 40 40" aria-hidden="true" className="size-10" style={{ rotate: `${from.degrees + 180}deg` }}>
-                <path d="M20 4l10 30-10-7-10 7z" fill="#fff" />
-              </svg>
-            )}
-          </Line>
-        )}
-        {rain === undefined ? null : (
-          <Line name={say("Chuva", "Rain")} value={format.number(rain.value)} unit="mm" note={`${say("Na última hora medida.", "In the last hour measured.")} ${where(rain)}`} />
-        )}
-        {humidity === undefined ? null : <Line name={say("Humidade", "Humidity")} value={Math.round(humidity.value)} unit="%" note={where(humidity)} />}
-        {pressure === undefined ? null : <Line name={say("Pressão", "Pressure")} value={format.number(pressure.value)} unit="hPa" note={where(pressure)} />}
-        {uv === undefined ? null : (
-          <Line
-            name={say("Índice UV", "UV index")}
-            value={format.number(uv.uvIndex)}
-            note={`${say("Máximo previsto para hoje", "Highest forecast for today")}: ${uvName(uv.uvIndex)}`}
+    <>
+      <Loaded read={here.stationRead} what={say("as estações", "the stations")} height="h-80">
+        {() => <LastDay here={here} />}
+      </Loaded>
+      <div>
+        {regionOf(here.place.longitude) === "Continente" ? (
+          <Fold
+            title={say("Últimos 30 dias", "Last 30 days")}
+            about={`${say("Temperatura e chuva de cada dia, em média no concelho de", "Each day's temperature and rain, on average over the municipality of")} ${here.place.name}.`}
           >
-            <Steps colours={[1, 4, 7, 9, 11].map(uvColour)} lit={[0, 3, 6, 8, 11].filter((step) => uv.uvIndex >= step).length} />
-          </Line>
+            <LastMonth place={here.place} />
+          </Fold>
+        ) : null}
+        {here.stations.length === 0 ? null : (
+          <Fold title={say("Agora, no país", "Now, across the country")} about={say("Onde está mais calor, mais frio e mais vento.", "Where it is warmest, coldest and windiest.")}>
+            <Extremes stations={here.stations} />
+          </Fold>
         )}
-        {fire === undefined ? null : (
-          <Line
-            name={say("Perigo de incêndio", "Fire danger")}
-            value={fire.riskLevel}
-            unit={say("de 5", "of 5")}
-            note={`${fireName(fire.riskLevel, fire.riskLabel)}, ${say("previsto para hoje no concelho", "forecast for the municipality today")}`}
-          >
-            <Steps colours={FIRE_COLOURS.slice(1)} lit={fire.riskLevel} />
-          </Line>
-        )}
-        <Line
-          name={say("Sol", "Sun")}
-          value={`${Math.floor(daylight / 60)}:${String(daylight % 60).padStart(2, "0")}`}
-          unit="h"
-          note={`${say("Nasce às", "Rises at")} ${format.hour(rise.toISOString(), place.longitude)}, ${say("põe-se às", "sets at")} ${format.hour(set.toISOString(), place.longitude)}`}
-        />
-      </ul>
-      <div className="grid min-w-0 gap-12">
-        <Loaded read={here.stationRead} what={say("as estações", "the stations")} height="h-80">
-          {() => (
-            <Later height="h-80">
-              <LastDay here={here} />
-            </Later>
-          )}
-        </Loaded>
-        {here.stations.length === 0 ? null : <Extremes stations={here.stations} />}
       </div>
-      {regionOf(place.longitude) === "Continente" ? (
-        <div className="min-w-0">
-          <Later height="h-[36rem]">
-            <LastMonth place={place} />
-          </Later>
-        </div>
-      ) : null}
-    </div>
+    </>
   );
 }
