@@ -38,7 +38,7 @@ interface Pivot {
 const NEAREST = 5;
 const FARTHEST = 2600;
 const STEEPEST = (82 * Math.PI) / 180;
-/** How far the middle of the screen may wander from the middle of the map, in kilometres. */
+/** How far the middle of the screen may wander from the middle of what is shown, in kilometres. */
 const REACH = 700;
 /** The share of the way to its goal the view covers in a millisecond, near enough, when it is sent somewhere. */
 const EASE = 0.012;
@@ -47,6 +47,8 @@ const TILT_PER_PIXEL = 0.005;
 const DOUBLE_MS = 350;
 
 export class MapControls {
+  /** The middle of the part of the map being shown, which the view may not stray far from. */
+  middle = { x: 0, z: 0 };
   /** Where the view is, or is being sent. */
   readonly goal: View;
   readonly #now: View;
@@ -82,7 +84,7 @@ export class MapControls {
     element.addEventListener("mousedown", (event) => {
       if (event.button === 1) event.preventDefault();
     });
-    window.addEventListener("keydown", (event) => this.#key(event));
+    element.addEventListener("keydown", (event) => this.#key(event));
   }
 
   /** Sends the view somewhere at a chosen pace; any touch takes over. */
@@ -106,8 +108,8 @@ export class MapControls {
       // Slower than a few pixels a second, at any zoom, is stopped.
       this.#glide = Math.hypot(...this.#glide) < this.goal.distance * 0.000_004 ? [0, 0] : [this.#glide[0] * fade, this.#glide[1] * fade];
     }
-    this.goal.x = THREE.MathUtils.clamp(this.goal.x, -REACH, REACH);
-    this.goal.z = THREE.MathUtils.clamp(this.goal.z, -REACH, REACH);
+    this.goal.x = THREE.MathUtils.clamp(this.goal.x, this.middle.x - REACH, this.middle.x + REACH);
+    this.goal.z = THREE.MathUtils.clamp(this.goal.z, this.middle.z - REACH, this.middle.z + REACH);
     const share = 1 - Math.exp(-elapsedMs * this.#ease);
     this.#now.x += (this.goal.x - this.#now.x) * share;
     this.#now.z += (this.goal.z - this.#now.z) * share;
@@ -273,7 +275,7 @@ export class MapControls {
   }
 
   #key(event: KeyboardEvent): void {
-    if (event.target instanceof HTMLInputElement || event.metaKey || event.ctrlKey) return;
+    if (event.metaKey || event.ctrlKey) return;
     const step = this.goal.distance * 0.15;
     const ahead: [number, number] = [Math.sin(this.goal.bearing), -Math.cos(this.goal.bearing)];
     const box = this.#element.getBoundingClientRect();

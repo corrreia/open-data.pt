@@ -2,75 +2,101 @@ import type { ReactNode } from "react";
 
 /**
  * The weather, drawn. IPMA numbers its kinds of weather (`weatherTypeId`); each number is put
- * together here from a few parts: a sun, a cloud, drops, a bolt, flakes, mist.
+ * together here from a few parts: a sun or a moon, clouds, drops, a bolt, flakes, mist.
  */
 
-const SUN = (
-  <>
-    <circle cx="16" cy="16" r="5.5" className="sun" />
-    <path className="rays" d="M16 4v3M16 25v3M4 16h3M25 16h3M7.5 7.5l2.1 2.1M22.4 22.4l2.1 2.1M7.5 24.5l2.1-2.1M22.4 9.6l2.1-2.1" />
-  </>
-);
-const SMALL_SUN = (
-  <>
-    <circle cx="11" cy="11" r="4.2" className="sun" />
-    <path className="rays" d="M11 2.8v2.2M2.8 11H5M5.2 5.2l1.6 1.6M16.8 5.2l-1.6 1.6M5.2 16.8l1.6-1.6" />
-  </>
-);
-const CLOUD = <path className="cloud" d="M10 23.5a5 5 0 0 1-.6-9.96 7 7 0 0 1 13.5 1.5A4.3 4.3 0 0 1 22.5 23.5z" />;
-const HIGH_CLOUD = <path className="cloud" d="M10 20.5a5 5 0 0 1-.6-9.96 7 7 0 0 1 13.5 1.5A4.3 4.3 0 0 1 22.5 20.5z" />;
-const drops = (count: 1 | 2 | 3): ReactNode => {
-  const at = count === 1 ? [16] : count === 2 ? [13, 19] : [11, 16, 21];
-  return <path className="rain" d={at.map((x) => `M${x} 23.5l-1.6 4.5`).join("")} />;
-};
-const BOLT = <path className="bolt" d="M17.5 21l-4 5h3l-1.5 4.5 5-6h-3l1.5-3.5z" />;
-const FLAKES = <path className="snow" d="M12 24.5v4M10.3 25.5l3.4 2M13.7 25.5l-3.4 2M20 24.5v4M18.3 25.5l3.4 2M21.7 25.5l-3.4 2" />;
-const MIST = <path className="mist" d="M6 12h20M4 17h24M7 22h18" />;
+/** What the sky is doing, in the few ways it is drawn. */
+export type Weather = "clear" | "partly" | "cloudy" | "showers" | "drizzle" | "rain" | "storm" | "snow" | "fog";
 
-/** What each of IPMA's weather types is made of. */
-const GLYPHS = new Map<string, ReactNode[]>([
-  ["1", [SUN]],
-  ["2", [SMALL_SUN, CLOUD]],
-  ["3", [SMALL_SUN, CLOUD]],
-  ["25", [SMALL_SUN, CLOUD]],
-  ["4", [CLOUD]],
-  ["5", [HIGH_CLOUD]],
-  ["24", [CLOUD]],
-  ["27", [CLOUD]],
-  ["6", [SMALL_SUN, HIGH_CLOUD, drops(2)]],
-  ["7", [SMALL_SUN, HIGH_CLOUD, drops(1)]],
-  ["8", [SMALL_SUN, HIGH_CLOUD, drops(3)]],
-  ["9", [HIGH_CLOUD, drops(2)]],
-  ["10", [HIGH_CLOUD, drops(1)]],
-  ["11", [HIGH_CLOUD, drops(3)]],
-  ["12", [HIGH_CLOUD, drops(2)]],
-  ["13", [HIGH_CLOUD, drops(1)]],
-  ["14", [HIGH_CLOUD, drops(3)]],
-  ["15", [HIGH_CLOUD, drops(1)]],
-  ["16", [MIST]],
-  ["17", [MIST]],
-  ["26", [MIST]],
-  ["18", [HIGH_CLOUD, FLAKES]],
-  ["21", [HIGH_CLOUD, FLAKES]],
-  ["22", [FLAKES]],
-  ["19", [HIGH_CLOUD, BOLT]],
-  ["20", [HIGH_CLOUD, BOLT, drops(1)]],
-  ["23", [HIGH_CLOUD, BOLT, drops(1)]],
+const TYPES = new Map<string, Weather>([
+  ["1", "clear"],
+  ["2", "partly"],
+  ["3", "partly"],
+  ["25", "partly"],
+  ["4", "cloudy"],
+  ["5", "cloudy"],
+  ["24", "cloudy"],
+  ["27", "cloudy"],
+  ["6", "showers"],
+  ["7", "showers"],
+  ["8", "showers"],
+  ["9", "rain"],
+  ["10", "drizzle"],
+  ["11", "rain"],
+  ["12", "rain"],
+  ["13", "drizzle"],
+  ["14", "rain"],
+  ["15", "drizzle"],
+  ["16", "fog"],
+  ["17", "fog"],
+  ["26", "fog"],
+  ["18", "snow"],
+  ["21", "snow"],
+  ["22", "snow"],
+  ["19", "storm"],
+  ["20", "storm"],
+  ["23", "storm"],
 ]);
 
-/** The drawing for one of IPMA's weather types. Where IPMA's words for it stand beside it, it is left out of what is read aloud. */
-export function WeatherIcon(props: { id: string; name: string; decorative?: boolean; className?: string }) {
+export const weatherOf = (id: string): Weather => TYPES.get(id) ?? "cloudy";
+
+const RAYS = "M16 3.2v2.6M16 26.2v2.6M3.2 16h2.6M26.2 16h2.6M7 7l1.8 1.8M23.2 23.2L25 25M7 25l1.8-1.8M23.2 8.8L25 7";
+const SUN = (
+  <g fill="var(--sun)" stroke="var(--sun)" strokeWidth="2.4">
+    <circle cx="16" cy="16" r="6.4" stroke="none" />
+    <path d={RAYS} />
+  </g>
+);
+const MOON = <path fill="var(--moon)" d="M20.5 19.6A9.2 9.2 0 0 1 12.4 6.2a10.2 10.2 0 1 0 13.4 12.6 9 9 0 0 1-5.3.8z" />;
+const behind = (light: ReactNode): ReactNode => <g transform="translate(-1.5 -2.5) scale(.72)">{light}</g>;
+const cloud = (colour: string, transform?: string): ReactNode => (
+  <path fill={colour} transform={transform} d="M10.4 24.5a5.4 5.4 0 0 1-.7-10.75 7.6 7.6 0 0 1 14.6 1.7 4.6 4.6 0 0 1-.5 9.05z" />
+);
+const CLOUD = cloud("var(--cloud)");
+const HIGH = cloud("var(--cloud)", "translate(0 -3.5)");
+const drops = (xs: readonly number[]): ReactNode => <path stroke="var(--drop)" strokeWidth="2.2" fill="none" d={xs.map((x) => `M${x} 24l-1.5 4.4`).join("")} />;
+const BOLT = <path fill="var(--sun)" d="M17.8 19.5l-5 6.4h3.4l-1.6 5.1 5.8-7.1h-3.5l2.2-4.4z" />;
+const FLAKES = (
+  <g fill="var(--drop)">
+    <circle cx="11.5" cy="25" r="1.5" />
+    <circle cx="16.5" cy="28.5" r="1.5" />
+    <circle cx="21.5" cy="25" r="1.5" />
+  </g>
+);
+const MIST = <path stroke="var(--cloud)" strokeWidth="2.6" fill="none" d="M7 10.5h18M4 16h24M7 21.5h18" />;
+
+function parts(weather: Weather, night: boolean): ReactNode {
+  const light = night ? MOON : SUN;
+  switch (weather) {
+    case "clear":
+      return light;
+    case "partly":
+      return [behind(light), CLOUD];
+    case "cloudy":
+      return [cloud("var(--cloud-back)", "translate(9 -1.5) scale(.75)"), CLOUD];
+    case "showers":
+      return [behind(light), HIGH, drops([13.5, 19.5])];
+    case "drizzle":
+      return [HIGH, drops([16.5])];
+    case "rain":
+      return [HIGH, drops([11.5, 16.5, 21.5])];
+    case "storm":
+      return [HIGH, BOLT];
+    case "snow":
+      return [HIGH, FLAKES];
+    case "fog":
+      return MIST;
+  }
+}
+
+/** The drawing for one of IPMA's weather types. IPMA's own words always stand beside it, so it is left out of what is read aloud. */
+export function WeatherIcon(props: { id: string; night?: boolean; className?: string }) {
+  const drawn = parts(weatherOf(props.id), props.night === true);
   return (
-    <svg
-      viewBox="0 0 32 32"
-      className={`weather shrink-0 ${props.className ?? "size-8"}`}
-      {...(props.decorative ? { "aria-hidden": true } : { role: "img", "aria-label": props.name })}
-    >
-      {(GLYPHS.get(props.id) ?? [CLOUD]).map((part, index) => (
-        // The parts of a glyph are fixed and in a fixed order.
-        // eslint-disable-next-line react/no-array-index-key
-        <g key={index}>{part}</g>
-      ))}
+    <svg viewBox="0 0 32 32" aria-hidden="true" className={`glyph shrink-0 ${props.className ?? "size-8"}`}>
+      {/* The parts of a glyph are fixed and in a fixed order. */}
+      {/* eslint-disable-next-line react/no-array-index-key */}
+      {Array.isArray(drawn) ? drawn.map((part, index) => <g key={index}>{part}</g>) : drawn}
     </svg>
   );
 }

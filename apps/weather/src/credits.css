@@ -1,9 +1,9 @@
 :root {
-  color-scheme: light;
-  --ink: #14212a;
-  --quiet: #5b6b76;
-  --rule: #dde3e6;
-  --blue: #0b5a8c;
+  color-scheme: light dark;
+  --ink: light-dark(#14212a, #eef2f5);
+  --quiet: light-dark(#5b6b76, #a9b5bf);
+  --rule: light-dark(#dde3e6, #2c3640);
+  --blue: light-dark(#0b5a8c, #7fbdf0);
   font-family: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -13,7 +13,7 @@
 
 body {
   margin: 0;
-  background: #fff;
+  background: light-dark(#fff, #0b1017);
   color: var(--ink);
   line-height: 1.55;
 }

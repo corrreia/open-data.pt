@@ -102,3 +102,15 @@ export const WARNING_LEVELS = new Map([
   ["orange", { colour: 0xf07f13, name: "Laranja", ink: INK.dark }],
   ["red", { colour: 0xc8281f, name: "Vermelho", ink: INK.light }],
 ]);
+
+/** Round numbers that span two values, three to six of them: what an axis is marked with. */
+export function ticksOf(low: number, high: number): number[] {
+  const span = Math.max(high - low, 1);
+  const rough = span / 3;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = ([1, 2, 5].find((each) => each * power >= rough) ?? 10) * power;
+  const first = Math.floor(low / step);
+  const last = Math.max(first + 1, Math.ceil(high / step));
+  // Multiplied, not added up, and rounded: a tenth added ten times is not one.
+  return Array.from({ length: last - first + 1 }, (_, index) => Number(((first + index) * step).toPrecision(10)));
+}

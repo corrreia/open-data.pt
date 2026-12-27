@@ -1,6 +1,6 @@
 /**
  * Bakes what the page draws and does not read live, from open-data.pt and nothing else:
- * `pnpm --filter @open-data-pt/weather bake terrain` and `… bake water`.
+ * `pnpm --filter @open-data-pt/weather bake terrain`, `… bake water` and `… bake places`.
  *
  * There is no elevation model on open-data.pt, so the relief is drawn from what is: the shore and
  * the frontier from DGT's boundary segments (CAOP), at sea level, and the height of the land from
@@ -11,6 +11,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import type { Place } from "./src/places.ts";
 import type { TerrainManifest, TerrainSource, WaterManifest } from "./src/terrain/format.ts";
 import { densify, Heights, Land, type Point, project, signedArea, simplify, stitchRings } from "./src/terrain/geometry.ts";
 
@@ -39,6 +40,11 @@ interface Row {
   nome?: string;
   H_topo_?: string;
   Altitude_m?: number;
+  dtmn?: string;
+  municipio?: string;
+  distrito_ilha?: string;
+  areaCode?: string;
+  surface?: string;
 }
 
 async function read(product: string): Promise<{ rows: Row[]; source: TerrainSource }> {
@@ -189,7 +195,105 @@ async function bakeWater(): Promise<void> {
   console.log(`${riverLines.length} river lines, ${lagoonRings.length} lagoon outlines, ${stored.byteLength} bytes`);
 }
 
+/**
+ * Where the town hall of each island municipality stands. DGT serves the islands' boundaries without
+ * their shapes, so these are written by hand, and the bake checks each against IPMA's warning areas.
+ */
+const ISLAND_SEATS = new Map<string, readonly [area: string, longitude: number, latitude: number]>([
+  ["Calheta", ["MCS", -17.177, 32.72]],
+  ["Câmara de Lobos", ["MCS", -16.977, 32.65]],
+  ["Funchal", ["MCS", -16.908, 32.65]],
+  ["Machico", ["MCS", -16.767, 32.716]],
+  ["Ponta do Sol", ["MCS", -17.104, 32.681]],
+  ["Porto Moniz", ["MCN", -17.17, 32.866]],
+  ["Ribeira Brava", ["MCS", -17.064, 32.673]],
+  ["Santa Cruz", ["MCS", -16.793, 32.689]],
+  ["Santana", ["MCN", -16.882, 32.805]],
+  ["São Vicente", ["MCN", -17.043, 32.797]],
+  ["Porto Santo", ["MPS", -16.336, 33.06]],
+  ["Vila do Porto", ["AOR", -25.148, 36.95]],
+  ["Lagoa", ["AOR", -25.573, 37.746]],
+  ["Nordeste", ["AOR", -25.147, 37.831]],
+  ["Ponta Delgada", ["AOR", -25.668, 37.741]],
+  ["Povoação", ["AOR", -25.244, 37.748]],
+  ["Ribeira Grande", ["AOR", -25.519, 37.82]],
+  ["Vila Franca do Campo", ["AOR", -25.434, 37.717]],
+  ["Angra do Heroísmo", ["ACE", -27.218, 38.656]],
+  ["Praia da Vitória", ["ACE", -27.067, 38.733]],
+  ["Santa Cruz da Graciosa", ["ACE", -28.011, 39.085]],
+  ["Calheta de São Jorge", ["ACE", -28.012, 38.603]],
+  ["Velas", ["ACE", -28.207, 38.681]],
+  ["Lajes do Pico", ["ACE", -28.254, 38.397]],
+  ["Madalena", ["ACE", -28.525, 38.536]],
+  ["São Roque do Pico", ["ACE", -28.318, 38.516]],
+  ["Horta", ["ACE", -28.627, 38.534]],
+  ["Lajes das Flores", ["AOC", -31.18, 39.379]],
+  ["Santa Cruz das Flores", ["AOC", -31.129, 39.453]],
+  ["Corvo", ["AOC", -31.112, 39.673]],
+]);
+
+/** IPMA's warning area for each mainland district, by the first two figures of its municipalities' codes. */
+const DISTRICT_AREAS = ["AVR", "BJA", "BRG", "BGC", "CBO", "CBR", "EVR", "FAR", "GDA", "LRA", "LSB", "PTG", "PTO", "STM", "STB", "VCT", "VRL", "VIS"];
+
+const rounded = (value: number): number => Math.round(value * 1000) / 1000;
+const slugOf = (name: string): string =>
+  name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, "-");
+
+/** Every municipality with its middle and its warning area, and the outlines of the warning areas. */
+async function bakePlaces(): Promise<void> {
+  const areas = await read("ipma-warning-areas");
+  const mainland = await read("dgt-caop-municipios");
+  const islands = [await read("dgt-caop-madeira-municipios"), await read("dgt-caop-acores-central-oriental-municipios"), await read("dgt-caop-acores-ocidental-municipios")];
+
+  const outlines: Record<string, [number, number][][]> = {};
+  for (const row of areas.rows) {
+    const { areaCode, geometry } = row;
+    if (areaCode === undefined || geometry === undefined || row.surface !== "land") continue;
+    // SAFETY: GeoJSON says a Polygon holds rings of positions and a MultiPolygon holds lists of them.
+    const polygons = geometry.type === "Polygon" ? [geometry.coordinates as [number, number][][]] : (geometry.coordinates as [number, number][][][]);
+    outlines[areaCode] = polygons.flatMap((polygon) => polygon.slice(0, 1)).map((ring) => ring.map(([longitude, latitude]) => [rounded(longitude), rounded(latitude)]));
+  }
+
+  const places: Place[] = [];
+  for (const row of mainland.rows) {
+    const area = DISTRICT_AREAS[Number(row.dtmn?.slice(0, 2)) - 1];
+    if (row.dtmn === undefined || row.municipio === undefined || row.distrito_ilha === undefined || row.longitude === undefined || row.latitude === undefined || area === undefined)
+      throw new Error(`a mainland municipality came without what it is placed by: ${JSON.stringify(row)}`);
+    places.push({
+      code: row.dtmn,
+      slug: slugOf(row.municipio),
+      name: row.municipio,
+      district: row.distrito_ilha,
+      area,
+      longitude: rounded(row.longitude),
+      latitude: rounded(row.latitude),
+    });
+  }
+  for (const row of islands.flatMap((each) => each.rows)) {
+    const seat = ISLAND_SEATS.get(row.municipio ?? "");
+    if (row.dtmn === undefined || row.municipio === undefined || row.distrito_ilha === undefined || seat === undefined) throw new Error(`no seat is written for ${row.municipio}`);
+    const [area, longitude, latitude] = seat;
+    const at = project([longitude, latitude]);
+    const off = Math.min(...(outlines[area] ?? []).flat().map((position) => Math.hypot(project(position)[0] - at[0], project(position)[1] - at[1])));
+    if (off > 6) throw new Error(`${row.municipio} is written ${off.toFixed(1)} km from the shore of ${area}`);
+    const name = slugOf(row.municipio);
+    // The mainland has a Lagoa too.
+    const slug = places.some((place) => place.slug === name) ? `${name}-${slugOf(row.distrito_ilha.replace(/^Ilha d[aeo]s? /u, ""))}` : name;
+    places.push({ code: row.dtmn, slug, name: row.municipio, district: row.distrito_ilha, area, longitude, latitude });
+  }
+  if (new Set(places.map((place) => place.slug)).size !== places.length) throw new Error("two municipalities share an address");
+  places.sort((a, b) => a.name.localeCompare(b.name, "pt"));
+  writeFileSync(resolve(import.meta.dirname, "src/places.json"), `${JSON.stringify(places, undefined, 0).replaceAll("},{", "},\n{")}\n`);
+  writeFileSync(resolve(target, "areas.json"), `${JSON.stringify(outlines)}\n`);
+  console.log(`${places.length} municipalities, ${Object.keys(outlines).length} warning areas`);
+}
+
 const part = process.argv[2];
 if (part === "terrain") await bakeTerrain();
 else if (part === "water") await bakeWater();
-else throw new Error("say what to bake: terrain or water");
+else if (part === "places") await bakePlaces();
+else throw new Error("say what to bake: terrain, water or places");
