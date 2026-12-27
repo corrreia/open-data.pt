@@ -48,6 +48,7 @@ export const PUBLISHER: PublisherDefinition = {
   name: "Turismo de Portugal, I.P.",
   url: "https://www.turismodeportugal.pt/",
   sources: [{ host: "geo.turismodeportugal.pt", minIntervalSeconds: 0.2 }],
+  logo: "png",
   feeds: [
     travelAgencies,
     touristEntertainmentAgents,

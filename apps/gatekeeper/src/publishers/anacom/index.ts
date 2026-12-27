@@ -31,6 +31,7 @@ export const PUBLISHER: PublisherDefinition = {
     // GEO.ANACOM's ArcGIS Server: the mail boxes alone are eleven pages, and seven layers may come due together.
     { host: "geo.anacom.pt", minIntervalSeconds: 1 },
   ],
+  logo: "png",
   feeds: [
     bundleSubscriberShares,
     bundleSubscribers,

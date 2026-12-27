@@ -10,5 +10,6 @@ export const PUBLISHER: PublisherDefinition = {
   name: "IGF · Inspeção-Geral de Finanças",
   url: "https://www.igf.gov.pt/",
   sources: ["dados.gov.pt"],
+  logo: "png",
   feeds: [publicSubsidies2025, publicSubsidies2024, publicSubsidies2023, publicSubsidies2022, publicSubsidies2021, publicSubsidies2020],
 };
