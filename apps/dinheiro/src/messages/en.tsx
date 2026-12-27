@@ -44,11 +44,11 @@ export const en: Messages = {
     year: "Year",
     gave: (amount, year, recipients) => (
       <>
-        In {year} it gave {strongEuros(amount)} in grants to {organisations(recipients)}. Tap a theme to see who received it.
+        In {year} it gave {strongEuros(amount)} in grants to {organisations(recipients)}. Choose a theme to see who received it.
       </>
     ),
     waived: "Striped: fees the council did not charge.",
-    deduced: "The themes are worked out and may be wrong.",
+    deduced: "This site gives each grant its theme, from what the grant says, and is sometimes wrong.",
     everyone: "See everyone who received, in every year",
     twoColours: "Two colours, two different things",
     support: "Grant",
@@ -84,7 +84,7 @@ export const en: Messages = {
     ),
     outOf: <>Of every €100 in this theme, who received it?</>,
     everyone: "Everyone who received",
-    follow: "Tap a name to see what it was for.",
+    follow: "Choose a name to see what the money was for.",
     nothing: (year) => `Nothing in this theme in ${year}.`,
   },
 
@@ -133,12 +133,20 @@ export const en: Messages = {
     </>
   ),
   start: "Home",
+  lost: {
+    title: "This page does not exist",
+    help: (
+      <>
+        The address may be incomplete. <Link href="/">Go to the home page</Link> or <Link href="/procurar">search for an organisation</Link>.
+      </>
+    ),
+  },
 
   recipient: {
     andSupport: "And in grants?",
     received: (amount, subsidies, years) => (
       <>
-        It received {strongEuros(amount)} in {plural(subsidies, "public grant", "public grants")}, {span(years)}. Of every €100, this much came from:
+        It received {strongEuros(amount)} in {plural(subsidies, "public grant", "public grants")}, {span(years)}. Of every €100, who gave it?
       </>
     ),
     alsoContracts: (many) => `It also won ${plural(many, "public contract", "public contracts")}`,
@@ -146,6 +154,7 @@ export const en: Messages = {
     whatFor: "What for?",
     noPurpose: "No purpose given",
     decided: (day) => (day === null ? "no decision date" : `decided on ${date(day)}`),
+    source: "Official IGF lists, on open-data.pt:",
     listOf: (year) => `${year} list`,
     years: "Value of the grants in each yearly list",
     guaranteed: (many, amount) =>
@@ -158,8 +167,8 @@ export const en: Messages = {
     none: (since) => `No contracts since ${since}.`,
     won: (amount, contracts, years) => (
       <>
-        It won {strongEuros(amount)} in {plural(contracts, "contract", "contracts")}, {span(years)}, to provide services, sell goods or do building work. Of every €100, this much
-        came from:
+        It won {strongEuros(amount)} in {plural(contracts, "contract", "contracts")}, {span(years)}, to provide services, sell goods or do building work. Of every €100, who
+        contracted it?
       </>
     ),
     agreed: "This is the price agreed at signing, not what was paid in the end.",
@@ -181,7 +190,7 @@ export const en: Messages = {
     byTheme: "See it by theme, year by year",
     gave: (amount, guarantees, recipients, years) => (
       <>
-        It gave {strongEuros(amount)} in {guarantees ? "loan guarantees" : "grants"} to {organisations(recipients)}, {span(years)}. Of every €100, this much went to:
+        It gave {strongEuros(amount)} in {guarantees ? "loan guarantees" : "grants"} to {organisations(recipients)}, {span(years)}. Of every €100, who received it?
       </>
     ),
     guarantee: "A guarantee is not money handed over: it is only paid if the loan fails. These amounts are in none of this site's totals.",
@@ -200,9 +209,9 @@ export const en: Messages = {
 
   correction: {
     subsidies:
-      "Receiving a public grant is legal and common. The amounts are those each body reported to Inspeção-Geral de Finanças. They include the use of spaces and other benefits valued in euros, and may have errors.",
-    contracts: "Winning a public contract is legal and common. The amounts are those IMPIC publishes from Portal BASE and may have errors.",
-    ask: "Ask for a correction or add an explanation",
+      "Receiving a public grant is legal and common. The amounts are those each public body reported and may have errors. Not all of it is money: the use of a sports hall, for example, counts too, valued in euros.",
+    contracts: "Winning a public contract is legal and common. The amounts are those in Portal BASE and may have errors.",
+    ask: "Is something wrong, or do you want to explain an amount? Write to",
   },
 
   about: {

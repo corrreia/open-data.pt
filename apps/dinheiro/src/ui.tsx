@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import type { RecipientSummary, YearAmounts } from "./format.ts";
-import { Link } from "./router.tsx";
+import { Link, useKept } from "./router.tsx";
 import { t } from "./messages.ts";
 import { euros, readable, shortEuros } from "./text.ts";
 
@@ -35,7 +35,7 @@ export function Waiting({ reading }: { reading: Reading<unknown> }) {
       {t.failed}
     </p>
   ) : (
-    <p role="status" className="quiet">
+    <p role="status" className="quiet waiting">
       {t.reading}
     </p>
   );
@@ -83,22 +83,38 @@ export function Row({ href, name, detail, amount }: { href: string; name: string
   );
 }
 
-export function RecipientRow({ summary: [nif, name, amount, subsidies, , contracts], guarantees = false }: { summary: RecipientSummary; guarantees?: boolean | undefined }) {
-  // Who was given nothing is there for its contracts: its amount is theirs, and the line says so.
-  if (contracts && subsidies === 0) {
-    return <Row href={`/recebe/${nif}`} name={name} amount={contracts[1]} detail={`NIF ${nif} · ${t.inContracts(contracts[0])}`} />;
-  }
-  return <Row href={`/recebe/${nif}`} name={name} amount={amount} detail={`NIF ${nif} · ${guarantees ? t.guarantees(subsidies) : t.subsidies(subsidies)}`} />;
+interface RecipientRowProps {
+  summary: RecipientSummary;
+  guarantees?: boolean | undefined;
+  /** Whether to say its tax number, which tells apart those of the same name. */
+  numbered?: boolean;
 }
 
-/** A long list, a screenful at a time. */
-export function More<Item>({ items, step, children }: { items: Item[]; step: number; children: (shown: Item[]) => ReactNode }) {
-  const [shown, setShown] = useState(step);
+export function RecipientRow({ summary: [nif, name, amount, subsidies, , contracts], guarantees = false, numbered = false }: RecipientRowProps) {
+  // Who was given nothing is there for its contracts: its amount is theirs, and the line says so.
+  const onlyContracts = contracts !== undefined && subsidies === 0;
+  const what = onlyContracts ? t.inContracts(contracts[0]) : guarantees ? t.guarantees(subsidies) : t.subsidies(subsidies);
+  return <Row href={`/recebe/${nif}`} name={name} amount={onlyContracts ? contracts[1] : amount} detail={numbered ? `${what} · NIF ${nif}` : what} />;
+}
+
+/** A page of another site, marked so that nobody is sent there without knowing. */
+export function Outside({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href}>
+      {children}&nbsp;<span aria-hidden="true">↗</span>
+    </a>
+  );
+}
+
+/** A long list, a screenful at a time. `name` tells it from the others of its page. */
+export function More<Item>({ name, items, step, children }: { name: string; items: Item[]; step: number; children: (shown: Item[]) => ReactNode }) {
+  const [kept, setShown] = useKept(`more ${name}`, String(step));
+  const shown = Number(kept);
   return (
     <>
       {children(items.slice(0, shown))}
       {items.length > shown && (
-        <button type="button" className="more" onClick={() => setShown(shown + step)}>
+        <button type="button" className="more" onClick={() => setShown(String(shown + step))}>
           {t.more(Math.min(step, items.length - shown), items.length - shown)}
         </button>
       )}

@@ -13,6 +13,8 @@ describe("text", () => {
 
   it("shortens amounts without changing their size", () => {
     expect([950, 402_000, 1_100_000, 22_726_819, 42_668_865_493].map(shortEuros)).toEqual(["950 €", "402 mil €", "1,1 milhão €", "22,7 milhões €", "42,67 mil milhões €"]);
+    const { saidEuros } = speech("pt");
+    expect([950, 402_000, 1_100_000, 42_668_865_493].map(saidEuros)).toEqual(["950 euros", "402 mil euros", "1,1 milhão de euros", "42,67 mil milhões de euros"]);
     expect(speech("pt").date("2021-01-05")).toBe("05/01/2021");
   });
 

@@ -4,9 +4,9 @@ import { Link } from "../router.tsx";
 import { council, speech } from "../text.ts";
 import type { Theme } from "../theme.ts";
 
-const { count, euros, shortEuros, span, plural, date } = speech("pt");
+const { count, euros, saidEuros, span, plural, date } = speech("pt");
 const organisations = (many: number): string => plural(many, "organização", "organizações");
-const strongEuros = (amount: number): ReactNode => <strong>{shortEuros(amount)}</strong>;
+const strongEuros = (amount: number): ReactNode => <strong>{saidEuros(amount)}</strong>;
 const ECB = <a href="https://www.ecb.europa.eu/euro/banknotes/future_banknotes/selected-design/html/index.en.html">Banco Central Europeu</a>;
 
 /** The Portuguese text, and the shape every other language follows. */
@@ -51,11 +51,11 @@ export const pt = {
     year: "Ano",
     gave: (amount: number, year: number, recipients: number): ReactNode => (
       <>
-        Em {year} deu {strongEuros(amount)} em apoios a {organisations(recipients)}. Toque num tema para ver quem recebeu.
+        Em {year} deu {strongEuros(amount)} em apoios a {organisations(recipients)}. Escolha um tema para ver quem recebeu.
       </>
     ),
     waived: "Às riscas: taxas que a câmara não cobrou.",
-    deduced: "Os temas são deduzidos e podem falhar.",
+    deduced: "O tema é dado por este site, pelo texto de cada apoio, e às vezes falha.",
     everyone: "Ver todos os que receberam, em todos os anos",
     twoColours: "Duas cores, duas coisas diferentes",
     support: "Apoio",
@@ -91,7 +91,7 @@ export const pt = {
     ),
     outOf: <>De cada 100&nbsp;€ deste tema, quem recebeu?</>,
     everyone: "Todos os que receberam",
-    follow: "Toque num nome para ver para que serviu.",
+    follow: "Escolha um nome para ver para que serviu o dinheiro.",
     nothing: (year: number): string => `Nada neste tema em ${year}.`,
   },
 
@@ -139,12 +139,20 @@ export const pt = {
     </>
   ),
   start: "Início",
+  lost: {
+    title: "Esta página não existe",
+    help: (
+      <>
+        O endereço pode estar incompleto. <Link href="/">Ir para o início</Link> ou <Link href="/procurar">procurar uma organização</Link>.
+      </>
+    ),
+  },
 
   recipient: {
     andSupport: "E em apoios?",
     received: (amount: number, subsidies: number, years: number[]): ReactNode => (
       <>
-        Recebeu {strongEuros(amount)} em {plural(subsidies, "apoio público", "apoios públicos")}, {span(years)}. De cada 100&nbsp;€, vieram:
+        Recebeu {strongEuros(amount)} em {plural(subsidies, "apoio público", "apoios públicos")}, {span(years)}. De cada 100&nbsp;€, quem os deu?
       </>
     ),
     alsoContracts: (many: number): string => `Também ganhou ${plural(many, "contrato público", "contratos públicos")}`,
@@ -152,6 +160,7 @@ export const pt = {
     whatFor: "Para quê?",
     noPurpose: "Sem finalidade indicada",
     decided: (day: string | null): string => `decisão ${day === null ? "sem data" : date(day)}`,
+    source: "Listas oficiais da IGF, no open-data.pt:",
     listOf: (year: number): string => `lista de ${year}`,
     years: "Valor dos apoios em cada lista anual",
     guaranteed: (many: number, amount: number): string =>
@@ -165,7 +174,8 @@ export const pt = {
     none: (since: number): string => `Nenhum contrato desde ${since}.`,
     won: (amount: number, contracts: number, years: number[]): ReactNode => (
       <>
-        Ganhou {strongEuros(amount)} em {plural(contracts, "contrato", "contratos")}, {span(years)}, para prestar serviços, vender ou fazer obras. De cada 100&nbsp;€, vieram:
+        Ganhou {strongEuros(amount)} em {plural(contracts, "contrato", "contratos")}, {span(years)}, para prestar serviços, vender ou fazer obras. De cada 100&nbsp;€, quem os
+        contratou?
       </>
     ),
     agreed: "É o valor acordado na assinatura, não o que foi pago no fim.",
@@ -187,7 +197,7 @@ export const pt = {
     byTheme: "Ver por tema, ano a ano",
     gave: (amount: number, guarantees: boolean, recipients: number, years: string[]): ReactNode => (
       <>
-        Deu {strongEuros(amount)} em {guarantees ? "garantias a empréstimos" : "apoios"} a {organisations(recipients)}, {span(years)}. De cada 100&nbsp;€, foram para:
+        Deu {strongEuros(amount)} em {guarantees ? "garantias a empréstimos" : "apoios"} a {organisations(recipients)}, {span(years)}. De cada 100&nbsp;€, quem os recebeu?
       </>
     ),
     guarantee: "Uma garantia não é dinheiro entregue: só é paga se o empréstimo falhar. Estes valores não entram em nenhuma soma deste site.",
@@ -206,9 +216,9 @@ export const pt = {
 
   correction: {
     subsidies:
-      "Receber um apoio público é legal e comum. Os valores são os que cada entidade declarou à Inspeção-Geral de Finanças, incluem cedências de espaços e outros benefícios avaliados em euros, e podem ter erros.",
-    contracts: "Ganhar um contrato público é legal e comum. Os valores são os que o IMPIC publica a partir do Portal BASE e podem ter erros.",
-    ask: "Pedir uma correção ou acrescentar uma explicação",
+      "Receber um apoio público é legal e comum. Os valores são os que cada entidade pública declarou e podem ter erros. Nem tudo é dinheiro: a cedência de um pavilhão, por exemplo, também conta, avaliada em euros.",
+    contracts: "Ganhar um contrato público é legal e comum. Os valores são os do Portal BASE e podem ter erros.",
+    ask: "Há um erro, ou quer explicar um valor? Escreva para",
   },
 
   about: {
