@@ -22,7 +22,7 @@ import { Mark } from "./Mark";
 import { SearchPalette } from "./SearchPalette";
 import { AgentModal } from "./Site";
 
-export type Section = "home" | "catalog" | "publishers" | "licences" | "status" | "analytics" | "start" | "operations" | "product" | "contribute" | "aup";
+export type Section = "home" | "catalog" | "publishers" | "licences" | "status" | "analytics" | "start" | "operations" | "product" | "contribute" | "aup" | "privacy";
 
 /** The icons are for the phone drawer, where each destination gets a row of its own. */
 const NAV: { section: Section | "api"; href: string; label: string; icon: Icon }[] = [
@@ -201,6 +201,9 @@ export function Shell({ section, children }: { section: Section; children: React
               </a>
               <a className="text-kumo-subtle hover:text-kumo-strong" href={localHref("/aup/")}>
                 {SHELL.acceptableUse}
+              </a>
+              <a className="text-kumo-subtle hover:text-kumo-strong" href={localHref("/privacy/")}>
+                {SHELL.privacy}
               </a>
               <a className="text-kumo-subtle hover:text-kumo-strong" href={REPOSITORY}>
                 {SHELL.sourceCode}

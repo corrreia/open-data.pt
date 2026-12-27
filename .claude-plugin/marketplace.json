@@ -1,0 +1,13 @@
+{
+  "name": "open-data-pt",
+  "description": "The open-data.pt plugin: Portuguese public data for Claude.",
+  "owner": { "name": "open-data.pt", "url": "https://open-data.pt" },
+  "plugins": [
+    {
+      "name": "open-data-pt",
+      "displayName": "open-data.pt",
+      "source": "./plugins/open-data-pt",
+      "description": "Portuguese public data, live and historical, each dataset with its publisher and licence."
+    }
+  ]
+}

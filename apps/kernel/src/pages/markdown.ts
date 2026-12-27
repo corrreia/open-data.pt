@@ -64,6 +64,7 @@ const RENDERERS = new Map<string, Renderer>([
   ["/operations/", operations],
   ["/contribute/", contribute],
   ["/aup/", aup],
+  ["/privacy/", privacy],
 ]);
 
 /** Whether the path is one of the site's pages, each of which also answers as Markdown. */
@@ -492,6 +493,40 @@ async function aup(): Promise<PageText> {
     "- **Tell us we are polling too hard.** If our collection burdens your service, we will slow down or stop.",
     "",
     `Contact: ${CONTACT_EMAIL}. For anything public, an issue at ${REPOSITORY} is faster and leaves a trail.`,
+  ]);
+}
+
+async function privacy(): Promise<PageText> {
+  return found([
+    "# Privacy",
+    "",
+    "open-data.pt has no accounts, no advertising and no trackers. This says what reaches us when you use the website, the API, or open-data.pt inside an assistant such as Claude or ChatGPT.",
+    "",
+    "## What we handle",
+    "",
+    "- **Usage counts.** Each request is counted by page or dataset, kind of client, country and result, with no IP address, cookie or visitor identifier. The counts are kept for 90 days and are public at /analytics/.",
+    "- **Technical logs.** Cloudflare, which hosts the service, logs each request so that faults can be found: its time, address (URL), headers and result, which can include the IP address. We keep these logs for up to 7 days and use them only to run and protect the service.",
+    "- **Rate limits.** The IP address, or the anonymous number an assistant gives a conversation or a user, counts requests over the last minute.",
+    "- **E-mail.** If you write to us, we keep the message for as long as it takes to deal with it.",
+    "",
+    "## Inside an assistant",
+    "",
+    "- The assistant sends us a short program that reads the data: the datasets, filters, area or dates your question needs. We run it and do not store it. We do not ask for the conversation, your name or your account.",
+    "- ChatGPT also sends an anonymous user number, a language and an approximate location with each request. We use only the number, for the rate limits, and store none of them.",
+    "- An area can say roughly where you are, if you asked about what is near you. It is used to answer, and stays only in the technical logs and, for a short time, in the cache of recent answers.",
+    "- What you write to the assistant is handled by the company that runs it, under its own privacy policy.",
+    "",
+    "## The site's own agent",
+    "",
+    "Ask the data runs on your own Cloudflare account. Your sign-in is a cookie in your browser and the conversation stays in your browser; both pass through our server to reach Cloudflare and we store neither.",
+    "",
+    "## Who else sees it",
+    "",
+    "Cloudflare processes requests for us. We sell nothing and share nothing with anyone else, unless the law requires it.",
+    "",
+    "## Your rights",
+    "",
+    `To ask what we hold about you, or to have it corrected or deleted, write to ${CONTACT_EMAIL}. You can also complain to the Portuguese data protection authority, CNPD (https://www.cnpd.pt).`,
   ]);
 }
 

@@ -15,7 +15,7 @@ import { englishPath, languageOf, portuguesePath, withPageMeta } from "#/pages/p
 export const SKILL_PATH = "/.well-known/agent-skills/open-data-pt/SKILL.md";
 
 /** Pages every visitor can reach without a query; products and publishers follow from the API. */
-const SITEMAP_PAGES = ["/", "/catalog/", "/publisher/", "/licence/", "/start/", "/status/", "/analytics/", "/operations/", "/contribute/", "/aup/", "/docs"];
+const SITEMAP_PAGES = ["/", "/catalog/", "/publisher/", "/licence/", "/start/", "/status/", "/analytics/", "/operations/", "/contribute/", "/aup/", "/privacy/", "/docs"];
 
 /** Words every AI Catalog entry shares, for registries that filter by tag. */
 const TAGS = ["portugal", "open data", "public data", "energy", "mobility", "weather", "health", "economy", "telecom"];

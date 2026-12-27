@@ -41,6 +41,7 @@ const LOADERS = new Map<string, { section: Section; load: () => Promise<PageModu
   ["/operations/", { section: "operations", load: () => import("../pages/operations") }],
   ["/contribute/", { section: "contribute", load: () => import("../pages/contribute") }],
   ["/aup/", { section: "aup", load: () => import("../pages/aup") }],
+  ["/privacy/", { section: "privacy", load: () => import("../pages/privacy") }],
 ]);
 
 /** The site's pages by their English path, whichever language the tab is in, each loaded the first time someone goes to it. */

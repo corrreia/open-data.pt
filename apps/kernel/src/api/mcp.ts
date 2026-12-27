@@ -13,8 +13,9 @@ import type { ExecuteResult, Executor } from "@cloudflare/codemode";
 import { openApiMcpServer, type RequestOptions } from "@cloudflare/codemode/mcp";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { MCP_GUIDE, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "@open-data-pt/api";
-import { asObject, asString, parseJson, parseJsonBytes, type JsonValue } from "@open-data-pt/contract";
+import { asArray, asObject, asString, parseJson, parseJsonBytes, type JsonValue } from "@open-data-pt/contract";
 
+import type { OpenAiRanges } from "#/api/openai-ranges";
 import { openApiDocument } from "#/api/openapi";
 import { readBoundedBytes } from "#/io/bytes";
 import { mcpCallOf, type McpCall } from "#/pages/analytics";
@@ -36,6 +37,13 @@ const RUN_RETRY_SECONDS = 60;
  */
 const HOSTED_ASSISTANT_RANGES = ["160.79.104.0/21", "2607:6bc0::/48"];
 
+/**
+ * The number ChatGPT gives each of its users in a tool call's `_meta`, anonymous
+ * and meant for rate limits. It does not reliably send a session number back.
+ */
+const OPENAI_SUBJECT = "openai/subject";
+const MAX_SUBJECT_LENGTH = 200;
+
 /** The session numbers this server hands out: random UUIDs. */
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -49,12 +57,12 @@ const CORS = {
 
 /** What the MCP endpoint needs from the kernel. */
 export interface McpHost {
-  /** Runs sandboxed code: a Dynamic Worker in production, anything that keeps the contract in tests. */
-  executor: Executor;
+  /** What runs sandboxed code for a caller, by its key: a Dynamic Worker in production, anything that keeps the contract in tests. */
+  executor: (clientKey: string) => Executor;
   /** One API read, answered as for any HTTP client: edge cache, rate limits, problem+json errors. */
   read: (request: Request) => Promise<Response>;
-  /** Who the rate limits count this caller as; see mcpClientKey. */
-  clientKey: string;
+  /** Who the rate limits count this caller as, given the user ChatGPT says is asking; see mcpClientKey. */
+  clientKey: (openAiSubject: string | undefined) => Promise<string>;
   /** Told what each POST asks for, so the kernel can count it. */
   onCall?: (call: McpCall) => void;
 }
@@ -85,28 +93,73 @@ export async function handleMcp(request: Request, host: McpHost): Promise<Respon
     );
   }
   if (incoming.call) host.onCall?.(incoming.call);
-  const initializing = incoming.call?.method === "initialize";
+  const clientKey = await host.clientKey(incoming.openAiSubject);
+  const method = incoming.call?.method;
   const server = openApiMcpServer({
     name: MCP_SERVER_NAME,
     version: MCP_SERVER_VERSION,
     spec: openApiDocument(url.origin),
-    executor: host.executor,
+    executor: host.executor(clientKey),
     description: MCP_GUIDE,
-    request: async (options) => apiRead(options, request, host),
+    request: async (options) => apiRead(options, request, host.read, clientKey),
   });
   // No session ID generator: the transport is stateless.
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
   await server.connect(transport);
   try {
     const response = await transport.handleRequest(incoming.request);
-    const answered = new Response(response.body, response);
+    const answered = method === "initialize" || method === "tools/list" ? await introduced(response, url.origin) : new Response(response.body, response);
     for (const [name, value] of Object.entries(CORS)) answered.headers.set(name, value);
     // Clients send the number back on every request, which tells a hosted assistant's conversations apart. Nothing is stored under it.
-    if (initializing && response.ok) answered.headers.set("Mcp-Session-Id", crypto.randomUUID());
+    if (method === "initialize" && response.ok) answered.headers.set("Mcp-Session-Id", crypto.randomUUID());
     return answered;
   } finally {
     await server.close();
   }
+}
+
+/** How assistants show the two tools, and that neither changes anything: without the hints, a client asks before every call. */
+const TOOL_TITLES = new Map([
+  ["search", "Search the API's description"],
+  ["execute", "Read Portuguese public data"],
+]);
+/** How Code Mode's types spell a request's method. */
+const EVERY_METHOD = 'method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";';
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+/**
+ * Code Mode's answer to `initialize` or `tools/list`, with what its options do
+ * not take: the server's name and mark, and each tool's title and hints. Its
+ * types offer every HTTP method; only GET works here, so only GET is offered.
+ */
+async function introduced(response: Response, origin: string): Promise<Response> {
+  const text = await response.text();
+  if (!response.ok || text === "") return new Response(text || null, response);
+  const body = parseJson(text);
+  // Older clients may send a batch, which is answered as an array.
+  for (const message of asArray(body) ?? [body]) {
+    const result = asObject(asObject(message)?.result);
+    const server = asObject(result?.serverInfo);
+    if (server) {
+      server.title = MCP_SERVER_NAME;
+      server.websiteUrl = origin;
+      server.icons = [
+        { src: `${origin}/favicon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+        { src: `${origin}/apple-touch-icon.png`, mimeType: "image/png", sizes: ["180x180"] },
+      ];
+    }
+    for (const item of asArray(result?.tools) ?? []) {
+      const tool = asObject(item);
+      const title = TOOL_TITLES.get(asString(tool?.name) ?? "");
+      if (!tool || title === undefined) continue;
+      tool.title = title;
+      tool.annotations = { title, ...READ_ONLY };
+      tool.description = asString(tool.description)?.replace(EVERY_METHOD, 'method: "GET";') ?? "";
+    }
+  }
+  const headers = new Headers(response.headers);
+  headers.delete("Content-Length");
+  return new Response(JSON.stringify(body), { status: response.status, headers });
 }
 
 /**
@@ -114,7 +167,7 @@ export async function handleMcp(request: Request, host: McpHost): Promise<Respon
  * the API as the MCP client would over HTTP: same origin, same client address
  * for the rate limits, GET only. A failed read throws, so the code can catch it.
  */
-export async function apiRead(options: RequestOptions, client: Request, host: McpHost): Promise<JsonValue> {
+export async function apiRead(options: RequestOptions, client: Request, readApi: McpHost["read"], clientKey: string): Promise<JsonValue> {
   const origin = new URL(client.url).origin;
   if (options.method !== "GET") throw new Error("The open-data.pt API is read-only; use GET.");
   const url = new URL(options.path, origin);
@@ -126,11 +179,11 @@ export async function apiRead(options: RequestOptions, client: Request, host: Mc
   }
 
   // The API's rate limits key on cf-connecting-ip, which only Cloudflare sets on a real request; on this internal one it names the MCP caller.
-  const headers = new Headers({ Accept: "application/json", "cf-connecting-ip": host.clientKey });
+  const headers = new Headers({ Accept: "application/json", "cf-connecting-ip": clientKey });
   const ray = client.headers.get("cf-ray");
   if (ray) headers.set("cf-ray", ray);
   const target = `GET ${url.pathname}${url.search}`;
-  const response = await host.read(new Request(url, { headers }));
+  const response = await readApi(new Request(url, { headers }));
   const text = await boundedText(response, target);
   if (!response.ok) {
     const detail = problemDetail(text);
@@ -161,18 +214,25 @@ export function limitRuns(executor: Executor, allowed: () => Promise<boolean>): 
 /**
  * Who the rate limits count a caller as: its address, or its MCP session when
  * it calls from a hosted assistant, whose users all share a few addresses.
- * Sessions count only from those ranges, so nobody else can dodge the limits by
- * inventing session numbers.
+ * ChatGPT's users are told apart by the number it gives each of them. Either
+ * counts only from that assistant's own addresses, so nobody else can dodge the
+ * limits by inventing numbers.
  */
-export function mcpClientKey(request: Request): string {
+export async function mcpClientKey(request: Request, openAiSubject: string | undefined, openAi: OpenAiRanges): Promise<string> {
   const address = request.headers.get("cf-connecting-ip") ?? "anonymous";
   const session = request.headers.get("Mcp-Session-Id")?.toLowerCase();
-  return session && SESSION_ID.test(session) && fromHostedAssistant(address) ? `mcp-session:${session}` : address;
+  if (session && SESSION_ID.test(session) && fromHostedAssistant(address)) return `mcp-session:${session}`;
+  if (openAiSubject !== undefined && withinAny(address, await openAi.current())) return `openai-subject:${openAiSubject}`;
+  return address;
 }
 
 export function fromHostedAssistant(address: string): boolean {
+  return withinAny(address, HOSTED_ASSISTANT_RANGES);
+}
+
+function withinAny(address: string, ranges: readonly string[]): boolean {
   const ip = parseAddress(address);
-  return ip !== undefined && HOSTED_ASSISTANT_RANGES.some((range) => withinRange(ip, range));
+  return ip !== undefined && ranges.some((range) => withinRange(ip, range));
 }
 
 /** An IPv4 or IPv6 address as a number, with its width in bits. */
@@ -229,6 +289,7 @@ function parseIpv6(text: string): bigint | undefined {
 interface IncomingMcpRequest {
   request: Request;
   call?: McpCall;
+  openAiSubject?: string | undefined;
 }
 
 class McpRequestTooLarge extends Error {}
@@ -239,11 +300,18 @@ async function readMcpRequest(request: Request): Promise<IncomingMcpRequest> {
   const bytes = request.body ? await readBoundedBytes(request.body, request.headers.get("Content-Length"), MAX_MCP_REQUEST_BYTES, tooLarge) : new Uint8Array();
   const rebuilt = new Request(request.url, { method: request.method, headers: request.headers, body: bytes, signal: request.signal });
   try {
-    const call = mcpCallOf(parseJsonBytes(bytes));
-    return call === undefined ? { request: rebuilt } : { request: rebuilt, call };
+    const body = parseJsonBytes(bytes);
+    const call = mcpCallOf(body);
+    return call === undefined ? { request: rebuilt } : { request: rebuilt, call, openAiSubject: openAiSubjectOf(body) };
   } catch {
     return { request: rebuilt };
   }
+}
+
+/** The user a ChatGPT tool call says it is for. */
+function openAiSubjectOf(body: JsonValue): string | undefined {
+  const subject = asString(asObject(asObject(asObject(body)?.params)?._meta)?.[OPENAI_SUBJECT]);
+  return subject && subject.length <= MAX_SUBJECT_LENGTH ? subject : undefined;
 }
 
 /** A response body as text, refused past MAX_READ_BYTES so one read cannot exhaust the isolate. */

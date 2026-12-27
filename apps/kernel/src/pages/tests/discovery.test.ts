@@ -292,6 +292,7 @@ describe("agent discovery", () => {
     expect((await markdown("/licence/?id=nobody")).status).toBe(404);
     expect((await markdown("/status/")).text).toContain("- **Electricity consumption**: not collected since 2026-09-15T08:00:00.000Z, 3 failed attempts (cause: source)");
     expect((await markdown("/operations/")).text).toContain("| Fuel prices | Direção-Geral de Energia e Geologia | every 15 minutes |");
+    expect((await markdown("/privacy/")).text).toContain("# Privacy\n");
     expect((await markdown("/start/")).text).toContain("# open-data.pt\n\n> Free, keyless JSON API");
   });
 });
