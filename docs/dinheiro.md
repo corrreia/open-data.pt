@@ -23,7 +23,8 @@ organisation's own note, which is how the money is followed.
 - The note is the ECB's own image of the design it chose in December 2026, at 147 by 77 mm to scale. Its
   [terms](https://www.ecb.europa.eu/services/data-protection/privacy-statements/html/ecb.terms_use_design_proposals.en.html)
   ask for the image to be reproduced accurately, identified as a design proposal and credited to the ECB, and forbid altering
-  it. So it is never cut, recoloured or drawn over, and the caption under it stays.
+  it. So it is never cut, recoloured or drawn over, and the About page, one tap from the foot of every page, says
+  what it is and whose. Do not put that under the note: the screen is for the money.
 
 ## Two languages
 
