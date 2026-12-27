@@ -31,19 +31,24 @@ async function open(canvas: HTMLCanvasElement): Promise<World> {
   });
 }
 
-/** What can come after the first frame: the islands, and the map's rivers. */
-async function finish(world: World): Promise<void> {
-  world.addIslands(await readAreas());
+async function addTraffic(world: World): Promise<void> {
   const [lines, roads] = await Promise.all([fetch("/ground/roads.json"), fetch("/ground/roads.bin")]);
-  if (lines.ok && roads.ok) {
-    // SAFETY: roads.json is written by bake-ground.ts from a TrafficManifest and ships beside this script.
-    const manifest = (await lines.json()) as TrafficManifest;
-    world.addTraffic(decodeTraffic(manifest, await roads.arrayBuffer()));
-  }
+  if (!lines.ok || !roads.ok) return;
+  // SAFETY: roads.json is written by bake-ground.ts from a TrafficManifest and ships beside this script.
+  const manifest = (await lines.json()) as TrafficManifest;
+  world.addTraffic(decodeTraffic(manifest, await roads.arrayBuffer()));
+}
+
+async function addWater(world: World): Promise<void> {
   const [about, bytes] = await Promise.all([fetch("/water.json"), fetch("/water.bin")]);
   if (!about.ok || !bytes.ok || about.headers.get("content-type")?.includes("json") !== true) return;
   // SAFETY: water.json is written by bake.ts from a WaterManifest and ships beside this script.
   world.addWater(decodeWater((await about.json()) as WaterManifest, await bytes.arrayBuffer()));
+}
+
+/** What can come after the first frame, each whether or not the others do: the islands, the cars, and the map's rivers. */
+async function finish(world: World): Promise<void> {
+  await Promise.allSettled([readAreas().then((areas) => world.addIslands(areas)), addTraffic(world), addWater(world)]);
 }
 
 export function Stage(props: { children: ReactNode }) {
@@ -56,7 +61,7 @@ export function Stage(props: { children: ReactNode }) {
     open(canvas.current).then(
       (opened) => {
         setWorld(opened);
-        finish(opened).catch(() => {});
+        void finish(opened);
       },
       () => setFailed(true),
     );

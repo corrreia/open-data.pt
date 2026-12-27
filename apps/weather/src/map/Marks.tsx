@@ -28,7 +28,8 @@ export function Marks(props: { marks: readonly MapMark[]; chosen: string | undef
       })
       .toSorted((a, b) => Number(b.mark.id === chosen) - Number(a.mark.id === chosen));
     // What is written over the map keeps its place clear.
-    const written = [...document.querySelectorAll("[data-over-map]")].map((element) => element.getBoundingClientRect());
+    const over = [...document.querySelectorAll("[data-over-map]")];
+    let written: DOMRect[] = [];
     const place = (): void => {
       const taken: [left: number, top: number, right: number, bottom: number][] = written.map((box) => [box.left, box.top, box.right, box.bottom]);
       for (const { mark, element, halfWide, halfTall } of order) {
@@ -46,8 +47,19 @@ export function Marks(props: { marks: readonly MapMark[]; chosen: string | undef
         element.style.translate = `${box[0].toFixed(1)}px ${box[1].toFixed(1)}px`;
       }
     };
-    place();
-    return world.onMove(place);
+    const measure = (): void => {
+      written = over.map((element) => element.getBoundingClientRect());
+      place();
+    };
+    measure();
+    // What is written changes size and place with the screen, and as its own words come in.
+    const watch = new ResizeObserver(measure);
+    for (const element of [document.documentElement, ...over]) watch.observe(element);
+    const still = world.onMove(place);
+    return () => {
+      watch.disconnect();
+      still();
+    };
   }, [world, marks, chosen, lettered]);
 
   return (

@@ -55,9 +55,14 @@ function Site() {
   const [hint, setHint] = useState<string>();
   /** The place the map last flew to, so that it does not fly again to where it is. */
   const flown = useRef<Place>(undefined);
+  /** How many times a place has been settled on, so that an answer can tell whether another came before it. */
+  const choices = useRef(0);
+  const drawn = useRef(world);
+  drawn.current = world;
 
   const settle = useCallback(
     (chosen: Place, located: boolean): void => {
+      choices.current++;
       save("place", chosen.slug);
       save("located", located ? "yes" : undefined);
       setKept(chosen);
@@ -69,11 +74,15 @@ function Site() {
   const find = useCallback(
     (asked: boolean): void => {
       setLocating(true);
+      const before = choices.current;
       locate()
         .then(
           (found) => {
-            // Whoever is asked for by a press is flown to again, wherever the map had been taken.
+            // A place chosen by hand in the meantime is what the reader wants.
+            if (choices.current !== before) return;
+            // Whoever is asked for by a press is flown to again, wherever the map had been taken. An answer nobody pressed for moves no map that a hand has moved.
             if (asked) flown.current = undefined;
+            else if (drawn.current?.held === true) flown.current = found;
             settle(found, true);
             if (asked && window.location.pathname.startsWith("/mapa")) go("/");
           },
@@ -93,6 +102,9 @@ function Site() {
     asked.current = true;
     if (linked === undefined && (kept === undefined || load("located") !== null)) find(false);
   }, [linked, kept, find]);
+
+  // An address of its own opens the drawer, also when it is come back to.
+  useEffect(() => setReading(tab !== undefined), [tab]);
 
   // The day to come that is shown, for as long as it is one.
   const day = here.days.find((each) => each.forecastDate === chosenDay && each.forecastDate > here.today);
@@ -126,7 +138,7 @@ function Site() {
       return;
     }
     if (known === undefined || flown.current === known) return;
-    // Whoever has already taken the map somewhere is not pulled away by an answer that comes late.
+    // The long flight down is for whoever is only watching: a place that was tapped is gone to at once.
     const arriving = flown.current === undefined && !world.held;
     flown.current = known;
     world.goTo(known, arriving ? ARRIVAL_SECONDS : undefined);
@@ -194,7 +206,7 @@ function Site() {
           )}
           <Details
             here={here}
-            first={tab ?? "terra"}
+            first={tab}
             open={reading}
             onOpenChange={(open) => {
               setReading(open);

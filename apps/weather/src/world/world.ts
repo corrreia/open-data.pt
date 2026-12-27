@@ -487,8 +487,7 @@ export class World {
     const { x, z } = this.#planted;
     const [from, to, cars]: [number[], number[], number[]] = [[], [], []];
     for (const line of this.#traffic) {
-      const first = line[0];
-      if (first === undefined || Math.hypot(first[0] - x, -first[1] - z) > CARS.reach * 1.6) continue;
+      if (!line.some((point) => Math.hypot(point[0] - x, -point[1] - z) < CARS.reach * 1.6)) continue;
       const stretch = densify(line, 0.7, false);
       for (let index = 0; index < stretch.length - 1; index++) {
         const [a, b] = [stretch[index], stretch[index + 1]];

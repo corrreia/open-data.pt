@@ -1,5 +1,5 @@
 import { say } from "../language.ts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Land } from "../details/Land.tsx";
 import { Quakes } from "../details/Quakes.tsx";
 import { Sea } from "../details/Sea.tsx";
@@ -16,9 +16,12 @@ export const TABS = [
   { value: "subsolo", label: say("Sismos", "Earthquakes") },
 ] as const;
 
-export function Details(props: { here: Here; open: boolean; first: string; onOpenChange: (open: boolean) => void }) {
+export function Details(props: { here: Here; open: boolean; first: string | undefined; onOpenChange: (open: boolean) => void }) {
   const wide = useWide();
-  const [chosen, setChosen] = useState(props.first);
+  const [chosen, setChosen] = useState(props.first ?? "terra");
+  useEffect(() => {
+    if (props.first !== undefined) setChosen(props.first);
+  }, [props.first]);
   return (
     <Drawer
       open={props.open}

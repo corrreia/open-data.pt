@@ -83,30 +83,32 @@ function itemOf(title: Node, attribution: string, licence: string | Node, use: s
   return item;
 }
 
-async function list(): Promise<void> {
-  const target = document.getElementById("sources");
-  if (target === null) return;
-  const items = await Promise.all(
-    USES.map(async ([slug, use]) => {
-      const answer = await fetch(`${API}/${slug}`);
-      if (!answer.ok) return undefined;
-      // SAFETY: open-data.pt's product answer, of which these are the fields read.
-      const product = (await answer.json()) as Product;
-      const licence = product.licence.url === undefined ? product.licence.name : link(product.licence.url, product.licence.name);
-      return itemOf(link(`https://open-data.pt/product/?slug=${product.slug}`, product.title), product.attribution, licence, use);
-    }),
-  );
+async function read([slug, use]: [product: string, use: string]): Promise<HTMLLIElement | undefined> {
+  const answer = await fetch(`${API}/${slug}`);
+  if (!answer.ok) return undefined;
+  // SAFETY: open-data.pt's product answer, of which these are the fields read.
+  const product = (await answer.json()) as Product;
+  const licence = product.licence.url === undefined ? product.licence.name : link(product.licence.url, product.licence.name);
+  return itemOf(link(`https://open-data.pt/product/?slug=${product.slug}`, product.title), product.attribution, licence, use);
+}
+
+/** Lists what could be read, and says so when some of it could not. What does not come through open-data.pt is listed either way. */
+async function list(target: HTMLElement): Promise<void> {
+  const answers = await Promise.allSettled(USES.map(read));
+  const items = answers.flatMap((each) => (each.status === "fulfilled" && each.value !== undefined ? [each.value] : []));
+  if (answers.some((each) => each.status === "rejected")) {
+    const missing = document.createElement("li");
+    missing.textContent = say(
+      "Não foi possível ler todas as fontes em open-data.pt. A lista está em open-data.pt/catalog/.",
+      "Not every source could be read from open-data.pt. They are listed at open-data.pt/catalog/.",
+    );
+    items.push(missing);
+  }
   const others = ELSEWHERE.map(({ title, href, attribution, use }) =>
     itemOf(link(href, title), attribution, link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"), use),
   );
-  target.replaceChildren(...items.filter((item) => item !== undefined), ...others);
+  target.replaceChildren(...items, ...others);
 }
 
-list().catch(() => {
-  const target = document.getElementById("sources");
-  if (target !== null)
-    target.textContent = say(
-      "Não foi possível ler as fontes em open-data.pt. A lista está em open-data.pt/catalog/.",
-      "The sources could not be read from open-data.pt. They are listed at open-data.pt/catalog/.",
-    );
-});
+const sources = document.getElementById("sources");
+if (sources !== null) void list(sources);

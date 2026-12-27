@@ -249,8 +249,8 @@ export class MapControls {
     this.#zoom.left = 0;
     this.#moved = performance.now();
     clearTimeout(this.#tap.timer);
-    // A second finger makes it no tap.
-    this.#tap = { x: event.clientX, y: event.clientY, at: this.#pointers.size === 1 && event.button === 0 ? this.#moved : 0, timer: undefined };
+    // A second finger makes it no tap. Timed by when the finger came and went: a slow phone hears of both late.
+    this.#tap = { x: event.clientX, y: event.clientY, at: this.#pointers.size === 1 && event.button === 0 ? event.timeStamp : 0, timer: undefined };
     const mouse = event.pointerType === "mouse";
     this.#hold = mouse && event.button === 2 ? "zoom" : mouse && (event.button === 1 || event.shiftKey || event.ctrlKey) ? "orbit" : "drag";
     this.#pivot = { x: event.clientX, y: event.clientY, ground: this.under(event.clientX, event.clientY) };
@@ -263,7 +263,7 @@ export class MapControls {
   #up(event: PointerEvent): void {
     if (!this.#pointers.delete(event.pointerId)) return;
     const { x, y, at } = this.#tap;
-    if (event.type === "pointerup" && performance.now() - at < TAP_MS && Math.hypot(event.clientX - x, event.clientY - y) < TAP_PIXELS) {
+    if (event.type === "pointerup" && event.timeStamp - at < TAP_MS && Math.hypot(event.clientX - x, event.clientY - y) < TAP_PIXELS) {
       this.#glide = [0, 0];
       // Whoever taps twice is zooming in.
       this.#tap.timer = window.setTimeout(() => this.onTap?.(x, y), 260);
@@ -285,6 +285,8 @@ export class MapControls {
   #move(event: PointerEvent): void {
     const last = this.#pointers.get(event.pointerId);
     if (last === undefined) return;
+    // Once it has gone this far it is a drag, even if it comes back.
+    if (Math.hypot(event.clientX - this.#tap.x, event.clientY - this.#tap.y) >= TAP_PIXELS) this.#tap.at = 0;
     const now = performance.now();
     const elapsed = now - this.#moved;
     this.#moved = now;
@@ -368,11 +370,11 @@ export class MapControls {
 
   #key(event: KeyboardEvent): void {
     if (event.metaKey || event.ctrlKey) return;
-    const step = this.goal.distance * 0.15;
-    const ahead: [number, number] = [Math.sin(this.goal.bearing), -Math.cos(this.goal.bearing)];
     const box = this.#element.getBoundingClientRect();
     const zoom = (logFactor: number): void => this.#zoomSoon(box.left + box.width / 2, box.top + box.height / 2, logFactor);
     const go = (alongAhead: number, alongRight: number): void => {
+      const step = this.goal.distance * 0.15;
+      const ahead: [number, number] = [Math.sin(this.goal.bearing), -Math.cos(this.goal.bearing)];
       this.goal.x += (ahead[0] * alongAhead - ahead[1] * alongRight) * step;
       this.goal.z += (ahead[1] * alongAhead + ahead[0] * alongRight) * step;
     };
