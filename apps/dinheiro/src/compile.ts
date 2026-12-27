@@ -1,21 +1,21 @@
+import type { RegisterDigest, SubsidyDigest } from "./digest.ts";
 import {
   cents,
   type Contracts,
-  contractsWon,
+  councilPath,
+  type CouncilThemes,
   type Grantor,
   type GrantorRecipients,
   grantorPath,
   GUARANTEE_FUND,
   type Home,
+  isCouncil,
   LONG_PREFIX,
-  plain,
-  type ProcurementEntity,
   type RecipientSummary,
   type SearchShard,
   searchPath,
   SHORT_PREFIX,
   type Source,
-  type Subsidy,
   words,
   type YearAmounts,
 } from "./format.ts";
@@ -32,14 +32,6 @@ interface Tally {
   subsidies: number;
 }
 
-function add(tallies: Map<string, Tally>, key: string, amount: number): void {
-  const tally = tallies.get(key);
-  if (tally) {
-    tally.amount += amount;
-    tally.subsidies += 1;
-  } else tallies.set(key, { amount, subsidies: 1 });
-}
-
 /** Subsidies come before contracts: those who only won contracts follow everyone who was given something. */
 const largestFirst = (a: RecipientSummary, b: RecipientSummary): number => b[2] - a[2] || (b[5]?.[1] ?? 0) - (a[5]?.[1] ?? 0) || a[1].localeCompare(b[1], "pt");
 
@@ -48,56 +40,71 @@ export class Compiler {
   private readonly recipients = new Map<string, Tally & { name: string; contracts?: Contracts }>();
   private readonly grantors = new Map<string, Grantor>();
   private readonly given = new Map<string, Map<string, Tally>>();
+  private readonly councils = new Map<string, CouncilThemes["years"]>();
   private readonly byYear: YearAmounts = {};
   private subsidies = 0;
 
-  addYear(year: number, rows: Iterable<Subsidy>): void {
-    for (const row of rows) this.add(year, row);
+  addYear(year: number, digest: SubsidyDigest): void {
+    for (const [nif, name] of digest.recipients) {
+      const recipient = this.recipients.get(nif);
+      // Names are typed again every year: the latest one stands.
+      if (recipient) recipient.name = name;
+      else this.recipients.set(nif, { name, amount: 0, subsidies: 0 });
+    }
+    for (const { nif, name, given, themes } of digest.grantors) {
+      let grantor = this.grantors.get(nif);
+      if (!grantor) {
+        grantor = { nif, name, total: 0, associations: 0, subsidies: 0, recipients: 0, byYear: {} };
+        if (nif === GUARANTEE_FUND) grantor.guarantees = true;
+        this.grantors.set(nif, grantor);
+        this.given.set(nif, new Map());
+      }
+      grantor.name = name;
+      if (isCouncil(name)) grantor.municipality = true;
+      for (const [recipient, amount, subsidies] of given) this.add(year, grantor, recipient, amount, subsidies);
+      if (themes) this.addThemes(year, nif, themes);
+    }
+  }
+
+  private addThemes(year: number, nif: string, themes: NonNullable<SubsidyDigest["grantors"][number]["themes"]>): void {
+    const years = this.councils.get(nif) ?? {};
+    this.councils.set(nif, years);
+    const given = (years[year] ??= {});
+    for (const [theme, recipient, amount, subsidies] of themes) (given[theme] ??= []).push([recipient, cents(amount), subsidies]);
+    for (const recipients of Object.values(given)) recipients.sort((a, b) => b[1] - a[1]);
   }
 
   /** IMPIC's register, after the lists: whoever won contracts can be found too, under the name the lists give if they do. */
-  addRegister(entities: Iterable<ProcurementEntity>): void {
-    for (const entity of entities) {
-      const contracts = contractsWon(entity);
-      if (!contracts) continue;
-      const recipient = this.recipients.get(entity.nifEntidade);
+  addRegister(digest: RegisterDigest): void {
+    for (const [nif, name, contracts] of digest) {
+      const recipient = this.recipients.get(nif);
       if (recipient) recipient.contracts = contracts;
-      else this.recipients.set(entity.nifEntidade, { name: entity.desigEntidade.trim(), amount: 0, subsidies: 0, contracts });
+      else this.recipients.set(nif, { name, amount: 0, subsidies: 0, contracts });
     }
   }
 
-  private add(year: number, row: Subsidy): void {
-    const name = row.recipient.trim();
-    let recipient = this.recipients.get(row.recipientTaxId);
-    if (!recipient) {
-      recipient = { name, amount: 0, subsidies: 0 };
-      this.recipients.set(row.recipientTaxId, recipient);
-    }
-    // Names are typed again every year: the latest one stands.
-    recipient.name = name;
-
-    let grantor = this.grantors.get(row.grantorTaxId);
-    if (!grantor) {
-      grantor = { nif: row.grantorTaxId, name: row.grantor, total: 0, associations: 0, subsidies: 0, recipients: 0, byYear: {} };
-      if (row.grantorTaxId === GUARANTEE_FUND) grantor.guarantees = true;
-      this.grantors.set(row.grantorTaxId, grantor);
-      this.given.set(row.grantorTaxId, new Map());
-    }
-    grantor.name = row.grantor.trim();
-    if (/^(municipio|camara municipal) d/.test(plain(grantor.name))) grantor.municipality = true;
-    grantor.total += row.amount;
-    grantor.subsidies += 1;
-    grantor.byYear[year] = (grantor.byYear[year] ?? 0) + row.amount;
-    add(this.given.get(row.grantorTaxId) ?? new Map(), row.recipientTaxId, row.amount);
+  private add(year: number, grantor: Grantor, nif: string, amount: number, subsidies: number): void {
+    grantor.total += amount;
+    grantor.subsidies += subsidies;
+    grantor.byYear[year] = (grantor.byYear[year] ?? 0) + amount;
+    const tallies = this.given.get(grantor.nif);
+    const tally = tallies?.get(nif);
+    if (tally) {
+      tally.amount += amount;
+      tally.subsidies += subsidies;
+    } else tallies?.set(nif, { amount, subsidies });
 
     if (grantor.guarantees) return;
-    recipient.amount += row.amount;
-    recipient.subsidies += 1;
-    this.byYear[year] = (this.byYear[year] ?? 0) + row.amount;
-    this.subsidies += 1;
+    const recipient = this.recipients.get(nif);
+    if (recipient) {
+      recipient.amount += amount;
+      recipient.subsidies += subsidies;
+    }
+    this.byYear[year] = (this.byYear[year] ?? 0) + amount;
+    this.subsidies += subsidies;
   }
 
-  *files(sources: Source[], bakedAt: string): Generator<[path: string, content: Home | Grantor[] | GrantorRecipients | SearchShard]> {
+  *files(sources: Source[], bakedAt: string): Generator<[path: string, content: Home | Grantor[] | GrantorRecipients | CouncilThemes | SearchShard]> {
     const summaries = [...this.recipients].map(([nif, { name, amount, subsidies, contracts }]): RecipientSummary => {
       const summary: RecipientSummary = [nif, name, cents(amount), subsidies, kindOf(name)];
       if (contracts) summary.push(contracts);
@@ -115,6 +122,10 @@ export class Compiler {
       grantor.total = cents(grantor.total);
       grantor.associations = cents(listed.reduce((sum, summary) => (summary[4] === "association" ? sum + summary[2] : sum), 0));
       for (const [year, amount] of Object.entries(grantor.byYear)) grantor.byYear[year] = cents(amount);
+    }
+    for (const [nif, years] of this.councils) {
+      const recipients = Object.values(years).flatMap((themes) => Object.values(themes).flatMap((given) => given.map(([recipient]) => recipient)));
+      yield [councilPath(nif), { names: Object.fromEntries([...new Set(recipients)].map((recipient) => [recipient, this.recipients.get(recipient)?.name ?? recipient])), years }];
     }
     yield ["grantors.json", [...this.grantors.values()].toSorted((a, b) => b.total - a.total)];
 

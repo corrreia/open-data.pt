@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Compiler } from "../src/compile.ts";
-import type { Grantor, GrantorRecipients, Home, SearchShard, Subsidy } from "../src/format.ts";
+import { digestRegister, digestSubsidies } from "../src/digest.ts";
+import type { CouncilThemes, Grantor, GrantorRecipients, Home, SearchShard, Subsidy } from "../src/format.ts";
 import { kindOf } from "../src/kind.ts";
 import { recipientOf } from "../src/recipient.ts";
 
@@ -17,11 +18,14 @@ const give = (over: Partial<Subsidy>): Subsidy => ({
 
 function compiled() {
   const compiler = new Compiler();
-  compiler.addYear(2024, [give({}), give({ amount: 0.2 }), give({ recipientTaxId: "500000930", recipient: "TALHO SILVA, LDA", amount: 5 })]);
-  compiler.addYear(2025, [
-    give({ recipient: "ASSOCIAÇÃO DOS BOMBEIROS", purpose: null }),
-    give({ grantorTaxId: "504441434", grantor: "FUNDO DE CONTRAGARANTIA MÚTUO", recipient: "ASSOCIAÇÃO DOS BOMBEIROS", amount: 1_000_000 }),
-  ]);
+  compiler.addYear(2024, digestSubsidies([give({}), give({ amount: 0.2 }), give({ recipientTaxId: "500000930", recipient: "TALHO SILVA, LDA", amount: 5 })]));
+  compiler.addYear(
+    2025,
+    digestSubsidies([
+      give({ recipient: "ASSOCIAÇÃO DOS BOMBEIROS", purpose: null }),
+      give({ grantorTaxId: "504441434", grantor: "FUNDO DE CONTRAGARANTIA MÚTUO", recipient: "ASSOCIAÇÃO DOS BOMBEIROS", amount: 1_000_000 }),
+    ]),
+  );
   return new Map(compiler.files([], "2026-12-26T00:00:00.000Z"));
 }
 
@@ -45,6 +49,13 @@ describe("Compiler", () => {
     expect(given.counts).toEqual({ association: 1, company: 1, other: 0 });
   });
 
+  it("shares out what a council gave by what it was for, year by year", () => {
+    const themes = file<CouncilThemes>("c/502173653.json");
+    expect(themes.years).toEqual({ 2024: { bombeiros: [["501128930", 100.3, 2]], outros: [["500000930", 5, 1]] }, 2025: { bombeiros: [["501128930", 100.1, 1]] } });
+    expect(themes.names["501128930"]).toBe("ASSOCIAÇÃO DOS BOMBEIROS");
+    expect(files.has("c/504441434.json")).toBe(false);
+  });
+
   it("files a recipient under each word of its name", () => {
     expect(file<SearchShard>("s/bom.json").recipients.map((summary) => summary[0])).toEqual(["501128930"]);
     expect(files.has("s/dos.json")).toBe(true);
@@ -55,12 +66,14 @@ describe("Compiler", () => {
 describe("the register of contracts", () => {
   it("makes an organisation that only won contracts findable, after those given money, and no person", () => {
     const compiler = new Compiler();
-    compiler.addYear(2025, [give({ recipient: "Talho Silva, Lda" })]);
-    compiler.addRegister([
-      { nifEntidade: "500000931", desigEntidade: "Talho Costa, Lda", totAdjudicatario: 2, totValorContratIni: 9_000 },
-      { nifEntidade: "201128930", desigEntidade: "Talho de Uma Pessoa", totAdjudicatario: 2, totValorContratIni: 9_000 },
-      { nifEntidade: "500000932", desigEntidade: "Talho Sem Contratos", totAdjudicatario: 0, totValorContratIni: 0 },
-    ]);
+    compiler.addYear(2025, digestSubsidies([give({ recipient: "Talho Silva, Lda" })]));
+    compiler.addRegister(
+      digestRegister([
+        { nifEntidade: "500000931", desigEntidade: "Talho Costa, Lda", totAdjudicatario: 2, totValorContratIni: 9_000 },
+        { nifEntidade: "201128930", desigEntidade: "Talho de Uma Pessoa", totAdjudicatario: 2, totValorContratIni: 9_000 },
+        { nifEntidade: "500000932", desigEntidade: "Talho Sem Contratos", totAdjudicatario: 0, totValorContratIni: 0 },
+      ]),
+    );
     const files = new Map(compiler.files([], "2026-12-26T00:00:00.000Z"));
     // SAFETY: format.ts gives these two paths these types.
     const found = files.get("s/tal.json") as SearchShard;
@@ -110,5 +123,19 @@ describe("kindOf", () => {
     ["UNIVERSIDADE DO MINHO", "other"],
   ])("%s is %s", (name, kind) => {
     expect(kindOf(name)).toBe(kind);
+  });
+});
+
+describe("the digest of a list", () => {
+  it("adds up what a giver gave each organisation and keeps the last name of both", () => {
+    const digest = digestSubsidies([give({ amount: 1 }), give({ recipient: " Bombeiros ", grantor: "CM Torres Vedras", amount: 2 })]);
+    expect(digest).toEqual({
+      recipients: [["501128930", "Bombeiros"]],
+      grantors: [{ nif: "502173653", name: "CM Torres Vedras", given: [["501128930", 3, 2]], themes: [["bombeiros", "501128930", 1, 1]] }],
+    });
+  });
+
+  it("leaves the people in the register out of what is published", () => {
+    expect(digestRegister([{ nifEntidade: "212345678", desigEntidade: "Uma Pessoa", totAdjudicatario: 3, totValorContratIni: 10 }])).toEqual([]);
   });
 });

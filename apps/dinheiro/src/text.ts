@@ -1,37 +1,54 @@
-import type { Kind } from "./format.ts";
+import { LANGUAGE, type Language } from "./language.ts";
 
-const whole = new Intl.NumberFormat("pt-PT", { useGrouping: "always", maximumFractionDigits: 0 });
-const exact = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", useGrouping: "always" });
-const oneDecimal = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 1 });
-const twoDecimals = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 2 });
+/** How each language writes numbers, amounts and dates. */
+export function speech(language: Language) {
+  const english = language === "en";
+  const locale = english ? "en-GB" : "pt-PT";
+  const whole = new Intl.NumberFormat(locale, { useGrouping: "always", maximumFractionDigits: 0 });
+  const exact = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", useGrouping: "always" });
+  const oneDecimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const twoDecimals = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const count = (value: number): string => whole.format(value);
 
-export const count = (value: number): string => whole.format(value);
-export const euros = (value: number): string => exact.format(value);
+  /** An amount short enough to compare at a glance: 402 mil €, 22,7 milhões €; €402,000, €22.7 million. */
+  function shortEuros(value: number): string {
+    if (english) {
+      if (value >= 1e9) return `€${twoDecimals.format(value / 1e9)} billion`;
+      if (value >= 1e6) return `€${oneDecimal.format(value / 1e6)} million`;
+      return `€${count(value >= 1e4 ? Math.round(value / 1e3) * 1e3 : value)}`;
+    }
+    if (value >= 1e9) return `${twoDecimals.format(value / 1e9)} mil milhões €`;
+    if (value >= 1e6) return `${oneDecimal.format(value / 1e6)} ${value < 1.95e6 ? "milhão" : "milhões"} €`;
+    if (value >= 1e4) return `${count(value / 1e3)} mil €`;
+    return `${count(value)} €`;
+  }
 
-/** An amount short enough to compare at a glance: 402 mil €, 22,7 milhões €. */
-export function shortEuros(value: number): string {
-  if (value >= 1e9) return `${twoDecimals.format(value / 1e9)} mil milhões €`;
-  if (value >= 1e6) return `${oneDecimal.format(value / 1e6)} ${value < 1.95e6 ? "milhão" : "milhões"} €`;
-  if (value >= 1e4) return `${whole.format(value / 1e3)} mil €`;
-  return `${whole.format(value)} €`;
+  /** 05/01/2021 in Portuguese; in English, where that could be May, 5 Jan 2021. */
+  function date(iso: string): string {
+    const [year, month, dayOfMonth] = iso.split("-");
+    return english ? day.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`)) : `${dayOfMonth}/${month}/${year}`;
+  }
+
+  /** The years something covers: "em 2024", "de 2021 a 2025". */
+  function span(years: (number | string)[]): string {
+    const sorted = [...new Set(years.map(Number))].toSorted((a, b) => a - b);
+    const [first = "", last] = [sorted[0], sorted.at(-1)];
+    if (sorted.length < 2) return english ? `in ${first}` : `em ${first}`;
+    return english ? `from ${first} to ${last}` : `de ${first} a ${last}`;
+  }
+
+  return {
+    count,
+    euros: (value: number): string => exact.format(value),
+    shortEuros,
+    date,
+    span,
+    plural: (value: number, one: string, many: string): string => `${count(value)} ${value === 1 ? one : many}`,
+  };
 }
 
-export function date(iso: string | null): string {
-  if (iso === null) return "sem data";
-  const [year, month, day] = iso.split("-");
-  return `${day}/${month}/${year}`;
-}
-
-export const plural = (value: number, one: string, many: string): string => `${count(value)} ${value === 1 ? one : many}`;
-
-export const KINDS = { association: "Associações e fundações", company: "Empresas", other: "Outras entidades" } satisfies Record<Kind, string>;
-export const KIND = { association: "Associação ou fundação", company: "Empresa", other: "Entidade" } satisfies Record<Kind, string>;
-
-/** The years something covers: "em 2024", "de 2021 a 2025". */
-export function span(years: (number | string)[]): string {
-  const sorted = [...new Set(years.map(Number))].toSorted((a, b) => a - b);
-  return sorted.length < 2 ? `em ${sorted[0] ?? ""}` : `de ${sorted[0]} a ${sorted.at(-1)}`;
-}
+export const { count, euros, shortEuros } = speech(LANGUAGE);
 
 /** A council's name as it is said after "a câmara": "MUNICÍPIO DO PORTO" is "do" and "Porto". */
 export function council(name: string): { of: string; place: string } {

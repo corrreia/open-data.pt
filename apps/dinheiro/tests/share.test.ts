@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cut, layout, outOfHundred, type Part } from "../src/share.ts";
-import { council, span } from "../src/text.ts";
+import { council, speech } from "../src/text.ts";
 
 const part = (key: string, amount: number): Part => ({ key, name: key, amount });
 
@@ -53,6 +53,7 @@ describe("how things are said", () => {
   it("says a council's place and the years covered", () => {
     expect(council("MUNICÍPIO DO PORTO")).toEqual({ of: "do", place: "Porto" });
     expect(council("Câmara Municipal de Torres Vedras")).toEqual({ of: "de", place: "Torres Vedras" });
+    const { span } = speech("pt");
     expect([span([2024, 2021, 2024]), span(["2024"])]).toEqual(["de 2021 a 2024", "em 2024"]);
   });
 });

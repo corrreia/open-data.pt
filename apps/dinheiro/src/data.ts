@@ -1,6 +1,8 @@
 import {
   askedNif,
   type Contract,
+  councilPath,
+  type CouncilThemes,
   CONTRACT_YEARS,
   contractList,
   type Grantor,
@@ -50,6 +52,8 @@ async function needed<Content>(path: string): Promise<Content> {
 export const readHome = (): Promise<Home> => needed("home.json");
 export const readGrantors = (): Promise<Grantor[]> => needed("grantors.json");
 export const readGrantorRecipients = (nif: string): Promise<GrantorRecipients | undefined> => file(grantorPath(nif));
+
+export const readCouncilThemes = (nif: string): Promise<CouncilThemes | undefined> => file(councilPath(nif));
 
 /** open-data.pt, or a kernel run with `pnpm dev` when `VITE_OPEN_DATA_API` names one. */
 const API = `${import.meta.env["VITE_OPEN_DATA_API"] ?? "https://open-data.pt"}/api/products`;
