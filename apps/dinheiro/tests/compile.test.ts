@@ -51,7 +51,7 @@ describe("Compiler", () => {
 
   it("shares out what a council gave by what it was for, year by year", () => {
     const themes = file<CouncilThemes>("c/502173653.json");
-    expect(themes.years).toEqual({ 2024: { bombeiros: [["501128930", 100.3, 2]], outros: [["500000930", 5, 1]] }, 2025: { bombeiros: [["501128930", 100.1, 1]] } });
+    expect(themes.years).toEqual({ 2024: { bombeiros: [["501128930", 100.3, 2]], economia: [["500000930", 5, 1]] }, 2025: { bombeiros: [["501128930", 100.1, 1]] } });
     expect(themes.names["501128930"]).toBe("ASSOCIAÇÃO DOS BOMBEIROS");
     expect(files.has("c/504441434.json")).toBe(false);
   });
