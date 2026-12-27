@@ -16,8 +16,8 @@ third party to read a page.
 ## Taking one
 
 Every file comes from the publisher's own site — their masthead, their stylesheet or
-their brand page — or was supplied by the project owner from one; never a logo
-aggregator or a redrawing. Prefer SVG, then PNG at around twice the size it is drawn.
+their brand page — from the picture on their own dados.gov.pt account, or was supplied
+by the project owner from one of these; never a logo aggregator or a redrawing. Prefer SVG, then PNG at around twice the size it is drawn.
 A mark must
 
 - be **full colour or dark**: it is drawn on a white tile, so a white-on-transparent
@@ -42,6 +42,7 @@ A publisher with no usable mark at all is drawn as their initials instead, so an
 | Folder                    | Publisher                          | Source                                                                                                                                                    |
 | ------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `agif`                    | AGIF                               | https://www.agif.pt/app/themes/agif/dist/images/logo_agif_ef6b4e2d.svg, cropped to the symbol: their wordmark is drawn white and vanishes on the tile     |
+| `anacom`                  | ANACOM                             | https://dados.gov.pt/s/avatars/83/9166cf408f4319906ca02ceb2026e8-original.jpg, from their own dados.gov.pt account; cropped to the wordmark and the dots  |
 | `anepc`                   | ANEPC                              | supplied by the project owner; the seal alone, trimmed and drawn smaller here                                                                             |
 | `apa`                     | APA                                | https://apambiente.pt/themes/custom/apa_theme/images/logo-apa.png                                                                                         |
 | `arquivo-pt`              | Arquivo.pt                         | supplied by the project owner; trimmed here                                                                                                               |
@@ -75,6 +76,7 @@ A publisher with no usable mark at all is drawn as their initials instead, so an
 | `fccn`                    | FCT \| FCCN                        | https://www.fccn.pt/media/2024/07/header_logo_fccn_2024_3.svg                                                                                             |
 | `fertagus`                | Fertagus                           | https://www.fertagus.pt/Resources/Shared/Fertagus/images/hlogo.png                                                                                        |
 | `horarios-do-funchal`     | Horários do Funchal                | https://www.horariosdofunchal.pt/images/img/HF-logo.png                                                                                                   |
+| `igf`                     | IGF                                | https://dados.gov.pt/s/avatars/d9/13be7f64da4a31b9668734144f4245-original.png, from their own dados.gov.pt account; cropped to the symbol and acronym     |
 | `impic`                   | IMPIC                              | https://www.impic.pt/impic/assets/misc/img/logo-01.png                                                                                                    |
 | `ine`                     | INE                                | supplied by the project owner; trimmed here                                                                                                               |
 | `ioda`                    | IODA                               | https://ioda.inetintel.cc.gatech.edu/apple-touch-icon.png                                                                                                 |
@@ -95,4 +97,5 @@ A publisher with no usable mark at all is drawn as their initials instead, so an
 | `tcb`                     | Transportes Colectivos do Barreiro | https://tcbarreiro.pt/wp-content/themes/JointsWP/assets/images/favicon/favicon.svg                                                                        |
 | `tub-braga`               | TUB Braga                          | https://www.tub.pt/templates/frontoffice/_structure/img/logo_black.svg                                                                                    |
 | `tubabike`                | TubaBike                           | https://www.tubabike.pt/wp-content/uploads/sites/67/2023/07/Favicon.svg                                                                                   |
+| `turismo-de-portugal`     | Turismo de Portugal                | https://dados.gov.pt/s/avatars/f0/a1fc6d5b1847d1ae933bd6bdaa890a-original.jpg, from their own dados.gov.pt account; trimmed and drawn smaller             |
 | `usgs`                    | USGS                               | https://code.usgs.gov/uploads/-/system/appearance/logo/1/usgs-logo-black.svg                                                                              |
