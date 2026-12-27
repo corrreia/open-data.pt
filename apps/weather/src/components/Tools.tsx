@@ -1,9 +1,7 @@
 import { LANGUAGE, say } from "../language.ts";
-import { LayersIcon, LocateFixedIcon, LoaderCircleIcon, MinusIcon, NavigationIcon, PlusIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { EllipsisIcon, LanguagesIcon, LocateFixedIcon, LoaderCircleIcon, MinusIcon, NavigationIcon, PlusIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
-import { Link } from "../lib/router.tsx";
-import { LAYERS } from "../map/layers.tsx";
 import { setSound } from "../world/sound.ts";
 import { useWorld } from "../world/Stage.tsx";
 import { Button } from "./ui/button.tsx";
@@ -43,13 +41,7 @@ function Compass() {
   );
 }
 
-function Panel(props: { children: ReactNode }) {
-  return <div className="animate-in absolute top-0 right-full mr-2 w-max max-w-[calc(100vw-5.5rem)] duration-200 fade-in-0 slide-in-from-right-3">{props.children}</div>;
-}
-
 export function Tools(props: {
-  /** The layer laid over the map, if one is. */
-  layer: string | undefined;
   locating: boolean;
   /** This page in the other language. */
   elsewhere: string;
@@ -77,40 +69,20 @@ export function Tools(props: {
     };
   }, [open]);
 
-  const pressed = "bg-white! text-slate-900! hover:bg-white!";
   return (
     <div ref={bar} data-over-map className="fixed top-[calc(0.75rem+env(safe-area-inset-top))] right-3 z-30 grid gap-2 sm:right-5">
-      <Button
-        size="icon"
-        aria-expanded={open}
-        aria-label={say("Camadas do mapa", "Map layers")}
-        title={say("Camadas do mapa", "Map layers")}
-        className={cn(open && pressed)}
-        onClick={() => setOpen(!open)}
-      >
-        <LayersIcon className="size-5" />
-      </Button>
       <Button size="icon" aria-label={say("Usar a minha localização", "Use my location")} title={say("Usar a minha localização", "Use my location")} onClick={props.onLocate}>
         {props.locating ? <LoaderCircleIcon className="size-5 animate-spin" /> : <LocateFixedIcon className="size-5" />}
       </Button>
       <Button
         size="icon"
-        aria-pressed={loud}
-        aria-label={say("Som do tempo", "Sound of the weather")}
-        title={say("Som do tempo", "Sound of the weather")}
-        className={cn(loud && pressed)}
-        onClick={() => {
-          setSound(!loud);
-          setLoud(!loud);
-        }}
+        aria-expanded={open}
+        aria-label={say("Som e idioma", "Sound and language")}
+        title={say("Som e idioma", "Sound and language")}
+        className={cn(open && "bg-white! text-slate-900! hover:bg-white!")}
+        onClick={() => setOpen(!open)}
       >
-        {loud ? <Volume2Icon className="size-5" /> : <VolumeXIcon className="size-5" />}
-      </Button>
-      <Button asChild size="icon">
-        <a href={props.elsewhere} hrefLang={OTHER} lang={OTHER} title={say("Read in English", "Ler em português")}>
-          <span aria-hidden="true">{OTHER.toUpperCase()}</span>
-          <span className="sr-only">{say("Read in English", "Ler em português")}</span>
-        </a>
+        <EllipsisIcon className="size-5" />
       </Button>
       <div className="pane grid rounded-full max-lg:hidden">
         <Button variant="ghost" size="icon" aria-label={say("Aproximar", "Zoom in")} title={say("Aproximar", "Zoom in")} onClick={() => world?.zoom(0.5)}>
@@ -123,28 +95,26 @@ export function Tools(props: {
       <Compass />
 
       {open ? (
-        <Panel>
-          <nav aria-label={say("Camadas do mapa", "Map layers")} className="pane rounded-3xl p-2">
-            <ul className="grid grid-cols-3 gap-1 sm:grid-cols-4">
-              {LAYERS.map((each) => (
-                <li key={each.slug}>
-                  <Link
-                    href={each.slug === props.layer ? "/" : `/mapa/${each.slug}`}
-                    aria-current={each.slug === props.layer ? "true" : undefined}
-                    onClick={() => setOpen(false)}
-                    className={cn(
-                      "grid h-18 place-items-center content-center gap-1.5 rounded-2xl px-2 text-center text-xs font-semibold -outline-offset-2 transition-colors [&_svg]:size-6",
-                      each.slug === props.layer ? "bg-white text-slate-900" : "hover:bg-white/15",
-                    )}
-                  >
-                    <each.Icon aria-hidden="true" />
-                    {each.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </Panel>
+        <div className="pane animate-in absolute top-13 right-full mr-2 grid w-max gap-0.5 rounded-3xl bg-deep/60! p-1.5 duration-200 fade-in-0 slide-in-from-right-3">
+          <Button
+            variant="ghost"
+            className="justify-start"
+            aria-pressed={loud}
+            onClick={() => {
+              setSound(!loud);
+              setLoud(!loud);
+            }}
+          >
+            {loud ? <Volume2Icon className="size-5" /> : <VolumeXIcon className="size-5" />}
+            {loud ? say("Desligar o som", "Turn the sound off") : say("Ligar o som", "Turn the sound on")}
+          </Button>
+          <Button asChild variant="ghost" className="justify-start">
+            <a href={props.elsewhere} hrefLang={OTHER} lang={OTHER}>
+              <LanguagesIcon className="size-5" />
+              {say("Read in English", "Ler em português")}
+            </a>
+          </Button>
+        </div>
       ) : null}
     </div>
   );

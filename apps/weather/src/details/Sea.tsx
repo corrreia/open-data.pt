@@ -1,8 +1,8 @@
 import { say } from "../language.ts";
-import { ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import { readSea, readShellfish, type SeaForecast } from "../api.ts";
 import { From, Loaded, Nothing } from "../components/ui.tsx";
+import { Fold } from "../components/Fold.tsx";
 import { Segmented } from "../components/ui/segmented.tsx";
 import { datesFrom } from "../dates.ts";
 import { COMPASS, format } from "../format.ts";
@@ -56,15 +56,14 @@ function Zones() {
   );
 }
 
-export function Sea(props: { here: Here }) {
+export function Sea(props: { here: Here; first: boolean }) {
   const { coast, place, today } = props.here;
   const read = useRead("sea", readSea);
   const [chosen, setChosen] = useState<string>();
-  const [zones, setZones] = useState(false);
   const sea = coast?.item;
 
   return (
-    <div className="grid gap-12">
+    <div>
       {sea === undefined || coast === undefined ? (
         read.state === "ready" ? (
           <Nothing>
@@ -75,7 +74,8 @@ export function Sea(props: { here: Here }) {
           </Nothing>
         ) : null
       ) : (
-        <div className="grid gap-1">
+        <div className="grid gap-1 pb-4">
+          <h3 className="text-xl font-bold">{say("Mar", "Sea")}</h3>
           <p className="text-sm text-white/80">
             {say("Hoje na costa mais próxima", "Today on the nearest coast")}: {coastOf(sea)}, {format.away(coast.km)}.
           </p>
@@ -96,63 +96,57 @@ export function Sea(props: { here: Here }) {
           </ul>
         </div>
       )}
-      <Loaded read={read} what={say("o estado do mar", "the state of the sea")} height="h-96">
-        {(all) => {
-          const dates = datesFrom(
-            all.map((each) => each.forecastDate),
-            today,
-          );
-          const date = chosen !== undefined && dates.includes(chosen) ? chosen : dates[0];
-          if (date === undefined) return <Nothing>{say("O IPMA ainda não publicou a previsão do mar.", "IPMA has not published the sea forecast yet.")}</Nothing>;
-          const day = all.filter((each) => each.forecastDate === date);
-          const mine = nearest(place, day)?.item;
-          const home = regionOf(place.longitude);
-          // The reader's own part of the country first, and in it from north to south.
-          const order = day.toSorted((a, b) => Number(regionOf(b.longitude) === home) - Number(regionOf(a.longitude) === home) || b.latitude - a.latitude);
-          return (
-            <section className="grid gap-4">
-              <h3 className="text-xl font-bold">{say("Toda a costa", "The whole coast")}</h3>
-              <Segmented label={say("Dia", "Day")} segments={dates.map((each) => ({ value: each, label: format.dayWord(each, today) }))} value={date} onChange={setChosen} />
-              <ul className="grid">
-                {order.map((each) => (
-                  <li key={each.locationId} className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-3 border-t border-white/15 py-3">
-                    <From point={each.waveDirection} className="size-5" />
-                    <span className="grid">
-                      <span className={cn("font-semibold", each === mine && "underline decoration-2 underline-offset-4")}>{coastOf(each)}</span>
-                      <span className="text-sm text-white/75 tabular-nums">
-                        {format.range(each.wavePeriodMin, each.wavePeriodMax, "s")}, {say("água a", "water at")}{" "}
-                        {format.range(each.seaSurfaceTemperatureMin, each.seaSurfaceTemperatureMax, "°C")}
+      <Fold
+        title={say("Toda a costa", "The whole coast")}
+        about={say("As ondas e a água em cada praia, dia a dia.", "The waves and the water off each shore, day by day.")}
+        first={props.first}
+      >
+        <Loaded read={read} what={say("o estado do mar", "the state of the sea")} height="h-96">
+          {(all) => {
+            const dates = datesFrom(
+              all.map((each) => each.forecastDate),
+              today,
+            );
+            const date = chosen !== undefined && dates.includes(chosen) ? chosen : dates[0];
+            if (date === undefined) return <Nothing>{say("O IPMA ainda não publicou a previsão do mar.", "IPMA has not published the sea forecast yet.")}</Nothing>;
+            const day = all.filter((each) => each.forecastDate === date);
+            const mine = nearest(place, day)?.item;
+            const home = regionOf(place.longitude);
+            // The reader's own part of the country first, and in it from north to south.
+            const order = day.toSorted((a, b) => Number(regionOf(b.longitude) === home) - Number(regionOf(a.longitude) === home) || b.latitude - a.latitude);
+            return (
+              <section className="grid gap-4">
+                <Segmented label={say("Dia", "Day")} segments={dates.map((each) => ({ value: each, label: format.dayWord(each, today) }))} value={date} onChange={setChosen} />
+                <ul className="grid">
+                  {order.map((each) => (
+                    <li key={each.locationId} className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-3 border-t border-white/15 py-3">
+                      <From point={each.waveDirection} className="size-5" />
+                      <span className="grid">
+                        <span className={cn("font-semibold", each === mine && "underline decoration-2 underline-offset-4")}>{coastOf(each)}</span>
+                        <span className="text-sm text-white/75 tabular-nums">
+                          {format.range(each.wavePeriodMin, each.wavePeriodMax, "s")}, {say("água a", "water at")}{" "}
+                          {format.range(each.seaSurfaceTemperatureMin, each.seaSurfaceTemperatureMax, "°C")}
+                        </span>
                       </span>
-                    </span>
-                    <span className="text-xl font-bold tabular-nums">{format.range(each.waveHeightMin, each.waveHeightMax, "m")}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        }}
-      </Loaded>
-      {/* Closed until asked for: IPMA's list of zones is by far the largest thing the site reads. */}
-      <section>
-        <button
-          type="button"
-          aria-expanded={zones}
-          onClick={() => setZones(!zones)}
-          className="flex w-full cursor-pointer items-center justify-between gap-4 border-y border-white/15 py-4 text-left"
-        >
-          <span className="grid gap-1">
-            <span className="text-xl font-bold">{say("Apanha de bivalves", "Shellfish gathering")}</span>
-            <span className="text-sm text-white/80">
-              {say(
-                "As zonas de produção, de norte para sul, e as espécies interditas em cada uma.",
-                "The production areas, from north to south, and the species forbidden in each.",
-              )}
-            </span>
-          </span>
-          <ChevronDownIcon aria-hidden="true" className={cn("size-6 shrink-0 transition-transform motion-reduce:transition-none", zones && "rotate-180")} />
-        </button>
-        {zones ? <Zones /> : null}
-      </section>
+                      <span className="text-xl font-bold tabular-nums">{format.range(each.waveHeightMin, each.waveHeightMax, "m")}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          }}
+        </Loaded>
+      </Fold>
+      {/* IPMA's list of zones is by far the largest thing the site reads. */}
+      <Fold
+        title={say("Apanha de bivalves", "Shellfish gathering")}
+        about={say(
+          "As zonas de produção, de norte para sul, e as espécies interditas em cada uma.",
+          "The production areas, from north to south, and the species forbidden in each.",
+        )}
+      >
+        <Zones />
+      </Fold>
     </div>
   );
 }

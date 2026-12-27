@@ -171,7 +171,6 @@ export const readFireRisk = shared((): Promise<FireRisk[]> => read("ipma-fire-ri
 
 /** One place's ultraviolet index, day by day: IPMA's file goes back months, and a place's own share of it is small. */
 export const readUvAt = sharedBy((locationId): Promise<UvForecast[]> => read(`ipma-uv-index/records?where=locationId:${encodeURIComponent(locationId)}&limit=500`));
-export const readFireRiskAt = sharedBy((code): Promise<FireRisk[]> => read(`ipma-fire-risk/records?where=municipalityCode:${encodeURIComponent(code)}`));
 
 const HOUR_MS = 3_600_000;
 

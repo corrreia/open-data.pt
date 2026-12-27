@@ -1,18 +1,21 @@
 import { ORIGINS, SITE, titleOf } from "../worker/language.ts";
 import { LANGUAGE, say } from "./language.ts";
-import { ChevronDownIcon, ChevronUpIcon, SearchIcon } from "lucide-react";
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDownIcon, SearchIcon } from "lucide-react";
+import { type ReactNode, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Days } from "./components/Days.tsx";
-import { Details, TABS } from "./components/Details.tsx";
+import { Details, SECTIONS } from "./components/Details.tsx";
+import { Foot } from "./components/Foot.tsx";
 import { Now } from "./components/Now.tsx";
 import { PlaceSearch } from "./components/PlaceSearch.tsx";
 import { Tools } from "./components/Tools.tsx";
 import { Button } from "./components/ui/button.tsx";
-import { burningAt } from "./fires.ts";
+import { type Burning, burningAt } from "./fires.ts";
 import { useHere } from "./here.ts";
 import { locate } from "./lib/locate.ts";
 import { go, usePath } from "./lib/router.tsx";
 import { load, save } from "./lib/store.ts";
+import { Card } from "./map/Card.tsx";
+import { happening } from "./map/happening.tsx";
 import { LayerView } from "./map/LayerView.tsx";
 import { LAYERS } from "./map/layers.tsx";
 import { Places } from "./map/Places.tsx";
@@ -48,7 +51,7 @@ function Site() {
   const [first, second] = path.split("/").filter((part) => part !== "");
   const layer = first === "mapa" ? (LAYERS.find((each) => each.slug === second)?.slug ?? LAYERS[0]?.slug) : undefined;
   const linked = first === "local" ? placeNamed(second) : undefined;
-  const tab = TABS.find((each) => each.value === first)?.value;
+  const tab = SECTIONS.find((each) => each === first);
   const [kept, setKept] = useState(() => linked ?? placeNamed(load("place")));
   /** Where the reader is, or chose; none until either is known. */
   const chosen = linked ?? kept;
@@ -142,6 +145,26 @@ function Site() {
   useEffect(() => world?.setFires(fires), [world, fires]);
   const fire = nearest(place, fires);
 
+  // What is happening stands on the map by itself, and says the rest when it is tapped.
+  const { sightings, strikes, quakes, sea, now: moment, today } = here;
+  const shownDate = day?.forecastDate ?? today;
+  const events = useMemo(
+    () => happening({ sightings, strikes, quakes, sea, now: moment.getTime(), date: shownDate, today: shownDate === today }),
+    [sightings, strikes, quakes, sea, moment, shownDate, today],
+  );
+  const [openedId, setOpenedId] = useState<string>();
+  const opened = events.find((event) => event.id === openedId);
+  const close = useCallback(() => setOpenedId(undefined), []);
+  const openFire = (burning: Burning): void => {
+    const near = nearest(
+      burning,
+      events.filter((event) => event.id.startsWith("fire:")),
+    )?.item;
+    if (near === undefined) return;
+    world?.goTo(near);
+    setOpenedId(near.id);
+  };
+
   useEffect(() => world?.setPlace(place), [world, place]);
   const layered = layer !== undefined;
   // A layer opens on the whole country, and the map is not to be taken from there to where it already was.
@@ -207,6 +230,7 @@ function Site() {
     if (world === undefined) return;
     world.onStrike = thunder;
     world.onTap = (position) => {
+      setOpenedId(undefined);
       if (position === undefined) return;
       const found = nearest({ longitude: position[0], latitude: position[1] }, PLACES);
       if (found !== undefined && found.km < TAPPED_KM) settle(found.item, false);
@@ -225,6 +249,20 @@ function Site() {
       <span className="sr-only">{say(", mudar de concelho", ", change municipality")}</span>
     </Button>
   );
+  const details = (listed: ReactNode): ReactNode => (
+    <Details
+      here={here}
+      layer={layer}
+      first={tab}
+      open={reading}
+      listed={listed}
+      onLeave={() => setReading(false)}
+      onOpenChange={(open) => {
+        setReading(open);
+        if (!open && tab !== undefined) go("/");
+      }}
+    />
+  );
   return (
     <>
       <a
@@ -239,10 +277,32 @@ function Site() {
         className="pointer-events-none fixed top-0 left-0 z-10 h-[26rem] w-[34rem] max-w-full bg-[radial-gradient(ellipse_at_0%_0%,rgb(8_24_48/0.5),rgb(8_24_48/0.22)_45%,transparent_72%)]"
       />
       {layered ? (
-        <LayerView layer={layer} place={place} where={where} day={chosenDay} onChooseDay={setChosenDay} onChoose={(found) => settle(found, false)} />
+        <LayerView
+          layer={layer}
+          place={place}
+          where={where}
+          day={chosenDay}
+          onChooseDay={setChosenDay}
+          onChoose={(found) => settle(found, false)}
+          reading={reading}
+          onRead={() => setReading(true)}
+          details={details}
+        />
       ) : (
         <main id="conteudo" tabIndex={-1} className="outline-none">
-          <Places here={here} chosen={known} day={day?.forecastDate} onChoose={(found) => settle(found, false)} />
+          <Places
+            here={here}
+            chosen={known}
+            day={day?.forecastDate}
+            onChoose={(found) => {
+              setOpenedId(undefined);
+              settle(found, false);
+            }}
+            events={events}
+            opened={openedId}
+            onOpen={setOpenedId}
+          />
+          {opened === undefined ? null : <Card mark={opened} onClose={close} />}
           <div className="pointer-events-none fixed inset-x-0 top-0 z-20 grid justify-items-start gap-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pr-17 pl-3 sm:pl-5">
             {where}
             {known === undefined ? (
@@ -250,35 +310,21 @@ function Site() {
                 {locating ? say("À procura de onde está…", "Finding where you are…") : say("Toque num sítio para ver o tempo lá.", "Tap a place to see its weather.")}
               </p>
             ) : (
-              <Now here={here} day={day} fire={fire !== undefined && fire.km < SMELT_KM ? fire : undefined} />
+              <Now here={here} day={day} fire={fire !== undefined && fire.km < SMELT_KM ? fire : undefined} onFire={openFire} />
             )}
             <p role="status" className="max-w-[34ch] pl-1.5 text-sm font-semibold text-shadow-sky empty:hidden">
               {hint}
             </p>
           </div>
           {known === undefined ? null : (
-            <div className="pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mx-auto grid max-w-xl justify-items-center gap-2 px-3">
-              <Button size="sm" className="pointer-events-auto pr-3" aria-expanded={reading} onClick={() => setReading(true)}>
-                {say("Mais", "More")}
-                <span className="sr-only">{say(" sobre o tempo, o mar e os sismos", " about the weather, the sea and earthquakes")}</span>
-                <ChevronUpIcon />
-              </Button>
+            <Foot name={known.name} open={reading} onOpen={() => setReading(true)}>
               <Days days={here.days} today={here.today} chosen={day?.forecastDate} onChoose={setChosenDay} />
-            </div>
+            </Foot>
           )}
-          <Details
-            here={here}
-            first={tab}
-            open={reading}
-            onOpenChange={(open) => {
-              setReading(open);
-              if (!open && tab !== undefined) go("/");
-            }}
-          />
+          {details(null)}
         </main>
       )}
       <Tools
-        layer={layer}
         locating={locating}
         elsewhere={`${ORIGINS[LANGUAGE === "en" ? "pt" : "en"]}${path === "/" && known !== undefined ? `/local/${known.slug}` : path}`}
         onLocate={() => find(true)}

@@ -1,10 +1,11 @@
-import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { DayStrip } from "../components/DayStrip.tsx";
+import { Fold } from "../components/Fold.tsx";
+import { Foot } from "../components/Foot.tsx";
 import { Look } from "../components/Look.tsx";
-import { Dot, Failed, Nothing } from "../components/ui.tsx";
+import { Dot, Failed } from "../components/ui.tsx";
 import { Button } from "../components/ui/button.tsx";
-import { Drawer } from "../components/ui/drawer.tsx";
 import { format, lisbonToday } from "../format.ts";
 import { say } from "../language.ts";
 import { cn } from "../lib/cn.ts";
@@ -59,6 +60,10 @@ export function LayerView(props: {
   day: string | undefined;
   onChooseDay: (date: string | undefined) => void;
   onChoose: (place: Place) => void;
+  /** Whether the drawer is open, how it is opened, and the drawer itself, given what of this layer to list in it. */
+  reading: boolean;
+  onRead: () => void;
+  details: (listed: ReactNode) => ReactNode;
 }) {
   const { place } = props;
   const layer = LAYERS.find((each) => each.slug === props.layer) ?? LAYERS[0];
@@ -67,7 +72,6 @@ export function LayerView(props: {
   const wide = useWide();
   const today = lisbonToday();
   const read = useRead(`layer:${layer.slug}`, () => layer.load());
-  const [listing, setListing] = useState(false);
   const [chosenId, setChosenId] = useState<string>();
 
   const loaded = read.state === "ready" ? read.data : undefined;
@@ -171,34 +175,24 @@ export function LayerView(props: {
         )}
       </div>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mx-auto grid max-w-xl justify-items-center gap-2 px-3">
-        <Button size="sm" className="pointer-events-auto pr-3" aria-expanded={listing} disabled={drawn.marks.length === 0} onClick={() => setListing(true)}>
-          {say("Mais", "More")}
-          <span className="sr-only">{say(", tudo o que está no mapa em lista", ", everything on the map as a list")}</span>
-          <ChevronUpIcon />
-        </Button>
-        {drawn.legend === null ? null : (
-          <div data-over-map className="pane pointer-events-auto grid w-full gap-2 rounded-[1.75rem] p-1.5">
-            <div className={cn("px-3.5 text-xs font-semibold text-white/90", days.length === 0 ? "py-2.5" : "pt-2")}>{drawn.legend}</div>
-            {days.length === 0 ? null : <DayStrip label={say("Dia", "Day")} days={days} today={today} chosen={date} onChoose={props.onChooseDay} />}
-          </div>
-        )}
-      </div>
-
-      <Drawer
-        open={listing}
-        onOpenChange={setListing}
-        wide={wide}
-        title={layer.name}
-        description={`${date === undefined ? "" : `${format.day(date, today)}. `}${say("Tudo o que está no mapa, em lista.", "Everything on the map, as a list.")}`}
-      >
-        {drawn.marks.length === 0 ? <Nothing>{drawn.empty}</Nothing> : null}
-        <ul>
-          {drawn.marks.map((mark) => (
-            <Row key={mark.id} mark={mark} />
-          ))}
-        </ul>
-      </Drawer>
+      <Foot name={place.name} open={props.reading} onOpen={props.onRead}>
+        {drawn.legend === null ? null : <div className={cn("px-3.5 text-xs font-semibold text-white/90", days.length === 0 ? "pt-1 pb-2.5" : "py-1.5")}>{drawn.legend}</div>}
+        {days.length === 0 ? null : <DayStrip label={say("Dia", "Day")} days={days} today={today} chosen={date} onChoose={props.onChooseDay} />}
+      </Foot>
+      {props.details(
+        drawn.marks.length === 0 ? null : (
+          <Fold
+            title={`${layer.name}: ${say("o que está no mapa", "what is on the map")}`}
+            about={`${date === undefined ? "" : `${format.day(date, today)}. `}${say("Tudo em lista.", "All of it as a list.")}`}
+          >
+            <ul>
+              {drawn.marks.map((mark) => (
+                <Row key={mark.id} mark={mark} />
+              ))}
+            </ul>
+          </Fold>
+        ),
+      )}
     </main>
   );
 }

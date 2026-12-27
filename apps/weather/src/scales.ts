@@ -23,6 +23,14 @@ export const css = (colour: number): string => `#${colour.toString(16).padStart(
 /** A scale as a strip of colour for a key, each step the same width whatever its value. */
 export const strip = (scale: Scale): string => `linear-gradient(90deg, ${scale.map(([, colour]) => css(colour)).join(", ")})`;
 
+/** How far along such a strip a value stands, from nought to one. */
+export function alongStrip(scale: Scale, value: number): number {
+  const above = scale.findIndex(([step]) => value <= step);
+  if (above <= 0) return above === 0 ? 0 : 1;
+  const [low, high] = [scale[above - 1]?.[0] ?? 0, scale[above]?.[0] ?? 1];
+  return (above - 1 + (value - low) / (high - low)) / (scale.length - 1);
+}
+
 export const TEMPERATURE: Scale = [
   [-5, 0x3b5a9a],
   [4, 0x6fa3cc],
@@ -80,10 +88,23 @@ export const RADIATION: Scale = [
   [3600, 0xe25b2e],
 ];
 
+/** The highest waves off a shore, in metres: from a calm sea to one that closes harbours. */
+export const WAVES: Scale = [
+  [0, 0xd8efe8],
+  [1.5, 0x7cc4d8],
+  [3, 0x3b86c4],
+  [5, 0x5a3c9c],
+  [8, 0x9c1f4f],
+];
+
 /** The UV index as the World Health Organization colours it: low, moderate, high, very high, extreme. */
 export function uvColour(index: number): number {
   return index < 3 ? 0x5aa84a : index < 6 ? 0xf2c200 : index < 8 ? 0xf07f13 : index < 11 ? 0xc8281f : 0x7b3794;
 }
+
+/** The middle of each class of the index, for what lies between to blend. */
+export const UV_CLASSES = [1, 4, 7, 9, 11] as const;
+export const UV_SCALE: Scale = UV_CLASSES.map((index) => [index, uvColour(index)] as const);
 
 /** The ink that reads on the UV colour of an index. */
 export const uvInk = (index: number): string => (index < 8 ? INK.dark : INK.light);
@@ -102,6 +123,8 @@ export function uvName(index: number): string {
 
 /** IPMA's five classes of rural fire danger, 1 to 5, in the colours its own map uses. */
 export const FIRE_COLOURS = [0x9a9a9a, 0x5aa84a, 0xf2e23a, 0xf07f13, 0xc8281f, 0x7a1414];
+
+export const FIRE_SCALE: Scale = FIRE_COLOURS.slice(1).map((colour, index) => [index + 1, colour] as const);
 
 /** What IPMA calls each class, in the page's language. */
 export const fireName = (level: number, label: string): string => say(label, ["Low", "Moderate", "High", "Very high", "Extreme"][level - 1] ?? label);

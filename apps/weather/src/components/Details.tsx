@@ -1,39 +1,63 @@
-import { say } from "../language.ts";
-import { useEffect, useState } from "react";
-import { Land } from "../details/Land.tsx";
-import { Quakes } from "../details/Quakes.tsx";
+import type { ReactNode } from "react";
+import { Land, Sources } from "../details/Land.tsx";
+import { Lightning, Quakes } from "../details/Quakes.tsx";
 import { Sea } from "../details/Sea.tsx";
 import type { Here } from "../here.ts";
+import { say } from "../language.ts";
 import { useWide } from "../lib/useWide.ts";
+import { Fold } from "./Fold.tsx";
+import { Numbers } from "./Numbers.tsx";
 import { Drawer } from "./ui/drawer.tsx";
-import { Segmented } from "./ui/segmented.tsx";
 
-/** All the rest there is to know, kept in a drawer until it is asked for. */
+/** All there is to know of the place, in one drawer: its numbers first, and after them what each is made of. */
 
-export const TABS = [
-  { value: "terra", label: say("Terra", "Land") },
-  { value: "mar", label: say("Mar", "Sea") },
-  { value: "subsolo", label: say("Sismos", "Earthquakes") },
-] as const;
+/** The addresses that open it. */
+export const SECTIONS = ["terra", "mar", "subsolo"] as const;
 
-export function Details(props: { here: Here; open: boolean; first: string | undefined; onOpenChange: (open: boolean) => void }) {
+export function Details(props: {
+  here: Here;
+  /** What the map is coloured by, if it is. */
+  layer: string | undefined;
+  open: boolean;
+  /** The address it was opened by. */
+  first: string | undefined;
+  onOpenChange: (open: boolean) => void;
+  /** Goes to a number's layer, or leaves it. */
+  onLeave: () => void;
+  /** What is on the map as a list, when a layer is. */
+  listed: ReactNode;
+}) {
   const wide = useWide();
-  const [chosen, setChosen] = useState(props.first ?? "terra");
-  useEffect(() => {
-    if (props.first !== undefined) setChosen(props.first);
-  }, [props.first]);
+  const { here } = props;
   return (
     <Drawer
       open={props.open}
       onOpenChange={props.onOpenChange}
       wide={wide}
-      title={props.here.place.name}
-      description={say("O que se mede e se prevê, ao pormenor.", "What is measured and forecast, in detail.")}
+      title={here.place.name}
+      description={say("Escolha um número para pintar o mapa com ele.", "Choose a number to colour the map by it.")}
     >
-      <div className="sticky top-0 z-10 -mx-5 bg-deep/80 px-5 pb-3 backdrop-blur-xl">
-        <Segmented label={say("Pormenores", "Details")} segments={TABS} value={chosen} onChange={setChosen} className="w-full *:flex-1" />
+      <div className="grid gap-8">
+        <div className="grid gap-4">
+          <Numbers here={here} layer={props.layer} onChoose={props.onLeave} />
+          <Sources here={here} />
+          {props.listed}
+        </div>
+        <Land here={here} />
+        <Sea here={here} first={props.first === "mar"} />
+        <div>
+          <Fold
+            title={say("Sismos", "Earthquakes")}
+            about={say("Os que o IPMA registou nos últimos trinta dias.", "Those IPMA recorded in the last thirty days.")}
+            first={props.first === "subsolo"}
+          >
+            <Quakes />
+          </Fold>
+          <Fold title={say("Trovoada", "Lightning")} about={say("As descargas elétricas mais recentes.", "The latest strikes.")}>
+            <Lightning />
+          </Fold>
+        </div>
       </div>
-      <div className="pt-3">{chosen === "mar" ? <Sea here={props.here} /> : chosen === "subsolo" ? <Quakes /> : <Land here={props.here} />}</div>
       <footer className="mt-12 grid gap-2 border-t border-white/15 pt-4 text-sm text-white/75 [&_a]:font-semibold [&_a]:text-white [&_a]:underline [&_a]:underline-offset-4">
         <p>
           {say(
