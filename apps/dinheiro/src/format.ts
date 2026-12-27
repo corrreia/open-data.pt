@@ -3,6 +3,8 @@
  * Rows are arrays, not objects, because there are a million of them.
  */
 
+import type { Theme } from "./theme.ts";
+
 /** What a name says an organisation is. Nobody publishes it by tax number, so the pages say it is read from the name. */
 export type Kind = "association" | "company" | "other";
 
@@ -128,6 +130,14 @@ export interface SearchShard {
   recipients: RecipientSummary[];
 }
 
+/** `data/c/<nif>.json`: who a council gave to in each year, by what it was for, largest first. */
+export interface CouncilThemes {
+  names: Record<string, string>;
+  years: Record<string, Partial<Record<Theme, [recipient: string, amount: number, subsidies: number][]>>>;
+}
+
+export const councilPath = (nif: string): string => `c/${nif}.json`;
+export const isCouncil = (name: string): boolean => /^(municipio|camara municipal) d/.test(plain(name));
 export const grantorPath = (nif: string): string => `g/${nif}.json`;
 export const searchPath = (prefix: string): string => `s/${prefix}.json`;
 

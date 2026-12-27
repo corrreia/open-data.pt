@@ -1,9 +1,9 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  // dinheiro.open-data.pt is files only: the pages, and the search and totals `bake.ts` made from
-  // open-data.pt's public API before the build. An organisation's page asks that API from the browser, so there
-  // is no Worker code here.
+  // dinheiro.open-data.pt is files: the pages, and the search and totals `bake.ts` made from open-data.pt's public API
+  // before the build. An organisation's page asks that API from the browser. The Worker only picks the page's language.
   "name": "open-data-pt-dinheiro",
+  "main": "src/worker.ts",
   "compatibility_date": "2026-09-09",
   "workers_dev": false,
   "preview_urls": false,
@@ -12,7 +12,7 @@
       "pattern": "dinheiro.open-data.pt",
       "custom_domain": true,
     },
-    // The same site, in Portuguese, at an English address.
+    // The same site in English.
     {
       "pattern": "money.open-data.pt",
       "custom_domain": true,
@@ -20,6 +20,8 @@
   ],
   "assets": {
     "directory": "dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/*", "!/data/*", "!/assets/*", "!/*.jpg"],
     "not_found_handling": "single-page-application",
   },
 }
