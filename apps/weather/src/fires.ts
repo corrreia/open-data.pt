@@ -33,3 +33,14 @@ export function burningAt(sightings: readonly FireSighting[], at: number): Burni
   }
   return fires;
 }
+
+const HOUR_MS = 3_600_000;
+
+/** The fires seen in the day before a moment, each once, at the last hour it was seen, and how many hours ago that was. */
+export function seenInDay(sightings: readonly FireSighting[], at: number): { fire: Burning; hours: number }[] {
+  const seen: { fire: Burning; hours: number }[] = [];
+  for (let hours = 0; hours < 24; hours++) {
+    for (const fire of burningAt(sightings, at - hours * HOUR_MS)) if (!seen.some((each) => distanceKm(each.fire, fire) < ONE_FIRE_KM)) seen.push({ fire, hours });
+  }
+  return seen;
+}

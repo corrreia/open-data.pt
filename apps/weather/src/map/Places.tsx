@@ -6,7 +6,7 @@ import { MEASURES } from "../measures.ts";
 import { distanceKm, type Place, PLACES } from "../places.ts";
 import { sunPosition } from "../sun.ts";
 import { WeatherIcon } from "../WeatherIcon.tsx";
-import type { Pinned } from "./layer.ts";
+import type { MapMark, Pinned } from "./layer.ts";
 import { Label } from "./Label.tsx";
 import { Marks } from "./Marks.tsx";
 
@@ -25,11 +25,20 @@ const TEMPERATURE = MEASURES.find((measure) => measure.key === "temperature");
 
 const rank = (place: Place): number => (FIRST.includes(place.slug) ? FIRST.indexOf(place.slug) : FIRST.length);
 
-export function Places(props: { here: Here; chosen: Place | undefined; day: string | undefined; onChoose: (place: Place) => void }) {
-  const { here, chosen, day } = props;
+export function Places(props: {
+  here: Here;
+  chosen: Place | undefined;
+  day: string | undefined;
+  onChoose: (place: Place) => void;
+  /** What is happening, over the towns and before them, and which of it has been opened. */
+  events: readonly MapMark[];
+  opened: string | undefined;
+  onOpen: (id: string | undefined) => void;
+}) {
+  const { here, chosen, day, events } = props;
   const forecasts = dataOf(here.forecastRead);
   const night = day === undefined && sunPosition(here.now, here.place.longitude, here.place.latitude).elevation < -1;
-  const marks = useMemo((): Pinned[] => {
+  const towns = useMemo((): Pinned[] => {
     const date = day ?? here.today;
     const cities = (forecasts ?? []).filter((each) => each.forecastDate === date);
     const cityOf = (place: Place): CityForecast | undefined => cities.find((city) => city.city === place.official && distanceKm(place, city) < NEAR_KM);
@@ -51,11 +60,14 @@ export function Places(props: { here: Here; chosen: Place | undefined; day: stri
       return mark;
     });
   }, [forecasts, chosen, here.stations, here.today, day, night]);
+  const marks = useMemo((): Pinned[] => [...events.map((event) => ({ ...event, node: event.node ?? null })), ...towns], [events, towns]);
   return (
     <Marks
       marks={marks}
-      chosen={undefined}
+      chosen={props.opened}
+      first={chosen?.code}
       onChoose={(id) => {
+        if (id === undefined || events.some((event) => event.id === id)) return props.onOpen(id);
         const place = PLACES.find((each) => each.code === id);
         if (place !== undefined) props.onChoose(place);
       }}

@@ -19,17 +19,16 @@ import { readDischarges, readEarthquakes, readFireRisk, readFireSightings, readS
 import { readAreas } from "../areas.ts";
 import { Dot, From } from "../components/ui.tsx";
 import { datesFrom } from "../dates.ts";
-import { burningAt } from "../fires.ts";
+import { seenInDay } from "../fires.ts";
 import { COMPASS, format, lisbonToday } from "../format.ts";
 import { fresh, MEASURES, type Measure } from "../measures.ts";
-import { felt, placeOf } from "../details/Quakes.tsx";
-import { coastOf } from "../details/Sea.tsx";
 import { StationDay } from "../components/StationDay.tsx";
-import { distanceKm, nearest, type Place, PLACES } from "../places.ts";
+import { nearest, type Place, PLACES } from "../places.ts";
 import { known } from "../regions.ts";
-import { colourOn, FIRE_COLOURS, fireName, type Scale, strip, uvColour, uvName, WARNING_LEVELS } from "../scales.ts";
+import { colourOn, FIRE_COLOURS, FIRE_SCALE, fireName, type Scale, strip, UV_CLASSES, UV_SCALE, uvColour, uvName, WARNING_LEVELS } from "../scales.ts";
 import { Heights, project } from "../terrain/geometry.ts";
 import { AREAS, byArea, countOf, inForce, kindOf, longitudeOf, standing } from "../warnings.ts";
+import { fireMark, quakeMark, shoreMark, strikeMark } from "./happening.tsx";
 import type { Drawn, Layer, MapMark, Shown } from "./layer.ts";
 
 /** Everything the map can show, each with how it is read and drawn. */
@@ -240,25 +239,7 @@ const sea: Layer = {
         const marks = all
           .filter((each) => each.forecastDate === date)
           .toSorted((a, b) => (b.waveHeightMax ?? 0) - (a.waveHeightMax ?? 0))
-          .map((each): MapMark => ({
-            id: each.locationId,
-            longitude: each.longitude,
-            latitude: each.latitude,
-            name: coastOf(each),
-            value: format.range(each.waveHeightMin, each.waveHeightMax, "m"),
-            big: known(each.waveHeightMax) ? format.number(each.waveHeightMax) : "–",
-            unit: "m",
-            icon: <From point={each.waveDirection} />,
-            stands: true,
-            line: `${COMPASS.has(each.waveDirection ?? "") ? `${say("Ondas de", "Waves from")} ${COMPASS.get(each.waveDirection ?? "")?.name}, ` : ""}${say("água a", "water at")} ${format.range(each.seaSurfaceTemperatureMin, each.seaSurfaceTemperatureMax, "°C")}.`,
-            more: () => (
-              <p>
-                {COMPASS.has(each.waveDirection ?? "") ? `${say("Ondas de", "Waves from")} ${COMPASS.get(each.waveDirection ?? "")?.name}. ` : ""}
-                {say("Período de", "Period of")} {format.range(each.wavePeriodMin, each.wavePeriodMax, "s")}. {say("Água a", "Water at")}{" "}
-                {format.range(each.seaSurfaceTemperatureMin, each.seaSurfaceTemperatureMax, "°C")}.
-              </p>
-            ),
-          }));
+          .map(shoreMark);
         return {
           empty: say("O IPMA ainda não publicou a previsão do mar.", "IPMA has not published the sea forecast yet."),
           legend: say("Altura máxima das ondas, e para onde vão.", "Highest waves, and where they are heading."),
@@ -270,10 +251,6 @@ const sea: Layer = {
     };
   },
 };
-
-/** The middle of each class of the index, for the land to blend between. */
-const UV_CLASSES = [1, 4, 7, 9, 11] as const;
-const UV_SCALE: Scale = UV_CLASSES.map((index) => [index, uvColour(index)] as const);
 
 const uv: Layer = {
   slug: "uv",
@@ -314,8 +291,6 @@ const uv: Layer = {
     };
   },
 };
-
-const FIRE_SCALE: Scale = FIRE_COLOURS.slice(1).map((colour, index) => [index + 1, colour] as const);
 
 const fire: Layer = {
   slug: "incendio",
@@ -359,8 +334,6 @@ const fire: Layer = {
   },
 };
 
-const HOUR_MS = 3_600_000;
-
 const fires: Layer = {
   slug: "fogos",
   name: say("Fogos", "Fires"),
@@ -369,30 +342,7 @@ const fires: Layer = {
   async load() {
     const sightings = await readFireSightings();
     const now = Date.now();
-    // Hour by hour back through the day: a fire is shown once, at the last hour it was seen.
-    const seen: { fire: ReturnType<typeof burningAt>[number]; hours: number }[] = [];
-    for (let hours = 0; hours < 24; hours++) {
-      for (const fire of burningAt(sightings, now - hours * HOUR_MS)) if (!seen.some((each) => distanceKm(each.fire, fire) < 6)) seen.push({ fire, hours });
-    }
-    const marks = seen.map(({ fire, hours }): MapMark => {
-      const town = PLACES.toSorted((a, b) => distanceKm(fire, a) - distanceKm(fire, b))[0];
-      const sure = fire.sure ? say("Provável", "Likely") : say("Possível", "Possible");
-      return {
-        id: `${fire.latitude}:${fire.longitude}`,
-        longitude: fire.longitude,
-        latitude: fire.latitude,
-        name: `${say("Perto de", "Near")} ${town?.name ?? "Portugal"}`,
-        value: sure,
-        big: sure,
-        line: `${say("Visto pela última vez", "Last seen")} ${format.when(fire.seenAt, fire.longitude)}.`,
-        node: (
-          <span
-            className="block size-4 rounded-full border-2 border-white bg-[#ff6a1f]"
-            style={{ opacity: 1 - hours * 0.025, boxShadow: hours < 1 ? "0 0 18px 7px rgb(255 106 31 / 0.75)" : "0 0 8px 1px rgb(255 106 31 / 0.5)" }}
-          />
-        ),
-      };
-    });
+    const marks = seenInDay(sightings, now).map(fireMark);
     return {
       dates: [],
       draw: () => ({
@@ -418,22 +368,7 @@ const quakes: Layer = {
     const marks = all
       .filter((quake) => known(quake.magnitude))
       .toSorted((a, b) => (b.magnitude ?? 0) - (a.magnitude ?? 0))
-      .map((quake): MapMark => {
-        const size = 8 + (quake.magnitude ?? 0) * 6;
-        return {
-          id: quake.id,
-          longitude: quake.longitude,
-          latitude: quake.latitude,
-          name: placeOf(quake),
-          value: `Magnitude ${format.number(quake.magnitude ?? 0)}`,
-          big: format.number(quake.magnitude ?? 0),
-          unit: say("de magnitude", "magnitude"),
-          line: `${format.when(quake.time)}${known(quake.depth) ? say(`, a ${format.number(quake.depth)} km de profundidade`, `, ${format.number(quake.depth)} km deep`) : ""}.${
-            felt(quake) ? say(" Sentido pela população.", " Felt by people.") : ""
-          }`,
-          node: <span className="block rounded-full border-2 border-[#ff8468] bg-[#ff6a4d]/25 shadow-[0_0_10px_rgb(255_106_77/0.45)]" style={{ width: size, height: size }} />,
-        };
-      });
+      .map(quakeMark);
     return {
       dates: [],
       draw: () => ({
@@ -454,26 +389,7 @@ const lightning: Layer = {
   async load() {
     const now = Date.now();
     const recent = (await readDischarges()).filter((each) => now - Date.parse(each.occurredAt) < DAY_MS);
-    const marks = recent
-      .toSorted((a, b) => b.occurredAt.localeCompare(a.occurredAt))
-      .map((each, index): MapMark => {
-        const town = PLACES.toSorted((a, b) => distanceKm(each, a) - distanceKm(each, b))[0];
-        return {
-          id: `${each.occurredAt}:${index}`,
-          longitude: each.longitude,
-          latitude: each.latitude,
-          name: `${say("Perto de", "Near")} ${town?.name ?? each.region}`,
-          value: format.when(each.occurredAt),
-          big: format.hour(each.occurredAt),
-          line: each.type === "in-cloud" ? say("Descarga dentro da nuvem.", "Within the cloud.") : say("Descarga entre a nuvem e o solo.", "Between the cloud and the ground."),
-          node: (
-            <span
-              className="block size-2.5 rotate-45 border border-white bg-[#ffd75e] shadow-[0_0_12px_3px_rgb(255_215_94/0.6)]"
-              style={{ opacity: 1 - ((now - Date.parse(each.occurredAt)) / DAY_MS) * 0.7 }}
-            />
-          ),
-        };
-      });
+    const marks = recent.toSorted((a, b) => b.occurredAt.localeCompare(a.occurredAt)).map((each) => strikeMark(each, now));
     return {
       dates: [],
       draw: () => ({

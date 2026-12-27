@@ -62,8 +62,9 @@
   outline-offset: 2px;
 }
 
-/* Where the page was sent, and a search that has the whole sheet to itself, need no ring to be found. */
+/* Where the page was sent, the drawer it opened, and a search that has the whole sheet to itself, need no ring to be found. */
 main:focus-visible,
+[data-vaul-drawer]:focus-visible,
 [cmdk-input]:focus-visible {
   outline: none;
 }

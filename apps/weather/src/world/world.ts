@@ -884,8 +884,8 @@ export class World {
     if (night) {
       const full = clamp(shared.uMoon.value.dot(shared.uKey.value) * -0.5 + 0.5, 0, 1) * smoothstep(moon.elevation, -2, 10);
       this.#light.sun.setRGB(0.3, 0.37, 0.52).multiplyScalar(0.12 + full * 0.75);
-      // From high up it is a map, and has to be made out on the darkest night.
-      this.#light.ambient.multiplyScalar((1 + full * 0.35) * (1.25 + this.#high * 1.1 + now.gloom * 3.4));
+      // It is a map, and the land has to be made out on the darkest night, most of all from high up.
+      this.#light.ambient.multiplyScalar((1 + full * 0.35) * (4.2 + this.#high * 2.6 + now.gloom * 3.4));
     }
     this.#light.ambient.addScalar(shared.uFlash.value * 0.55);
 

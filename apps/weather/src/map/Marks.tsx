@@ -5,6 +5,9 @@ import type { Pinned } from "./layer.ts";
 
 /** How wide, in CSS pixels, a fingertip is taken to be. */
 const FINGER = 36;
+/** Seen from this far or farther the names are given more room, so that fewer of them stand on the land. */
+const ROOMY_KM = 130;
+const ROOM = 12;
 
 /**
  * What a layer has pinned to the map. The marks are part of the page, kept over their places as the
@@ -36,6 +39,7 @@ export function Marks(props: { marks: readonly Pinned[]; chosen: string | undefi
     let written: DOMRect[] = [];
     const place = (): void => {
       const taken: [left: number, top: number, right: number, bottom: number][] = written.map((box) => [box.left, box.top, box.right, box.bottom]);
+      const room = world.distance > ROOMY_KM ? ROOM : 0;
       for (const { mark, element, halfWide, halfTall } of order) {
         const at = mark.within !== undefined && mark.id !== first && world.distance > mark.within ? undefined : world.toScreen(mark.longitude, mark.latitude);
         if (at === undefined) {
@@ -44,7 +48,7 @@ export function Marks(props: { marks: readonly Pinned[]; chosen: string | undefi
         }
         const top = at[1] - (mark.stands === true ? halfTall * 2 - 2 : halfTall);
         const box: [number, number, number, number] = [at[0] - halfWide, top, at[0] + halfWide, top + halfTall * 2];
-        const crowded = halfWide > 9 && taken.some((other) => box[0] < other[2] && box[2] > other[0] && box[1] < other[3] && box[3] > other[1]);
+        const crowded = halfWide > 9 && taken.some((other) => box[0] - room < other[2] && box[2] + room > other[0] && box[1] - room < other[3] && box[3] + room > other[1]);
         element.style.visibility = crowded ? "hidden" : "visible";
         if (crowded) continue;
         taken.push(box);

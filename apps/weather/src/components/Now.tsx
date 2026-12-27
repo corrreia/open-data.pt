@@ -1,17 +1,21 @@
 import { titleOf } from "../../worker/language.ts";
 import { LANGUAGE, say } from "../language.ts";
-import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import type { CityForecast } from "../api.ts";
 import type { Burning } from "../fires.ts";
 import { format } from "../format.ts";
 import type { Here } from "../here.ts";
 import { Link } from "../lib/router.tsx";
-import { css, WARNING_LEVELS } from "../scales.ts";
+import { css, FIRE_COLOURS, fireName, TEMPERATURE, WARNING_LEVELS } from "../scales.ts";
 import { sunPosition } from "../sun.ts";
 import { inForce, kindOf } from "../warnings.ts";
 import { nameOf, WeatherIcon } from "../WeatherIcon.tsx";
 import { Failed } from "./ui.tsx";
 import { Look } from "./Look.tsx";
+import { Range } from "./Range.tsx";
+
+/** From this class up fire danger is said without being asked for. */
+const DANGER = 2;
 
 /** The weather in one look: the temperature, a drawing of the sky, and how high and low it goes. Whatever is urgent comes under it, and the rest is a press away. */
 
@@ -22,8 +26,10 @@ export function Now(props: {
   /** The day to come that is being shown instead of now. */
   day: CityForecast | undefined;
   fire: { item: Burning; km: number } | undefined;
+  onFire: (fire: Burning) => void;
 }) {
   const { here, fire } = props;
+  const danger = here.fire;
   const shown = props.day ?? here.days.find((each) => each.forecastDate === here.today);
   const reading = here.readings.get("temperature");
   const value = (props.day === undefined ? reading?.value : props.day.maximumTemperature) ?? null;
@@ -38,17 +44,17 @@ export function Now(props: {
       icon={shown === undefined ? null : <WeatherIcon id={shown.weatherTypeId} night={night} className="size-16 [filter:drop-shadow(0_2px_10px_rgb(4_14_34/0.35))] sm:size-20" />}
     >
       {shown === undefined ? null : (
-        <p className="flex flex-wrap items-center gap-x-3 pl-1.5 text-lg font-bold tabular-nums">
-          <span className="flex items-center gap-0.5">
-            <ArrowUpIcon aria-label={say("Máxima", "High")} strokeWidth={3} className="size-4 text-[#ffb27a]" />
-            {format.degrees(shown.maximumTemperature)}
-          </span>
-          <span className="flex items-center gap-0.5">
-            <ArrowDownIcon aria-label={say("Mínima", "Low")} strokeWidth={3} className="size-4 text-[#9ad4ff]" />
-            {format.degrees(shown.minimumTemperature)}
-          </span>
-          <span className="text-base font-semibold">{nameOf(shown)}</span>
-        </p>
+        <div className="grid justify-items-start gap-0.5 pl-1.5">
+          <Link
+            href="/mapa/temperatura"
+            title={say("Pintar o mapa com a temperatura", "Colour the map by temperature")}
+            className="pointer-events-auto -mx-1.5 rounded-full px-1.5 py-1 hover:bg-white/12"
+          >
+            <Range scale={TEMPERATURE} low={shown.minimumTemperature} high={shown.maximumTemperature} value={props.day === undefined ? reading?.value : undefined} />
+            <span className="sr-only">{say("Pintar o mapa com a temperatura", "Colour the map by temperature")}</span>
+          </Link>
+          <p className="text-base font-semibold">{nameOf(shown)}</p>
+        </div>
       )}
       {here.forecastRead.state === "failed" ? (
         <div className="pointer-events-auto">
@@ -69,10 +75,19 @@ export function Now(props: {
         </Link>
       )}
       {fire === undefined ? null : (
-        <Link href="/mapa/fogos" className={PILL}>
+        <button type="button" onClick={() => props.onFire(fire.item)} className={`${PILL} cursor-pointer`}>
           <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-[#ff7a2e]" />
           <b className="truncate font-bold">
             {fire.item.sure ? say("Provável incêndio", "Likely fire") : say("Possível incêndio", "Possible fire")} {format.away(fire.km)}
+          </b>
+          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 opacity-70" />
+        </button>
+      )}
+      {danger === undefined || danger.riskLevel < DANGER || props.day !== undefined ? null : (
+        <Link href="/mapa/incendio" className={PILL}>
+          <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ background: css(FIRE_COLOURS[danger.riskLevel] ?? 0x999999) }} />
+          <b className="truncate font-bold">
+            {say("Perigo de incêndio", "Fire danger")}: {fireName(danger.riskLevel, danger.riskLabel).toLowerCase()}
           </b>
           <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 opacity-70" />
         </Link>
