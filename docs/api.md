@@ -63,6 +63,10 @@ days, and answers with an opaque `nextCursor`, freshness and explicit coverage.
 ## Rules that apply to all of it
 
 - The API is **read-only**: every other method answers `405`.
+- A product is read by its role. A `time-series` product answers `404` on `/records`, `/records/all` and
+  `/changes`, and every other role on `/series`; the error's `detail` and `Link` header name the path that
+  holds the data. An empty `data` with no `nextCursor` therefore means there is nothing to list, never that
+  the wrong path was read.
 - `/records` accepts `where=field:value` (up to five) and, for located products,
   `bbox=minLon,minLat,maxLon,maxLat`. A filtered page reads on through the product until it holds
   `limit` rows or the product ends, within a bounded amount of work per request; on a large product a

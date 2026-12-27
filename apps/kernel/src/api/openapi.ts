@@ -286,7 +286,7 @@ export function openApiDocument(origin: string) {
           tags: ["Products"],
           summary: "Get every current record of a product in one streamed response",
           description:
-            "The same rows as `/records`, without a cursor, as `{numberMatched, data, numberReturned}`. Filtered exports omit `numberMatched`; `numberReturned` is always at the end. A `time-series` product serves no records here: read its points with `/series`. Counts against the stricter rate limit.",
+            "The same rows as `/records`, without a cursor, as `{numberMatched, data, numberReturned}`. Filtered exports omit `numberMatched`; `numberReturned` is always at the end. A `time-series` product has no records and answers 404 here: read its points with `/series`. Counts against the stricter rate limit.",
           parameters: [pathParameter("slug", "Stable product slug"), whereParameter(), bboxParameter()],
           responses: {
             "200": jsonResponse("Every current record", {
@@ -305,7 +305,7 @@ export function openApiDocument(origin: string) {
           tags: ["Products"],
           summary: "Read the current reference, state, summary, or event records",
           description:
-            "A cursor belongs to the exact product version that issued it. If the product updates before the next page, the API answers 400 and the walk must restart without a cursor; this prevents pages from silently mixing versions. A filtered page (`where`, `bbox` or `validAt`) reads on through the product until it holds `limit` rows or the product ends, up to a bounded amount of work per request. A page that reaches that bound before it fills comes back with fewer rows than `limit`, or with none, and still carries `nextCursor`: an empty `data` with a `nextCursor` is not the end and does not mean nothing matches. Follow `nextCursor` until it is absent. Filtered pages count against the stricter rate limit; `idPrefix` alone does not, and is the way to read one entity of a large product whose ids start with its number.",
+            "A `time-series` product has no records and answers 404 here: read its points with `/series`. A cursor belongs to the exact product version that issued it. If the product updates before the next page, the API answers 400 and the walk must restart without a cursor; this prevents pages from silently mixing versions. A filtered page (`where`, `bbox` or `validAt`) reads on through the product until it holds `limit` rows or the product ends, up to a bounded amount of work per request. A page that reaches that bound before it fills comes back with fewer rows than `limit`, or with none, and still carries `nextCursor`: an empty `data` with a `nextCursor` is not the end and does not mean nothing matches. Follow `nextCursor` until it is absent. Filtered pages count against the stricter rate limit; `idPrefix` alone does not, and is the way to read one entity of a large product whose ids start with its number.",
           parameters: [
             pathParameter("slug", "Stable product slug"),
             integerParameter("limit", 50, 1, 500),
@@ -337,6 +337,7 @@ export function openApiDocument(origin: string) {
           operationId: "listProductChanges",
           tags: ["Products"],
           summary: "Read the latest corrections, retractions, deletions, and updates in knowledge-time order",
+          description: "A `time-series` product answers 404 here: read its corrections with `/series/changes`.",
           parameters: [
             pathParameter("slug", "Stable product slug"),
             timeParameter("knownAt", "Only changes known at or before this RFC 3339 time."),
@@ -350,6 +351,7 @@ export function openApiDocument(origin: string) {
           operationId: "listProductSeries",
           tags: ["Products"],
           summary: "Read the recent window of time-series points",
+          description: "Only a `time-series` product has points. Every other role answers 404 here: read it with `/records`.",
           parameters: [
             pathParameter("slug", "Stable product slug"),
             queryParameter("seriesKey", "Optional series key."),
@@ -357,7 +359,7 @@ export function openApiDocument(origin: string) {
             timeParameter("to", "Inclusive event-time upper bound."),
             integerParameter("limit", 100, 1, 1000),
           ],
-          responses: { "200": jsonResponse("Time-series points", dataOf("SeriesPoint")), ...reads() },
+          responses: { "200": jsonResponse("Time-series points", dataOf("SeriesPoint")), "404": responseRef("NotFound"), ...reads() },
         },
       },
       "/api/products/{slug}/series/changes": {
@@ -817,7 +819,7 @@ export function openApiDocument(origin: string) {
       },
       responses: {
         BadRequest: problemResponse("An invalid or unknown query parameter"),
-        NotFound: problemResponse("No such product or feed, or it is not public"),
+        NotFound: problemResponse("No such product or feed, it is not public, or its role has no such view; `detail` then names the path to read, and `Link` carries it"),
         TooLarge: problemResponse("The product is too large to write as one file in one request; read it as JSON from /records/all"),
         TooManyRequests: problemResponse("Too many uncached requests from this client, or every history query slot is busy", {
           "Retry-After": { description: "Seconds to wait", schema: { type: "integer" } },
