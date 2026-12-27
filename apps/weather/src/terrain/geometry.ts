@@ -20,6 +20,9 @@ export function unproject(point: Point): Position {
   return [point[0] / KM_PER_DEGREE_LONGITUDE + ORIGIN[0], point[1] / KM_PER_DEGREE_LATITUDE + ORIGIN[1]];
 }
 
+/** How many times taller than it is the mainland stands: enough for its hills to be seen from above, and not so much that they turn to spikes. */
+export const TALLER = 4;
+
 /** Lines that share endpoints, joined end to end into closed rings. Lines that never close are left out. */
 export function stitchRings(lines: readonly (readonly Point[])[], toleranceKm: number): Point[][] {
   const key = (point: Point): string => `${Math.round(point[0] / toleranceKm)},${Math.round(point[1] / toleranceKm)}`;

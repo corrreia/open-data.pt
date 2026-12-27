@@ -26,26 +26,23 @@ const PRETENCES: readonly Pretence[] = [
 
 export function Pretend(props: { chosen: Pretence | undefined; onChoose: (chosen: Pretence | undefined) => void }) {
   return (
-    <div className="pane grid gap-2 rounded-3xl p-3">
-      <p className="px-1 text-sm font-semibold">Brincar com o tempo</p>
-      <ul className="scrollbar-none flex gap-1.5 overflow-x-auto">
-        {PRETENCES.map((each) => (
-          <li key={each.slug}>
-            <button
-              type="button"
-              aria-pressed={each === props.chosen}
-              onClick={() => props.onChoose(each === props.chosen ? undefined : each)}
-              className={cn(
-                "grid h-16 min-w-16 cursor-pointer place-items-center content-center gap-1 rounded-2xl px-2 text-xs font-semibold -outline-offset-2 transition-colors",
-                each === props.chosen ? "bg-white text-slate-900" : "hover:bg-white/15",
-              )}
-            >
-              <each.Icon aria-hidden="true" className="size-6" />
-              {each.name}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul aria-label="Brincar com o tempo" className="grid grid-cols-4 gap-1">
+      {PRETENCES.map((each) => (
+        <li key={each.slug}>
+          <button
+            type="button"
+            aria-pressed={each === props.chosen}
+            onClick={() => props.onChoose(each === props.chosen ? undefined : each)}
+            className={cn(
+              "grid h-16 w-full min-w-14 cursor-pointer place-items-center content-center gap-1 rounded-2xl px-2 text-xs font-semibold -outline-offset-2 transition-colors",
+              each === props.chosen ? "bg-white text-slate-900" : "hover:bg-white/15",
+            )}
+          >
+            <each.Icon aria-hidden="true" className="size-6" />
+            {each.name}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

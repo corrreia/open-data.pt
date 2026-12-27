@@ -6,7 +6,6 @@ import {
   FlameKindlingIcon,
   FlameIcon,
   GaugeIcon,
-  GlassWaterIcon,
   type LucideIcon,
   SunIcon,
   SunMediumIcon,
@@ -17,32 +16,18 @@ import {
   ZapIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import {
-  type CityForecast,
-  readDischarges,
-  readEarthquakes,
-  readFireRisk,
-  readFireSightings,
-  readForecasts,
-  readReservoirs,
-  readSea,
-  readStations,
-  readUv,
-  readWarnings,
-} from "../api.ts";
+import { type CityForecast, readDischarges, readEarthquakes, readFireRisk, readFireSightings, readForecasts, readSea, readStations, readUv, readWarnings } from "../api.ts";
 import { readAreas } from "../areas.ts";
-import { Tank } from "../components/Tank.tsx";
 import { Dot, From } from "../components/ui.tsx";
 import { datesFrom } from "../dates.ts";
 import { burningAt } from "../fires.ts";
 import { COMPASS, format, lisbonToday } from "../format.ts";
 import { fresh, MEASURES, type Measure } from "../measures.ts";
-import { felt, placeOf } from "../levels/Under.tsx";
-import { coastOf } from "../levels/Sea.tsx";
+import { felt, placeOf } from "../details/Quakes.tsx";
+import { coastOf } from "../details/Sea.tsx";
 import { StationDay } from "../components/StationDay.tsx";
 import { distanceKm, PLACES } from "../places.ts";
 import { known } from "../regions.ts";
-import { damOf } from "../reservoirs.ts";
 import { colourOn, css, FIRE_COLOURS, strip, uvColour, uvInk, uvName, WARNING_LEVELS } from "../scales.ts";
 import { Heights, project } from "../terrain/geometry.ts";
 import { AREAS, byArea, countOf, inForce, longitudeOf, standing } from "../warnings.ts";
@@ -384,42 +369,6 @@ const fires: Layer = {
   },
 };
 
-const reservoirs: Layer = {
-  slug: "barragens",
-  name: "Barragens",
-  Icon: GlassWaterIcon,
-  async load() {
-    const all = await readReservoirs();
-    return {
-      dates: [],
-      draw: () => ({
-        empty: "O SNIRH não tem leituras recentes das barragens.",
-        legend: "A percentagem de cada barragem que está cheia. Dados do SNIRH e da APA.",
-        marks: all
-          .toSorted((a, b) => b.capacityHm3 - a.capacityHm3)
-          .map((each) => ({
-            id: each.station,
-            longitude: each.longitude,
-            latitude: each.latitude,
-            name: damOf(each),
-            value: `${Math.round(each.full * 100)} %`,
-            more: () => (
-              <p>
-                {format.number(each.storedHm3)} de {format.number(each.capacityHm3)} milhões de metros cúbicos, a {format.shortDate(each.readAt)}. Bacia do {each.basin}.
-              </p>
-            ),
-            node: (
-              <span className="relative grid place-items-center">
-                <Tank full={each.full} className={each.capacityHm3 > 900 ? "size-12" : each.capacityHm3 > 150 ? "size-10" : "size-8"} />
-                <b className="absolute text-xs font-bold tabular-nums [text-shadow:0_1px_3px_#001a]">{Math.round(each.full * 100)}</b>
-              </span>
-            ),
-          })),
-      }),
-    };
-  },
-};
-
 const quakes: Layer = {
   slug: "sismos",
   name: "Sismos",
@@ -504,7 +453,6 @@ export const LAYERS: readonly Layer[] = [
   uv,
   fires,
   fire,
-  reservoirs,
   quakes,
   lightning,
 ];

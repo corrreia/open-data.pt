@@ -2,7 +2,7 @@
   "name": "@open-data-pt/weather",
   "private": true,
   "type": "module",
-  "description": "tempo.open-data.pt and weather.open-data.pt: Portugal in three dimensions, drawn and fed only from what open-data.pt serves.",
+  "description": "tempo.open-data.pt and weather.open-data.pt: Portugal in three dimensions, fed by open-data.pt and laid over the ground as DGT maps it.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -29,6 +29,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.180.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "sharp": "^0.35.4",
     "tailwindcss": "^4.3.3",
     "vite": "^8.3.7"
   }

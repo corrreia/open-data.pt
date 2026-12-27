@@ -1,0 +1,38 @@
+import { useState } from "react";
+import { Land } from "../details/Land.tsx";
+import { Quakes } from "../details/Quakes.tsx";
+import { Sea } from "../details/Sea.tsx";
+import type { Here } from "../here.ts";
+import { useWide } from "../lib/useWide.ts";
+import { Drawer } from "./ui/drawer.tsx";
+import { Segmented } from "./ui/segmented.tsx";
+
+/** All the rest there is to know, kept in a drawer until it is asked for. */
+
+export const TABS = [
+  { value: "terra", label: "Terra" },
+  { value: "mar", label: "Mar" },
+  { value: "subsolo", label: "Sismos" },
+] as const;
+
+export function Details(props: { here: Here; open: boolean; first: string; onOpenChange: (open: boolean) => void }) {
+  const wide = useWide();
+  const [chosen, setChosen] = useState(props.first);
+  return (
+    <Drawer open={props.open} onOpenChange={props.onOpenChange} wide={wide} title={props.here.place.name} description="O que se mede e se prevê, ao pormenor.">
+      <div className="sticky top-0 z-10 -mx-5 bg-deep/80 px-5 pb-3 backdrop-blur-xl">
+        <Segmented label="Pormenores" segments={TABS} value={chosen} onChange={setChosen} className="w-full *:flex-1" />
+      </div>
+      <div className="pt-3">{chosen === "mar" ? <Sea here={props.here} /> : chosen === "subsolo" ? <Quakes /> : <Land here={props.here} />}</div>
+      <footer className="mt-12 grid gap-2 border-t border-white/15 pt-4 text-sm text-white/75 [&_a]:font-semibold [&_a]:text-white [&_a]:underline [&_a]:underline-offset-4">
+        <p>
+          Dados do IPMA, lidos em <a href="https://open-data.pt/pt/">open-data.pt</a>. O céu desenhado é uma interpretação desses dados. Este site não é do IPMA: para decisões que
+          dependam do tempo, consulte <a href="https://www.ipma.pt/">ipma.pt</a>.
+        </p>
+        <p>
+          <a href="/credits/">Fontes e créditos</a>
+        </p>
+      </footer>
+    </Drawer>
+  );
+}

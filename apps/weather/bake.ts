@@ -1,16 +1,17 @@
 /**
- * Bakes what the page draws and does not read live, from open-data.pt and nothing else:
- * `pnpm --filter @open-data-pt/weather bake terrain`, `… bake water` and `… bake places`.
+ * Bakes what the page draws and does not read live:
+ * `pnpm --filter @open-data-pt/weather bake terrain`, `… bake water`, `… bake places` and `… bake ground`.
  *
- * There is no elevation model on open-data.pt, so the relief is drawn from what is: the shore and
- * the frontier from DGT's boundary segments (CAOP), at sea level, and the height of the land from
- * DGT's geodetic vertices and principal summits. Those marks stand on high ground, so valleys come
- * out shallower than they are; the page says so. The products change about once a year, and their
+ * The shore and the frontier come from DGT's boundary segments (CAOP) on open-data.pt, and the
+ * height of the land from DGT's geodetic vertices and principal summits there. Those stand on high
+ * ground, so the valleys come from LNEG's wells and boreholes and from the bands of DGT's relief map,
+ * which `bake-ground.ts` reads, as it does the photograph the land is covered with. The products change about once a year, and their
  * segments alone are 70 MB, so the result is checked in under `public/` rather than read on every visit.
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { bakeGround, heightField } from "./bake-ground.ts";
 import type { Place } from "./src/places.ts";
 import type { TerrainManifest, TerrainSource, WaterManifest } from "./src/terrain/format.ts";
 import { densify, Heights, Land, type Point, project, signedArea, simplify, stitchRings } from "./src/terrain/geometry.ts";
@@ -19,8 +20,8 @@ import { densify, Heights, Land, type Point, project, signedArea, simplify, stit
 const API = `${process.env["OPEN_DATA_API"] ?? "https://open-data.pt"}/api/products`;
 
 const GRID_KM = 1;
-const SHORE_KM = 0.1;
-const SHORE_SPACING_KM = 0.5;
+const SHORE_KM = 0.05;
+const SHORE_SPACING_KM = 0.25;
 const BORDER_KM = 0.15;
 /** A grid point this close to the shore would make slivers against it. */
 const SHORE_CLEARANCE_KM = 0.35;
@@ -40,6 +41,7 @@ interface Row {
   nome?: string;
   H_topo_?: string;
   Altitude_m?: number;
+  cota?: number | null;
   dtmn?: string;
   municipio?: string;
   distrito_ilha?: string;
@@ -100,23 +102,33 @@ async function bakeTerrain(): Promise<void> {
   const shore = new Heights(2);
   for (const line of shoreLines) for (const point of densify(line, SHORE_SPACING_KM, false)) shore.add(point, 0);
 
-  const heights = new Heights();
+  const waters = await read("lneg-pontos-de-agua");
+  const boreholes = await read("lneg-sondagens");
+
+  const heights = new Heights(2);
+  const known: [Point, number][] = [];
   for (const line of shoreLines) for (const point of densify(simplify(line, SHORE_KM), 1, false)) heights.add(point, 0);
   for (const row of vertices.rows) {
     const metres = Number(row.H_topo_);
-    if (row.longitude !== undefined && row.latitude !== undefined && Number.isFinite(metres)) heights.add(project([row.longitude, row.latitude]), metres);
+    if (row.longitude !== undefined && row.latitude !== undefined && Number.isFinite(metres)) known.push([project([row.longitude, row.latitude]), metres]);
   }
   for (const row of summits.rows) {
-    if (row.longitude !== undefined && row.latitude !== undefined && row.Altitude_m !== undefined) heights.add(project([row.longitude, row.latitude]), row.Altitude_m);
+    if (row.longitude !== undefined && row.latitude !== undefined && row.Altitude_m !== undefined) known.push([project([row.longitude, row.latitude]), row.Altitude_m]);
   }
+  // Wells and boreholes are in the valleys, where the marks of the survey are not.
+  for (const row of [...waters.rows, ...boreholes.rows]) {
+    if (row.longitude !== undefined && row.latitude !== undefined && row.cota !== undefined && row.cota !== null) known.push([project([row.longitude, row.latitude]), row.cota]);
+  }
+  for (const [point, metres] of known) heights.add(point, metres);
+  const heightAt = await heightField(heights, known);
 
   /** Whether a ring point is on the shore rather than the frontier: a shore sample lies within reach of it. */
   function onShore(point: Point): boolean {
-    return shore.near(point, SHORE_SPACING_KM * 1.5);
+    return shore.near(point, SHORE_SPACING_KM * 2.5);
   }
 
   const points: number[] = [];
-  for (const ring of rings) for (const point of ring) points.push(point[0], point[1], onShore(point) ? 0 : heights.at(point));
+  for (const ring of rings) for (const point of ring) points.push(point[0], point[1], onShore(point) ? 0 : heightAt(point));
 
   const xs = mainland.map((point) => point[0]);
   const ys = mainland.map((point) => point[1]);
@@ -129,7 +141,7 @@ async function bakeTerrain(): Promise<void> {
   for (let row = 0, y = south; y <= north; row++, y = south + row * rowKm) {
     for (let x = west + (row % 2) * (GRID_KM / 2); x <= east; x += GRID_KM) {
       const point: Point = [x, y];
-      if (land.has(point) && !shore.near(point, SHORE_CLEARANCE_KM)) points.push(x, y, Math.max(0.5, heights.at(point)));
+      if (land.has(point) && !shore.near(point, SHORE_CLEARANCE_KM)) points.push(x, y, Math.max(0.5, heightAt(point)));
     }
   }
 
@@ -139,7 +151,7 @@ async function bakeTerrain(): Promise<void> {
     .flatMap(linesOf)
     .map((line) => densify(simplify(line, BORDER_KM), 1, false));
   const borders: number[] = [];
-  for (const line of borderLines) for (const point of line) borders.push(point[0], point[1], heights.at(point));
+  for (const line of borderLines) for (const point of line) borders.push(point[0], point[1], heightAt(point));
 
   const stored = new Uint16Array(points.length + borders.length);
   [...points, ...borders].forEach((value, index) => {
@@ -156,7 +168,7 @@ async function bakeTerrain(): Promise<void> {
     points: points.length / 3,
     rings: rings.map((ring) => ring.length),
     borders: borderLines.map((line) => line.length),
-    sources: [segments.source, vertices.source, summits.source],
+    sources: [segments.source, vertices.source, summits.source, waters.source, boreholes.source],
   };
   writeFileSync(resolve(target, "terrain.bin"), stored);
   writeFileSync(resolve(target, "terrain.json"), `${JSON.stringify(manifest)}\n`);
@@ -296,4 +308,5 @@ const part = process.argv[2];
 if (part === "terrain") await bakeTerrain();
 else if (part === "water") await bakeWater();
 else if (part === "places") await bakePlaces();
-else throw new Error("say what to bake: terrain, water or places");
+else if (part === "ground") await bakeGround();
+else throw new Error("say what to bake: terrain, water, places or ground");

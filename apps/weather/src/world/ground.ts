@@ -2,7 +2,8 @@ import Delaunator from "delaunator";
 import * as THREE from "three";
 import { partOf, type Area } from "../areas.ts";
 import type { Terrain, Water } from "../terrain/format.ts";
-import { Heights, Land, type Point, project } from "../terrain/geometry.ts";
+import { Heights, Land, type Point, project, TALLER } from "../terrain/geometry.ts";
+import { tileOf } from "../terrain/tiles.ts";
 
 /**
  * The ground of the world: the mainland from its baked heights, the islands raised from the heights
@@ -10,14 +11,12 @@ import { Heights, Land, type Point, project } from "../terrain/geometry.ts";
  * kilometre, x east, z south, y up, with heights drawn taller than they are.
  */
 
-/** How many times taller the ground stands. An island is a few kilometres across and would be a needle at the mainland's. */
-const TALLER = { mainland: 7, island: 2.6 };
-const metresToScene = (metres: number, taller = TALLER.mainland): number => (metres / 1000) * taller;
+/** How many times taller an island stands: a few kilometres across, it would be a needle at the mainland's. */
+const ISLAND_TALLER = 2.6;
+const metresToScene = (metres: number, taller = TALLER): number => (metres / 1000) * taller;
 /** The spacing of the coarse grid of ground heights. */
 const COARSE_KM = 2;
 const ISLAND_GRID_KM = 0.8;
-/** How far from a place its woods are drawn as trees and not only as a colour. */
-const STREWN_KM = 58;
 
 /** Where the islands' summits are and how high: open-data.pt has no heights for the islands, so they are shaped from these. */
 const SUMMITS: readonly (readonly [longitude: number, latitude: number, metres: number, reachKm: number])[] = [
@@ -93,7 +92,7 @@ function ringsOf(terrain: Terrain): Point[][] {
 }
 
 /** A surface through points of x, y and metres, keeping the triangles whose middle is on it, and those with every corner higher than `inland`. */
-function surface(points: Float32Array, has: (point: Point) => boolean, taller = TALLER.mainland, inland = Infinity): THREE.BufferGeometry {
+function surface(points: Float32Array, has: (point: Point) => boolean, taller = TALLER, inland = Infinity): THREE.BufferGeometry {
   const count = points.length / 3;
   const flat = new Float64Array(count * 2);
   const positions = new Float32Array(count * 3);
@@ -120,6 +119,34 @@ function surface(points: Float32Array, has: (point: Point) => boolean, taller = 
   geometry.setIndex(kept);
   geometry.computeVertexNormals();
   return geometry;
+}
+
+/** The triangles of the mainland, filed by the square of the photograph each has its middle on. */
+function squaresOf(geometry: THREE.BufferGeometry): Square[] {
+  const positions = geometry.getAttribute("position");
+  const index = geometry.getIndex();
+  const filed = new Map<string, { column: number; row: number; corners: number[]; box: THREE.Box3 }>();
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let corner = 0; index !== null && corner < index.count; corner += 3) {
+    const corners = [index.getX(corner), index.getX(corner + 1), index.getX(corner + 2)] as const;
+    a.fromBufferAttribute(positions, corners[0]);
+    b.fromBufferAttribute(positions, corners[1]);
+    c.fromBufferAttribute(positions, corners[2]);
+    const [column, row] = tileOf((a.x + b.x + c.x) / 3, -(a.z + b.z + c.z) / 3);
+    const key = `${column}-${row}`;
+    let square = filed.get(key);
+    if (square === undefined) filed.set(key, (square = { column, row, corners: [], box: new THREE.Box3() }));
+    square.corners.push(...corners);
+    square.box.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+  }
+  return [...filed.values()].map(({ column, row, corners, box }) => {
+    const square = new THREE.BufferGeometry();
+    for (const name of ["position", "normal", "color"]) square.setAttribute(name, geometry.getAttribute(name));
+    square.setIndex(corners);
+    square.boundingBox = box;
+    square.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    return { column, row, geometry: square };
+  });
 }
 
 /**
@@ -174,6 +201,13 @@ function draped(runs: Float32Array, lengths: readonly number[], lift: number): T
   return geometry;
 }
 
+/** A square of the mainland, on the same points as the rest of it. */
+export interface Square {
+  column: number;
+  row: number;
+  geometry: THREE.BufferGeometry;
+}
+
 interface Piece {
   geometry: THREE.BufferGeometry;
   points: Float32Array;
@@ -181,6 +215,8 @@ interface Piece {
 
 export class Ground {
   readonly mainland: Piece;
+  /** The mainland again, cut into the squares its photograph comes in. */
+  readonly squares: Square[];
   /** What stands behind the frontier. */
   readonly abroad: THREE.BufferGeometry;
   readonly borders: THREE.BufferGeometry;
@@ -190,6 +226,8 @@ export class Ground {
   readonly #heights = new Heights(3);
   readonly #land: Land;
   readonly #coarse: Float32Array;
+  /** The mainland's triangles by the cell of the grid they touch, filed when first asked for. */
+  readonly #triangles = new Map<number, number[]>();
   readonly #columns: number;
   readonly #rows: number;
   readonly #islands: { has: (point: Point) => boolean; heights: Heights }[] = [];
@@ -199,6 +237,7 @@ export class Ground {
     this.#land = new Land(rings);
     this.mainland = { points: terrain.points, geometry: surface(terrain.points, (point) => this.#land.has(point)) };
     this.pieces = [this.mainland];
+    this.squares = squaresOf(this.mainland.geometry);
     this.borders = draped(terrain.borders, terrain.manifest.borders, 0.25);
     for (let index = 0; index < terrain.points.length; index += 3) this.#heights.add([terrain.points[index] ?? 0, terrain.points[index + 1] ?? 0], terrain.points[index + 2] ?? 0);
     this.mainland.geometry.computeBoundingBox();
@@ -251,7 +290,7 @@ export class Ground {
     const heights = new Heights(2);
     for (let index = 0; index < points.length; index += 3) heights.add([points[index] ?? 0, points[index + 1] ?? 0], points[index + 2] ?? 0);
     // Two areas' outlines do not quite meet along their border: what is between them is land too, and high enough to tell from the sea.
-    const piece = { points, geometry: surface(points, has, TALLER.island, 12) };
+    const piece = { points, geometry: surface(points, has, ISLAND_TALLER, 12) };
     this.pieces.push(piece);
     this.#islands.push({ has, heights });
     return piece;
@@ -259,37 +298,43 @@ export class Ground {
 
   /**
    * Points strewn over the dry land about a place, thick near it and thinner farther off, each on
-   * the very surface that is drawn: x, y, z and a number of its own from nought to one.
+   * the very surface that is drawn: x, y, z and a number of its own from nought to one. On the mainland
+   * each stands only as often as `keeps` says; on the islands, which have no map to go by, always and
+   * with its number negative.
    */
-  strew(about: THREE.Vector3, most: number): Float32Array {
+  strew(about: THREE.Vector3, reach: number, most: number, thickness: number, keeps: (x: number, y: number) => number): Float32Array {
     const found = new Float32Array(most * 4);
-    // As thick as uses them all up were it dry all round.
-    const densest = most / (0.67 * STREWN_KM ** 2);
+    const densest = thickness * (most / (0.67 * reach ** 2));
     let count = 0;
     let state = 7;
     const roll = (): number => (state = (state * 16_807) % 2_147_483_647) / 2_147_483_647;
     const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     for (const { geometry } of this.pieces) {
+      const mapped = geometry === this.mainland.geometry;
       const positions = geometry.getAttribute("position");
       const index = geometry.getIndex();
       if (index === null) continue;
       for (let corner = 0; corner < index.count; corner += 3) {
         a.fromBufferAttribute(positions, index.getX(corner));
         const away = Math.hypot(a.x - about.x, a.z - about.z);
-        if (away > STREWN_KM) continue;
+        if (away > reach) continue;
         b.fromBufferAttribute(positions, index.getX(corner + 1));
         c.fromBufferAttribute(positions, index.getX(corner + 2));
         const area = Math.abs((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)) / 2;
-        const thick = densest * (1 - away / STREWN_KM) ** 1.6;
-        for (let left = area * thick + roll(); left >= 1 && count < most; left--) {
+        const thick = densest * (1 - away / reach) ** 1.6;
+        for (let left = area * thick + roll(); left >= 1; left--) {
           const [u, v] = [Math.sqrt(roll()), roll()];
           const [wa, wb, wc] = [1 - u, u * (1 - v), u * v];
-          found.set([a.x * wa + b.x * wb + c.x * wc, a.y * wa + b.y * wb + c.y * wc, a.z * wa + b.z * wb + c.z * wc, roll()], count * 4);
+          const [x, z, own] = [a.x * wa + b.x * wb + c.x * wc, a.z * wa + b.z * wb + c.z * wc, roll()];
+          if (mapped && roll() >= keeps(x, -z)) continue;
+          // Once there are as many as there may be, a new one takes the place of any other, so that none is left out for coming late.
+          const place = count < most ? count : Math.floor(roll() * (count + 1));
           count++;
+          if (place < most) found.set([x, a.y * wa + b.y * wb + c.y * wc, z, mapped ? own : -own], place * 4);
         }
       }
     }
-    return found.slice(0, count * 4);
+    return found.slice(0, Math.min(count, most) * 4);
   }
 
   /** How high the ground is at a point, in the scene's units; nought at sea. */
@@ -298,7 +343,7 @@ export class Ground {
     const row = Math.round((point[1] + this.box.max.z) / COARSE_KM);
     if (column < 0 || row < 0 || column >= this.#columns || row >= this.#rows) {
       const island = this.#islands.find(({ has }) => has(point));
-      return island === undefined ? 0 : metresToScene(island.heights.at(point, 3, 0.3), TALLER.island);
+      return island === undefined ? 0 : metresToScene(island.heights.at(point, 3, 0.3), ISLAND_TALLER);
     }
     if (!this.#land.has(point)) return 0;
     const cell = row * this.#columns + column;
@@ -307,6 +352,39 @@ export class Ground {
     const height = metresToScene(this.#heights.at(point, 3, 0.3));
     this.#coarse[cell] = height;
     return height;
+  }
+
+  /** How high the very surface that is drawn is at a point of the mainland: `at` rounds to the nearest of its coarse grid. */
+  surfaceAt([x, y]: Point): number {
+    const { geometry } = this.mainland;
+    const positions = geometry.getAttribute("position");
+    const index = geometry.getIndex();
+    if (index === null) return 0;
+    const cellOf = (km: number): number => Math.floor(km / COARSE_KM);
+    if (this.#triangles.size === 0) {
+      for (let corner = 0; corner < index.count; corner += 3) {
+        const corners = [index.getX(corner), index.getX(corner + 1), index.getX(corner + 2)];
+        const [xs, zs] = [corners.map((each) => cellOf(positions.getX(each))), corners.map((each) => cellOf(positions.getZ(each)))];
+        for (let column = Math.min(...xs); column <= Math.max(...xs); column++) {
+          for (let row = Math.min(...zs); row <= Math.max(...zs); row++) {
+            const key = column * 4096 + row;
+            const filed = this.#triangles.get(key);
+            if (filed === undefined) this.#triangles.set(key, [corner]);
+            else filed.push(corner);
+          }
+        }
+      }
+    }
+    for (const corner of this.#triangles.get(cellOf(x) * 4096 + cellOf(-y)) ?? []) {
+      const [a, b, c] = [index.getX(corner), index.getX(corner + 1), index.getX(corner + 2)];
+      const [ax, az, bx, bz, cx, cz] = [positions.getX(a), positions.getZ(a), positions.getX(b), positions.getZ(b), positions.getX(c), positions.getZ(c)];
+      const whole = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      const first = ((bz - cz) * (x - cx) + (cx - bx) * (-y - cz)) / whole;
+      const second = ((cz - az) * (x - cx) + (ax - cx) * (-y - cz)) / whole;
+      if (first < 0 || second < 0 || first + second > 1) continue;
+      return positions.getY(a) * first + positions.getY(b) * second + positions.getY(c) * (1 - first - second);
+    }
+    return this.at([x, y]);
   }
 
   /** Whether a point is on dry land that is drawn. */
