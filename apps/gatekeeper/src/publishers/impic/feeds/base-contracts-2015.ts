@@ -18,6 +18,7 @@ export const FEED = defineFeed(UDATA_DEPLOYMENT, {
     distributionId: "f0611cf1-6fcb-4dd9-b86a-cef9ecf5d187",
     format: "zip",
     productSlug: "base-contracts-2015",
+    productTitle: "Public contracts of 2015",
   },
   policy: contractsPolicy(2_592_000),
   staleAfterSeconds: 7_776_000,

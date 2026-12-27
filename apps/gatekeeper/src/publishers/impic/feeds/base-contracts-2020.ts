@@ -18,6 +18,7 @@ export const FEED = defineFeed(UDATA_DEPLOYMENT, {
     distributionId: "9b726c0c-3bba-42cd-8b62-cf66222c4b12",
     format: "zip",
     productSlug: "base-contracts-2020",
+    productTitle: "Public contracts of 2020",
   },
   policy: contractsPolicy(2_592_000),
   staleAfterSeconds: 7_776_000,
