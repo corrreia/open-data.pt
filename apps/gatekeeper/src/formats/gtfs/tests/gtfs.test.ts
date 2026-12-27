@@ -97,6 +97,11 @@ describe("GTFS Gatekeeper", () => {
     });
   });
 
+  it("accepts an archive the size of Carris Metropolitana's, past 128 MiB", async () => {
+    const fetcher = vi.fn(async () => new Response(Uint8Array.of(1), { headers: { "Content-Length": "138883954" } }));
+    await expect(collectGtfsFeed({ url: SOURCE_URL }, undefined, ALLOWED_HOSTS, fetcher)).resolves.toMatchObject({ kind: "body" });
+  });
+
   it("reports provider errors with their status and Retry-After before touching a body", async () => {
     const fetcher = vi.fn(async () => new Response("unavailable", { status: 503, headers: { "Retry-After": "120" } }));
     const failure = await collectGtfsFeed({ url: SOURCE_URL }, undefined, ALLOWED_HOSTS, fetcher).catch((error: Error) => error);
