@@ -1,3 +1,4 @@
+import { say } from "../language.ts";
 import { ArrowUpIcon, CircleAlertIcon, RotateCwIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { COMPASS } from "../format.ts";
@@ -10,7 +11,9 @@ import { Button } from "./ui/button.tsx";
 function Pending(props: { what: string; className?: string }) {
   return (
     <div role="status">
-      <span className="sr-only">A ler {props.what}…</span>
+      <span className="sr-only">
+        {say("A ler", "Loading")} {props.what}…
+      </span>
       <div className={cn("animate-pulse rounded-2xl bg-white/10", props.className ?? "h-40")} />
     </div>
   );
@@ -22,11 +25,14 @@ export function Failed(props: { what: string; message: string; retry: () => void
       <p className="flex items-start gap-2 text-sm">
         <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-bad" />
         <span>
-          <b className="font-semibold">Não foi possível ler {props.what}.</b> <span className="text-muted-foreground">{props.message}.</span>
+          <b className="font-semibold">
+            {say("Não foi possível ler", "Could not load")} {props.what}.
+          </b>{" "}
+          <span className="text-muted-foreground">{props.message}.</span>
         </span>
       </p>
       <Button variant="glass" size="sm" onClick={props.retry}>
-        <RotateCwIcon /> Tentar de novo
+        <RotateCwIcon /> {say("Tentar de novo", "Try again")}
       </Button>
     </div>
   );
@@ -58,7 +64,7 @@ export function From(props: { point: string | null; className?: string }) {
     <ArrowUpIcon
       strokeWidth={2.5}
       role="img"
-      aria-label={`de ${from.name}`}
+      aria-label={`${say("de", "from")} ${from.name}`}
       className={cn("inline-block size-4 shrink-0", props.className)}
       style={{ rotate: `${from.degrees + 180}deg` }}
     />

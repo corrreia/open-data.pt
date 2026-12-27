@@ -1,219 +1,162 @@
-import { ChevronDownIcon, LocateFixedIcon, LoaderCircleIcon, SearchIcon, SparklesIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Depth, LEVELS } from "./components/Depth.tsx";
+import { ORIGINS, SITE, titleOf } from "../worker/language.ts";
+import { LANGUAGE, say } from "./language.ts";
+import { ChevronDownIcon, ChevronUpIcon, SearchIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Days } from "./components/Days.tsx";
+import { Details, TABS } from "./components/Details.tsx";
+import { Now } from "./components/Now.tsx";
 import { PlaceSearch } from "./components/PlaceSearch.tsx";
-import { type Pretence, Pretend } from "./components/Pretend.tsx";
+import type { Pretence } from "./components/Pretend.tsx";
+import { Tools } from "./components/Tools.tsx";
 import { Button } from "./components/ui/button.tsx";
-import { type Here, useHere } from "./here.ts";
-import { Land } from "./levels/Land.tsx";
-import { MapLevel } from "./levels/Map.tsx";
-import { Sea } from "./levels/Sea.tsx";
-import { Sky } from "./levels/Sky.tsx";
-import { Under } from "./levels/Under.tsx";
-import { cn } from "./lib/cn.ts";
+import { burningAt } from "./fires.ts";
+import { useHere } from "./here.ts";
 import { locate } from "./lib/locate.ts";
 import { go, usePath } from "./lib/router.tsx";
 import { load, save } from "./lib/store.ts";
-import { FIRST_PLACE, type Place, PLACES } from "./places.ts";
+import { LayerView } from "./map/LayerView.tsx";
+import { LAYERS } from "./map/layers.tsx";
+import { Places } from "./map/Places.tsx";
+import { FIRST_PLACE, nearest, type Place, PLACES } from "./places.ts";
+import { middayOf, weatherNow, weatherOn } from "./scene.ts";
 import { sunPosition, sunTimes } from "./sun.ts";
-import { setSound, thunder } from "./world/sound.ts";
+import { setAir, thunder } from "./world/sound.ts";
 import { Stage, useWorld } from "./world/Stage.tsx";
+import type { Weather } from "./world/world.ts";
+
+/** The map is the site: it fills the screen and is there to be moved, and the few things written over it are what one came to know. */
 
 const placeNamed = (slug: string | null | undefined): Place | undefined => PLACES.find((place) => place.slug === slug);
-/** How long the eye waits in orbit for the reader's answer before it comes down on Lisbon anyway. */
-const PATIENCE_MS = 6000;
-
-/** Follows the page down: the world is told how deep it is, and the light in the navigation slides along. */
-function useDepth(mapped: boolean, sections: React.RefObject<(HTMLElement | null)[]>, light: React.RefObject<HTMLSpanElement | null>): number {
-  const world = useWorld();
-  const [level, setLevel] = useState(0);
-  useEffect(() => {
-    const read = (): void => {
-      if (mapped) {
-        if (light.current !== null) {
-          delete light.current.dataset["live"];
-          light.current.style.transform = "translateX(0%)";
-        }
-        return;
-      }
-      const height = window.innerHeight;
-      const deep = sections.current.slice(1).reduce((sum, section) => {
-        const top = section?.getBoundingClientRect().top ?? height;
-        return sum + Math.max(0, Math.min(1, (height - top) / (height * 0.86)));
-      }, 0);
-      setLevel(deep);
-      world?.setLevel(deep);
-      if (light.current !== null) light.current.style.transform = `translateX(${(1 + deep) * 100}%)`;
-    };
-    read();
-    // Once the light has travelled from the map it keeps to the finger.
-    const timer = setTimeout(() => {
-      if (!mapped) light.current?.setAttribute("data-live", "");
-    }, 600);
-    window.addEventListener("scroll", read, { passive: true });
-    window.addEventListener("resize", read);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("scroll", read);
-      window.removeEventListener("resize", read);
-    };
-  }, [world, mapped, sections, light]);
-  return level;
-}
-
-function Descent(props: {
-  here: Here;
-  pretence: Pretence | undefined;
-  hint: string | undefined;
-  moment: Date | undefined;
-  onMoment: (moment: Date | undefined) => void;
-  onReal: () => void;
-  sections: React.RefObject<(HTMLElement | null)[]>;
-}) {
-  const { here, sections } = props;
-  return (
-    <main id="conteudo" tabIndex={-1} className="relative z-10 overflow-x-clip outline-none">
-      <div ref={(element) => void (sections.current[0] = element)}>
-        <Sky here={here} moment={props.moment} onMoment={props.onMoment} pretence={props.pretence} onReal={props.onReal} hint={props.hint} />
-      </div>
-      {/* Air between the sky and the land, to fall through. */}
-      <div aria-hidden="true" className="h-[30svh]" />
-      <section aria-label="Terra" ref={(element) => void (sections.current[1] = element)}>
-        <Land here={here} />
-      </section>
-      <section aria-label="Mar" ref={(element) => void (sections.current[2] = element)}>
-        <Sea here={here} />
-      </section>
-      <section aria-label="Subsolo" ref={(element) => void (sections.current[3] = element)}>
-        <Under />
-        <footer className="mx-auto grid max-w-6xl gap-2 px-5 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] text-sm text-white/75 sm:px-8 [&_a]:font-semibold [&_a]:text-white [&_a]:underline [&_a]:underline-offset-4">
-          <p className="max-w-[70ch]">
-            Dados do Instituto Português do Mar e da Atmosfera, lidos em <a href="https://open-data.pt/pt/">open-data.pt</a>. O céu desenhado é uma interpretação desses dados. Este
-            site não é do IPMA: para decisões que dependam do tempo, consulte <a href="https://www.ipma.pt/">ipma.pt</a>.
-          </p>
-          <p>
-            <a href="/credits/">Fontes e créditos</a>
-          </p>
-        </footer>
-      </section>
-    </main>
-  );
-}
+/** A tap farther from every municipality than this was at the sea. */
+const TAPPED_KM = 40;
+/** A fire this near is worth saying. */
+const SMELT_KM = 60;
+/** How long the first flight takes, from over the whole country down to the place. */
+const ARRIVAL_SECONDS = 4.5;
 
 function Site() {
   const path = usePath();
   const world = useWorld();
   const [first, second] = path.split("/").filter((part) => part !== "");
-  const mapped = first === "mapa";
+  const layer = first === "mapa" ? (LAYERS.find((each) => each.slug === second)?.slug ?? LAYERS[0]?.slug) : undefined;
   const linked = first === "local" ? placeNamed(second) : undefined;
-  const [kept, setKept] = useState(() => placeNamed(load("place")));
-  const place = linked ?? kept ?? FIRST_PLACE;
-  const here = useHere(place);
+  const tab = TABS.find((each) => each.value === first)?.value;
+  const [kept, setKept] = useState(() => linked ?? placeNamed(load("place")));
+  /** Where the reader is, or chose; none until either is known. */
+  const known = linked ?? kept;
+  const here = useHere(known ?? FIRST_PLACE);
+  const { place } = here;
 
   const [searching, setSearching] = useState(false);
-  const [playing, setPlaying] = useState(false);
+  const [reading, setReading] = useState(tab !== undefined);
   const [pretence, setPretence] = useState<Pretence>();
-  const [moment, setMoment] = useState<Date>();
-  const [sound, setLoud] = useState(false);
-  /** Whether the reader is still being asked where they are. */
-  const [asking, setAsking] = useState(false);
+  const [chosenDay, setChosenDay] = useState<string>();
+  const [locating, setLocating] = useState(false);
   const [hint, setHint] = useState<string>();
+  /** The place the map last flew to, so that it does not fly again to where it is. */
+  const flown = useRef<Place>(undefined);
+  /** How many times a place has been settled on, so that an answer can tell whether another came before it. */
+  const choices = useRef(0);
+  const drawn = useRef(world);
+  drawn.current = world;
 
-  const sections = useRef<(HTMLElement | null)[]>([]);
-  const light = useRef<HTMLSpanElement>(null);
-  const level = useDepth(mapped, sections, light);
-
-  const settle = useCallback((chosen: Place, located: boolean): void => {
-    save("place", chosen.slug);
-    save("located", located ? "yes" : undefined);
-    setKept(chosen);
-    setHint(undefined);
-    setMoment(undefined);
-    if (window.location.pathname.startsWith("/local/")) go(`/local/${chosen.slug}`);
-  }, []);
+  const settle = useCallback(
+    (chosen: Place, located: boolean): void => {
+      choices.current++;
+      save("place", chosen.slug);
+      save("located", located ? "yes" : undefined);
+      setKept(chosen);
+      setHint(undefined);
+      if (window.location.pathname.startsWith("/local/")) go(`/local/${chosen.slug}`);
+    },
+    [setKept],
+  );
+  const find = useCallback(
+    (asked: boolean): void => {
+      setLocating(true);
+      const before = choices.current;
+      locate()
+        .then(
+          (found) => {
+            // A place chosen by hand in the meantime is what the reader wants.
+            if (choices.current !== before) return;
+            // Whoever is asked for by a press is flown to again, wherever the map had been taken. An answer nobody pressed for moves no map that a hand has moved.
+            if (asked) flown.current = undefined;
+            else if (drawn.current?.held === true) flown.current = found;
+            settle(found, true);
+            if (asked && window.location.pathname.startsWith("/mapa")) go("/");
+          },
+          (error: Error) => {
+            if (asked) setHint(error.message);
+          },
+        )
+        .finally(() => setLocating(false));
+    },
+    [settle],
+  );
 
   // Asked at once, as the page opens: by whoever has never said where they are, and by whoever last said "here", who may have moved.
   const asked = useRef(false);
   useEffect(() => {
     if (asked.current) return;
     asked.current = true;
-    if (linked !== undefined || (kept !== undefined && load("located") === null)) return;
-    setAsking(true);
-    const timer = setTimeout(() => setAsking(false), PATIENCE_MS);
-    locate()
-      .then(
-        (found) => settle(found, true),
-        () => {
-          if (kept === undefined) setHint("Sem a sua localização, começamos por Lisboa. Toque no nome para escolher outro concelho.");
-        },
-      )
-      .finally(() => {
-        clearTimeout(timer);
-        setAsking(false);
-      });
-  }, [linked, kept, settle]);
+    if (linked === undefined && (kept === undefined || load("located") !== null)) find(false);
+  }, [linked, kept, find]);
 
-  const waiting = asking && kept === undefined;
+  // An address of its own opens the drawer, also when it is come back to.
+  useEffect(() => setReading(tab !== undefined), [tab]);
+
+  // The day to come that is shown, for as long as it is one.
+  const day = here.days.find((each) => each.forecastDate === chosenDay && each.forecastDate > here.today);
+  const weather = pretence?.weather ?? (day === undefined ? weatherNow(here) : weatherOn(day));
+  const written = JSON.stringify(weather);
   useEffect(() => {
-    if (!waiting && !mapped) world?.arrive();
-  }, [world, waiting, mapped]);
+    // SAFETY: the same weather, written out above so that an equal one is not set again.
+    const next = JSON.parse(written) as Partial<Weather>;
+    world?.setWeather(next);
+    setAir(next.rain ?? 0, next.wind ?? 10);
+  }, [world, written]);
+
+  // Sunshine at night would be a poor show: it is moved to the last good light of the day.
+  const dark = pretence?.sunny === true && sunPosition(here.now, place.longitude, place.latitude).elevation < 6;
+  const at = dark ? sunTimes(here.now, place.longitude, place.latitude).set.getTime() - 100 * 60_000 : (day === undefined ? here.now : middayOf(day.forecastDate)).getTime();
+  useEffect(() => world?.setTime(new Date(at)), [world, at]);
+
+  // Real fires have no place in made-up weather, nor in a day that has yet to come.
+  const real = pretence === undefined && day === undefined;
+  const fires = useMemo(() => (real ? burningAt(here.sightings, here.now.getTime()) : []), [here.sightings, here.now, real]);
+  useEffect(() => world?.setFires(fires), [world, fires]);
+  const fire = nearest(place, fires);
+
   useEffect(() => world?.setPlace(place), [world, place]);
-  const wasMapped = useRef(mapped);
+  const layered = layer !== undefined;
+  useEffect(() => world?.setLayered(layered), [world, layered]);
   useEffect(() => {
-    if (mapped || wasMapped.current) world?.setMapped(mapped);
-    wasMapped.current = mapped;
-  }, [world, mapped]);
+    if (world === undefined) return;
+    if (layered) {
+      flown.current = undefined;
+      return;
+    }
+    if (known === undefined || flown.current === known) return;
+    // The long flight down is for whoever is only watching: a place that was tapped is gone to at once.
+    const arriving = flown.current === undefined && !world.held;
+    flown.current = known;
+    world.goTo(known, arriving ? ARRIVAL_SECONDS : undefined);
+  }, [world, known, layered]);
+
   useEffect(() => {
     if (world === undefined) return;
     world.onStrike = thunder;
-  }, [world]);
+    world.onTap = (position) => {
+      if (position === undefined || window.location.pathname.startsWith("/mapa")) return;
+      const found = nearest({ longitude: position[0], latitude: position[1] }, PLACES);
+      if (found !== undefined && found.km < TAPPED_KM) settle(found.item, false);
+    };
+  }, [world, settle]);
 
   useEffect(() => {
-    document.title = mapped ? "Mapa · Tempo em Portugal" : `Tempo em ${place.name}`;
-  }, [mapped, place]);
-
-  const dive = useCallback((to: number, smooth: boolean): void => {
-    const section = sections.current[to];
-    if (section === null || section === undefined) return;
-    // The land starts under a stretch of air, which is where its level is reached.
-    const top = to === 0 ? 0 : section.getBoundingClientRect().top + window.scrollY - (to === 1 ? 20 : 0);
-    window.scrollTo({ top, behavior: smooth && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
-  }, []);
-
-  // An address says how deep to start. What fills the levels arrives later and pushes them down, so the page holds on to its level for a while.
-  const target = LEVELS.findIndex((each) => each.path === `/${first ?? ""}`);
-  const [holding, setHolding] = useState(target > 0);
-  useLayoutEffect(() => {
-    if (mapped || target <= 0 || !holding) return;
-    dive(target, false);
-    const watch = new ResizeObserver(() => dive(target, false));
-    for (const section of sections.current) if (section !== null) watch.observe(section);
-    const release = (): void => setHolding(false);
-    for (const touch of ["wheel", "touchstart", "keydown", "pointerdown"] as const) window.addEventListener(touch, release, { once: true, passive: true });
-    return () => {
-      watch.disconnect();
-      for (const touch of ["wheel", "touchstart", "keydown", "pointerdown"] as const) window.removeEventListener(touch, release);
-    };
-  }, [mapped, target, holding, dive]);
-
-  const descend = (to: number): void => {
-    setHolding(false);
-    if (mapped || first === "local") {
-      go(linked === undefined ? "/" : `/local/${place.slug}`);
-      requestAnimationFrame(() => dive(to, !mapped));
-    } else dive(to, true);
-  };
-
-  const pretend = (chosen: Pretence | undefined): void => {
-    setPretence(chosen);
-    if (chosen === undefined) return setMoment(undefined);
-    // Sunshine at night would be a poor show: it is moved to the last good light of the day.
-    if (chosen.sunny && sunPosition(here.now, place.longitude, place.latitude).elevation < 6) {
-      setMoment(new Date(sunTimes(here.now, place.longitude, place.latitude).set.getTime() - 100 * 60_000));
-    }
-    setPlaying(false);
-    dive(0, true);
-  };
+    document.title = layered ? `${say("Mapa", "Map")} · ${SITE[LANGUAGE].title}` : known === undefined ? SITE[LANGUAGE].title : titleOf(LANGUAGE, known.name);
+  }, [layered, known]);
 
   return (
     <>
@@ -221,81 +164,75 @@ function Site() {
         href="#conteudo"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-900"
       >
-        Saltar para o conteúdo
+        {say("Saltar para o conteúdo", "Skip to content")}
       </a>
-      <header className="fixed inset-x-0 top-0 z-30 grid gap-2 px-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-5">
-        <div className="flex items-center gap-2">
-          <Button className="mr-auto min-w-0 shrink pr-3 text-base" onClick={() => setSearching(true)}>
-            {asking ? <LoaderCircleIcon aria-label="À procura de onde está" className="animate-spin" /> : null}
-            <span className="truncate">{waiting ? "Onde está?" : place.name}</span>
-            <ChevronDownIcon />
-            <span className="sr-only">, mudar de concelho</span>
-          </Button>
-          <Button
-            size="icon"
-            aria-label="Usar a minha localização"
-            title="Usar a minha localização"
-            onClick={() => {
-              setAsking(true);
-              locate()
-                .then(
-                  (found) => settle(found, true),
-                  (error: Error) => setHint(error.message),
-                )
-                .finally(() => setAsking(false));
-            }}
-          >
-            <LocateFixedIcon />
-          </Button>
-          <Button size="icon" className="max-sm:hidden" aria-label="Procurar um concelho" title="Procurar um concelho" onClick={() => setSearching(true)}>
-            <SearchIcon />
-          </Button>
-          <Button
-            size="icon"
-            aria-pressed={sound}
-            aria-label={sound ? "Desligar o som" : "Ligar o som"}
-            title={sound ? "Desligar o som" : "Ligar o som"}
-            onClick={() => {
-              setSound(!sound);
-              setLoud(!sound);
-            }}
-          >
-            {sound ? <Volume2Icon /> : <VolumeXIcon />}
-          </Button>
-          {mapped ? null : (
-            <Button
-              size="icon"
-              aria-expanded={playing}
-              aria-label="Brincar com o tempo"
-              title="Brincar com o tempo"
-              className={cn(playing && "bg-white text-slate-900 hover:bg-white")}
-              onClick={() => setPlaying(!playing)}
-            >
-              <SparklesIcon />
-            </Button>
-          )}
-        </div>
-        {playing && !mapped ? (
-          <div className="animate-in justify-self-end duration-200 fade-in-0 slide-in-from-top-2 max-sm:w-full">
-            <Pretend chosen={pretence} onChoose={pretend} />
-          </div>
-        ) : null}
-      </header>
-
-      {mapped ? (
-        <MapLevel layer={second} place={place} />
+      {layered ? (
+        <LayerView layer={layer} place={place} />
       ) : (
-        <Descent here={here} pretence={pretence} hint={hint} moment={moment} onMoment={setMoment} onReal={() => pretend(undefined)} sections={sections} />
+        <main id="conteudo" tabIndex={-1} className="outline-none">
+          <Places here={here} chosen={known} day={day?.forecastDate} pretending={pretence !== undefined} onChoose={(chosen) => settle(chosen, false)} />
+          {/* A breath of shade behind the words, for when what is behind them is snow or a cloud in the sun. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed top-0 left-0 z-10 h-[26rem] w-[34rem] max-w-full bg-[radial-gradient(ellipse_at_0%_0%,rgb(8_24_48/0.5),rgb(8_24_48/0.22)_45%,transparent_72%)]"
+          />
+          <div className="pointer-events-none fixed inset-x-0 top-0 z-20 grid justify-items-start gap-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pr-17 pl-3 sm:pl-5">
+            <Button className="pointer-events-auto max-w-full text-base" onClick={() => setSearching(true)}>
+              {known === undefined ? <SearchIcon /> : null}
+              <span className="truncate">{known?.name ?? say("Escolher um sítio", "Choose a place")}</span>
+              {known === undefined ? null : <ChevronDownIcon />}
+              <span className="sr-only">{say(", mudar de concelho", ", change municipality")}</span>
+            </Button>
+            {known === undefined ? (
+              <p data-over-map className="max-w-[18ch] pl-1.5 text-2xl leading-tight font-bold text-shadow-sky">
+                {locating ? say("À procura de onde está…", "Finding where you are…") : say("Toque num sítio para ver o tempo lá.", "Tap a place to see its weather.")}
+              </p>
+            ) : (
+              <Now here={here} day={day} pretence={pretence} fire={fire !== undefined && fire.km < SMELT_KM ? fire : undefined} onReal={() => setPretence(undefined)} />
+            )}
+            <p role="status" className="max-w-[34ch] pl-1.5 text-sm font-semibold text-shadow-sky empty:hidden">
+              {hint}
+            </p>
+          </div>
+          {known === undefined ? null : (
+            <div className="pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mx-auto grid max-w-xl justify-items-center gap-2 px-3">
+              <Button size="sm" className="pointer-events-auto pr-3" aria-expanded={reading} onClick={() => setReading(true)}>
+                {say("Mais", "More")}
+                <span className="sr-only">{say(" sobre o tempo, o mar e os sismos", " about the weather, the sea and earthquakes")}</span>
+                <ChevronUpIcon />
+              </Button>
+              {pretence === undefined ? <Days days={here.days} today={here.today} chosen={day?.forecastDate} onChoose={setChosenDay} /> : null}
+            </div>
+          )}
+          <Details
+            here={here}
+            first={tab}
+            open={reading}
+            onOpenChange={(open) => {
+              setReading(open);
+              if (!open && tab !== undefined) go("/");
+            }}
+          />
+        </main>
       )}
-      <Depth mapped={mapped} level={level} light={light} onLevel={descend} />
+      <Tools
+        layer={layer}
+        locating={locating}
+        elsewhere={`${ORIGINS[LANGUAGE === "en" ? "pt" : "en"]}${path === "/" && known !== undefined ? `/local/${known.slug}` : path}`}
+        onLocate={() => find(true)}
+        pretence={pretence}
+        onPretend={(chosen) => {
+          setPretence(chosen);
+          setChosenDay(undefined);
+        }}
+      />
 
       <PlaceSearch
         open={searching}
         onOpenChange={setSearching}
         onChoose={(chosen, located) => {
+          flown.current = undefined;
           settle(chosen, located);
-          if (mapped) go("/");
-          window.scrollTo({ top: 0 });
         }}
       />
     </>
@@ -303,9 +240,8 @@ function Site() {
 }
 
 export function App() {
-  const mapped = usePath().startsWith("/mapa");
   return (
-    <Stage mapped={mapped}>
+    <Stage>
       <Site />
     </Stage>
   );

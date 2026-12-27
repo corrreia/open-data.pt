@@ -1,3 +1,4 @@
+import { say } from "./language.ts";
 import type { ReactNode } from "react";
 
 /**
@@ -39,6 +40,41 @@ const TYPES = new Map<string, Weather>([
 ]);
 
 export const weatherOf = (id: string): Weather => TYPES.get(id) ?? "cloudy";
+
+/** IPMA's own English names for its kinds of weather. */
+const ENGLISH = new Map([
+  ["1", "Clear sky"],
+  ["2", "Partly cloudy"],
+  ["3", "Sunny intervals"],
+  ["4", "Cloudy"],
+  ["5", "Cloudy, high cloud"],
+  ["6", "Showers"],
+  ["7", "Light showers"],
+  ["8", "Heavy showers"],
+  ["9", "Rain"],
+  ["10", "Light rain"],
+  ["11", "Heavy rain"],
+  ["12", "Intermittent rain"],
+  ["13", "Intermittent light rain"],
+  ["14", "Intermittent heavy rain"],
+  ["15", "Drizzle"],
+  ["16", "Mist"],
+  ["17", "Fog"],
+  ["18", "Snow"],
+  ["19", "Thunderstorms"],
+  ["20", "Showers and thunderstorms"],
+  ["21", "Hail"],
+  ["22", "Frost"],
+  ["23", "Rain and thunderstorms"],
+  ["24", "Convective clouds"],
+  ["25", "Partly cloudy"],
+  ["26", "Fog"],
+  ["27", "Cloudy"],
+  ["28", "Snow showers"],
+  ["29", "Rain and snow"],
+  ["30", "Rain and snow"],
+]);
+export const nameOf = (day: { weatherTypeId: string; weatherType: string }): string => say(day.weatherType, ENGLISH.get(day.weatherTypeId) ?? day.weatherType);
 
 const RAYS = "M16 3.2v2.6M16 26.2v2.6M3.2 16h2.6M26.2 16h2.6M7 7l1.8 1.8M23.2 23.2L25 25M7 25l1.8-1.8M23.2 8.8L25 7";
 const SUN = (

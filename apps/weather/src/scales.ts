@@ -1,3 +1,5 @@
+import { say } from "./language.ts";
+
 /** Colour scales: a value to a colour, between named steps. */
 
 export type Scale = readonly (readonly [value: number, colour: number])[];
@@ -87,20 +89,31 @@ export function uvColour(index: number): number {
 export const uvInk = (index: number): string => (index < 8 ? INK.dark : INK.light);
 
 export function uvName(index: number): string {
-  return index < 3 ? "baixo" : index < 6 ? "moderado" : index < 8 ? "elevado" : index < 11 ? "muito elevado" : "extremo";
+  return index < 3
+    ? say("baixo", "low")
+    : index < 6
+      ? say("moderado", "moderate")
+      : index < 8
+        ? say("elevado", "high")
+        : index < 11
+          ? say("muito elevado", "very high")
+          : say("extremo", "extreme");
 }
 
 /** IPMA's five classes of rural fire danger, 1 to 5, in the colours its own map uses. */
 export const FIRE_COLOURS = [0x9a9a9a, 0x5aa84a, 0xf2e23a, 0xf07f13, 0xc8281f, 0x7a1414];
+
+/** What IPMA calls each class, in the page's language. */
+export const fireName = (level: number, label: string): string => say(label, ["Low", "Moderate", "High", "Very high", "Extreme"][level - 1] ?? label);
 
 /** The ink that reads on a filled colour: dark on the light ones, white on the dark. */
 export const INK = { dark: "#14212a", light: "#ffffff" };
 
 /** IPMA's warning levels above green, mildest first, each with the ink that reads on it. */
 export const WARNING_LEVELS = new Map([
-  ["yellow", { colour: 0xf2c200, name: "Amarelo", ink: INK.dark }],
-  ["orange", { colour: 0xf07f13, name: "Laranja", ink: INK.dark }],
-  ["red", { colour: 0xc8281f, name: "Vermelho", ink: INK.light }],
+  ["yellow", { colour: 0xf2c200, name: say("Amarelo", "Yellow"), ink: INK.dark }],
+  ["orange", { colour: 0xf07f13, name: say("Laranja", "Orange"), ink: INK.dark }],
+  ["red", { colour: 0xc8281f, name: say("Vermelho", "Red"), ink: INK.light }],
 ]);
 
 /** Round numbers that span two values, three to six of them: what an axis is marked with. */

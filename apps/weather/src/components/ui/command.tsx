@@ -2,6 +2,7 @@ import { Command as Cmdk } from "cmdk";
 import { SearchIcon } from "lucide-react";
 import { Dialog } from "radix-ui";
 import type { ComponentProps, ReactNode } from "react";
+import { say } from "../../language.ts";
 import { cn } from "../../lib/cn.ts";
 
 /** A search that fills a phone's screen, so the keyboard does not cover its answers. */
@@ -32,7 +33,7 @@ export function CommandInput(props: ComponentProps<typeof Cmdk.Input> & { onCanc
       {/* 16px text: anything smaller and iOS zooms the page in when it is touched. */}
       <Cmdk.Input className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-white/70" {...input} />
       <button type="button" onClick={onCancel} className="h-11 cursor-pointer px-1 text-sm font-medium text-white/70 hover:text-white">
-        Fechar
+        {say("Fechar", "Close")}
       </button>
     </div>
   );

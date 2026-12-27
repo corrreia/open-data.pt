@@ -14,6 +14,10 @@ export interface MapMark {
   value: string;
   /** What is drawn at the place. */
   node: ReactNode;
+  /** Whether it stands on the place by its foot, and does not lie over it by its middle. */
+  stands?: boolean;
+  /** From how many kilometres off it is worth showing; from any, when it does not say. */
+  within?: number;
   /** What else there is to say about it, once it is chosen. */
   more?: () => ReactNode;
 }

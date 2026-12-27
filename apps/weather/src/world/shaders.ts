@@ -3,6 +3,9 @@
  * the sun, lightning and city lights are brighter than white, and the lens makes them glow.
  */
 
+import { TALLER } from "../terrain/geometry.ts";
+import { LAND_LEVEL, ROAD_KM } from "../terrain/tiles.ts";
+
 const NOISE = /* glsl */ `
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
@@ -38,13 +41,13 @@ vec3 air(vec3 dir) {
 
 /** What distance does: everything ends in the colour of the horizon behind it. */
 const HAZE = /* glsl */ `
-uniform float uHaze, uUnder;
+uniform float uHaze;
 vec3 haze(vec3 colour, vec3 from, vec3 at) {
   vec3 way = at - from;
   float far = length(way);
   vec3 dir = way / max(far, .001);
   float thick = 1. - exp(-pow(far * uHaze, 1.35));
-  return mix(colour, air(normalize(vec3(dir.x, max(dir.y, .012), dir.z))), thick * (1. - uUnder));
+  return mix(colour, air(normalize(vec3(dir.x, max(dir.y, .012), dir.z))), thick);
 }
 `;
 
@@ -60,7 +63,6 @@ uniform mat4 uUnproject;
 uniform vec3 uEye;
 uniform float uStarTurn;
 ${NOISE}${SKY}
-uniform float uUnder;
 vec3 stars(vec3 dir) {
   // The sky turns about the pole, fifteen degrees an hour.
   float c = cos(uStarTurn), s = sin(uStarTurn);
@@ -120,8 +122,7 @@ void main() {
     colour = mix(colour, light * 1.1 + uSunColour * .08, veil * fade * (1. - uCover) * .8);
     colour = mix(colour, heavy + vec3(.6, .65, .95) * uFlash * (1. - shade) * .8, lid * fade * smoothstep(.3, .75, uCover));
   }
-  vec3 deep = mix(vec3(.012, .02, .035), vec3(.03, .055, .085), smoothstep(-.5, .6, dir.y));
-  gl_FragColor = vec4(mix(colour, deep, uUnder), 1.);
+  gl_FragColor = vec4(colour, 1.);
 }
 `;
 
@@ -141,74 +142,159 @@ void main() {
 }
 `;
 
+/** Reading the pictures of the ground: how a spot is found in them, and in the part of the masks' picture that is asked for. */
+const PHOTOGRAPH = /* glsl */ `
+uniform sampler2D uWhole, uWholeMasks;
+uniform vec4 uWholeAt;
+vec2 spotOf(vec2 at, vec4 frame) { return vec2(at.x - frame.x, frame.y + at.y) / frame.zw; }
+/** The masks lie three to a row, and the last is four: each is read a little inside its edges, so that the next does not run in. */
+vec2 third(vec2 spot, float which) { return vec2((clamp(spot.x, .006, .994) + which) / 3., spot.y); }
+vec2 sixth(vec2 spot, vec2 which) { return (clamp(spot, .01, .99) + which) / vec2(6., 2.); }
+`;
+
 export const LAND_FRAGMENT = /* glsl */ `
 precision highp float;
 varying vec3 vAt, vNormal, vPaint;
 uniform vec3 uEye;
-uniform float uPainted, uMap, uDry, uWet, uSnow, uForeign, uSnowLine;
-${NOISE}${SKY}${HAZE}${LAND_LIGHT}
-void main() {
-  vec3 way = vAt - uEye;
-  float far = length(way);
-  float metres = vAt.y / 7. * 1000.;
-  vec2 at = vAt.xz;
-  float near = exp(-far * .022) * (1. - uMap);
-  // The baked relief is a point a kilometre: closer than that the ground is roughened here.
-  float broad = fbm(at * .33), fine = fbm(at * 1.7 + 3.), grain = fbm(at * 6.);
-  // Detail finer than a pixel is only noise: it settles to its average before it gets there.
-  float pixel = length(fwidth(at));
-  broad = mix(broad, .47, smoothstep(.5, 2.4, pixel) * .8);
-  fine = mix(fine, .47, smoothstep(.25, 1.1, pixel)); grain = mix(grain, .47, smoothstep(.06, .3, pixel));
-  float clear_ = 1. - smoothstep(.25, 1.1, pixel);
-  vec2 slope = clear_ * vec2(fbm(at * 1.7 + vec2(.35, 0.) + 3.) - fine, fbm(at * 1.7 + vec2(0., .35) + 3.) - fine);
-  vec2 slope2 = vec2(fbm(at * 6. + vec2(.4, 0.)) - grain, fbm(at * 6. + vec2(0., .4)) - grain);
-  float rough = smoothstep(20., 600., metres) * .8 + .25;
-  vec3 normal = normalize(vNormal);
-  normal = normalize(normal - vec3(slope.x, 0., slope.y) * 2.2 * rough * (.3 + .7 * exp(-far * .012)) - vec3(slope2.x, 0., slope2.y) * 1.6 * near);
-
-  // The country's own colours: Atlantic green to the north and west, straw and cork oak to the south, heather and granite on the heights.
+uniform float uPainted, uMap, uRise, uDry, uWet, uSnow, uForeign, uSnowLine, uPhotographed, uTileIn, uLit;
+uniform sampler2D uTile, uTileMasks;
+uniform vec4 uTileAt;
+${NOISE}${SKY}${HAZE}${LAND_LIGHT}${PHOTOGRAPH}
+/** What is known of a spot: its colour, and then what stands on it. */
+struct Spot { vec3 colour; float cover, road, woods, relief, busy; };
+Spot look(sampler2D photo, sampler2D masks, vec2 spot) {
+  Spot found;
+  found.colour = texture2D(photo, spot).rgb;
+  found.cover = texture2D(masks, third(spot, 0.)).r;
+  found.road = texture2D(masks, third(spot, 1.)).r;
+  found.woods = texture2D(masks, sixth(spot, vec2(4., 0.))).r;
+  found.relief = texture2D(masks, sixth(spot, vec2(5., 0.))).r;
+  found.busy = texture2D(masks, sixth(spot, vec2(4., 1.))).r;
+  return found;
+}
+Spot blend(Spot a, Spot b, float share) {
+  return Spot(mix(a.colour, b.colour, share), mix(a.cover, b.cover, share), mix(a.road, b.road, share), mix(a.woods, b.woods, share), mix(a.relief, b.relief, share), mix(a.busy, b.busy, share));
+}
+/** The country's colours where there is no photograph: Atlantic green to the north and west, straw and cork oak to the south, heather and granite on the heights. */
+vec3 imagined(vec2 at, float metres, vec3 normal, float broad, float fine, float grain, float pixel) {
   float moist = clamp(.52 - at.y * .0026 - at.x * .0018 + (broad - .5) * .7, 0., 1.);
   vec3 grass = mix(mix(vec3(.46, .47, .25), vec3(.24, .37, .2), moist), mix(vec3(.72, .59, .33), vec3(.36, .42, .22), moist), uDry);
   vec3 wood = mix(vec3(.2, .27, .15), vec3(.09, .19, .12), moist);
   vec3 ground = mix(grass, wood, smoothstep(.42, .62, fine * .6 + broad * .45));
-  // Fields, in the low country.
-  vec2 field = floor(at * 1.15 + broad * 2.);
-  float tilled = hash(field) * (1. - smoothstep(.15, .6, pixel));
-  ground = mix(ground, mix(vec3(.55, .47, .28), vec3(.36, .46, .22), hash(field + 5.)), step(.62, tilled) * .5 * (1. - smoothstep(150., 420., metres)));
+  float tilled = hash(floor(at * 1.15 + broad * 2.)) * (1. - smoothstep(.15, .6, pixel));
+  ground = mix(ground, mix(vec3(.55, .47, .28), vec3(.36, .46, .22), hash(floor(at * 1.15 + broad * 2.) + 5.)), step(.62, tilled) * .5 * (1. - smoothstep(150., 420., metres)));
   ground = mix(ground, mix(vec3(.38, .33, .29), vec3(.47, .44, .4), grain), smoothstep(650., 1500., metres + (fine - .5) * 700.) * .85);
   ground = mix(ground, vec3(.44, .42, .39), smoothstep(.93, .72, normal.y) * .6);
   ground = mix(ground, vec3(.74, .68, .52), smoothstep(14., 2., metres) * .4);
-  ground *= .8 + grain * .42;
-  float white = max(uSnow * smoothstep(.35, .6, normal.y + grain * .3), smoothstep(uSnowLine, uSnowLine + 350., metres + (fine - .5) * 500.));
+  return ground * (.8 + grain * .42);
+}
+void main() {
+  vec3 way = vAt - uEye;
+  float far = length(way);
+  float metres = vAt.y / ${TALLER.toFixed(1)} * 1000.;
+  vec2 at = vAt.xz;
+  vec3 normal = normalize(vNormal);
+  // Detail finer than a pixel is only noise: it settles to its average before it gets there.
+  float pixel = length(fwidth(at)) * .7;
+  float fine = fbm(at * 1.7 + 3.), grain = fbm(at * 7.);
+  fine = mix(fine, .47, smoothstep(.25, 1.1, pixel)); grain = mix(grain, .47, smoothstep(.05, .22, pixel));
+  vec3 ground, night = vec3(0.);
+  float water = 0.;
+  if (uPhotographed > .5) {
+    Spot spot = look(uWhole, uWholeMasks, spotOf(at, uWholeAt));
+    if (uTileIn > 0.) spot = blend(spot, look(uTile, uTileMasks, spotOf(at, uTileAt)), uTileIn);
+    // A satellite's picture is dark and flat beside what the eye sees of the same land.
+    ground = max(spot.colour, 0.) * 1.3;
+    // What is built is white in it, and would burn out in the sun.
+    ground = ground / (1. + max(dot(ground, vec3(.33)) - .35, 0.) * .9);
+    ground = mix(vec3(dot(ground, vec3(.3, .55, .15))), ground, 1.18) * vec3(1.04, 1., .93);
+    water = smoothstep(.75, .3, spot.cover / LAND_LEVEL);
+    // Where an estuary is within the country's outline, the sea is let through.
+    if (metres < 14. && spot.cover / LAND_LEVEL < .5) discard;
+    float built = clamp((spot.cover - LAND_LEVEL) / (1. - LAND_LEVEL), 0., 1.);
+    // Closer than the picture is sharp: tufts, stones and gardens.
+    ground *= mix(1., .74 + grain * .56, .8 * (1. - water));
+    // Fine slopes, from how the relief map shades them.
+    float lean = (spot.relief - .5) * 2. * (1. - smoothstep(.3, 1.4, pixel));
+    normal = normalize(normal + vec3(-1., 0., -1.) * lean * .75);
+    ground *= 1. + lean * .3;
+    // The roads: how far a spot is from the nearest one's edge, and which carry the traffic.
+    float edge = ROAD_OUT - spot.road * (ROAD_IN + ROAD_OUT);
+    float busyEdge = ROAD_OUT - spot.busy * (ROAD_IN + ROAD_OUT);
+    float main_ = 1. - smoothstep(.02, .1, busyEdge);
+    float soft = max(pixel * .75, .008);
+    float road = (1. - smoothstep(-soft, soft, edge)) * mix(clamp(.05 / pixel, 0., .85), clamp(.16 / pixel, 0., 1.), main_);
+    vec3 tar = mix(vec3(.66, .62, .55), vec3(.5, .5, .52), main_);
+    tar = mix(tar, vec3(.95, .93, .86), main_ * smoothstep(.012, .0, abs(edge + .05) - .002) * (1. - smoothstep(.01, .03, pixel)));
+    ground = mix(ground, tar, road * (1. - uMap * .5));
+    // At night every spot that is built on has its lamps: one by one from near, and their glow together from far.
+    if (uLit > .01) {
+      vec3 warm = vec3(0.);
+      float size = max(.0085, pixel * .8);
+      // Two sowings of them, one turned on the other, so that they do not stand in rows.
+      for (int layer = 0; layer < 2; layer++) {
+        vec2 turned = layer == 0 ? at * 9. : mat2(.8, .6, -.6, .8) * at * 11. + 3.7;
+        vec2 cell = floor(turned);
+        float away = length(fract(turned) - .5 - (hash2(cell) - .5) * .86) / (layer == 0 ? 9. : 11.);
+        float own = hash(cell + 17.);
+        float lamp = step(own, built * .8 - .03) * exp(-away * away / (size * size)) * (.3 + 2.4 * pow(hash(cell + 31.), 3.));
+        warm += mix(vec3(1.5, .82, .32), vec3(1.3, 1.16, .92), step(.76, hash(cell + 5.))) * lamp;
+      }
+      // From far off they run together, brighter where a town is thick and with streets between them still.
+      float glow = built * (.1 + .5 * built * built) * (.45 + 1.1 * hash(floor(at * 4.)) * smoothstep(.5, .1, pixel) + .5 * smoothstep(.1, .5, pixel));
+      night = mix(warm * 1.7, vec3(1.45, .84, .36) * glow * mix(.85, 3.4, smoothstep(.12, .7, pixel)), smoothstep(.02, .085, pixel));
+      night += vec3(1.5, .8, .3) * built * built * .05;
+      // Lit roads through the towns, and a thread of light along the motorways.
+      night += vec3(1.6, .95, .42) * road * (built * .34 + main_ * .1);
+    }
+  } else {
+    float broad = mix(fbm(at * .33), .47, smoothstep(.5, 2.4, pixel) * .8);
+    float clear_ = 1. - smoothstep(.25, 1.1, pixel);
+    vec2 slope = clear_ * vec2(fbm(at * 1.7 + vec2(.35, 0.) + 3.) - fine, fbm(at * 1.7 + vec2(0., .35) + 3.) - fine);
+    float rough = smoothstep(20., 600., metres) * .8 + .25;
+    normal = normalize(normal - vec3(slope.x, 0., slope.y) * 2.2 * rough * (.3 + .7 * exp(-far * .012)));
+    ground = imagined(at, metres, normal, broad, fine, grain, pixel);
+    ground = mix(ground, vec3(dot(ground, vec3(.33))) * vec3(.62, .68, .72), uForeign * uMap);
+  }
+  float white = max(uSnow * smoothstep(.35, .6, normal.y + grain * .3), smoothstep(uSnowLine, uSnowLine + 350., metres + (fine - .5) * 500.)) * (1. - water);
   ground = mix(ground, vec3(.9, .94, 1.), white * .92);
   ground *= 1. - uWet * .28;
-  ground = mix(ground, vec3(dot(ground, vec3(.33))) * vec3(.62, .68, .72), uForeign * uMap);
 
   ground = mix(ground, vPaint, uPainted * (1. - uForeign));
   float shadow = cloudShadow(at) * (1. - uMap);
   float sun = max(dot(normal, uCastSide), 0.);
   float wrap = max(dot(normal, uCastSide) * .5 + .5, 0.);
   vec3 lit = ground * (uAmbient * (.55 + .45 * normal.y) + uSunColour * (sun * 1.05 + wrap * .12) * (1. - shadow * .72) * (1. - uCover * .72));
-  // Wet ground takes some of the sky.
   vec3 back = reflect(normalize(way), normal);
+  if (water > .01) {
+    // Rivers and reservoirs are still, and hold the sky.
+    vec2 stir = vec2(noise(at * 9. + uTime * .35), noise(at * 9. - uTime * .3 + 5.)) - .5;
+    vec3 calm = normalize(vec3(stir.x * .07, 1., stir.y * .07));
+    vec3 mirror = reflect(normalize(way), calm);
+    float share = .05 + .95 * pow(1. - max(dot(calm, -normalize(way)), 0.), 4.);
+    vec3 surface = mix(vec3(.02, .1, .14) * (uAmbient + uSunColour * .3), air(normalize(vec3(mirror.x, abs(mirror.y) + .02, mirror.z))), share);
+    surface += uSunColour * pow(max(dot(calm, normalize(uCastSide - normalize(way))), 0.), 260.) * 1.6 * (1. - uCover * .93);
+    lit = mix(lit, surface, water * (1. - uMap));
+    ground = mix(ground, vec3(.16, .3, .38), water * uMap * (1. - uPainted));
+  }
+  // Wet ground takes some of the sky.
   lit += air(normalize(vec3(back.x, abs(back.y), back.z))) * uWet * .16 * pow(1. - max(dot(normal, -normalize(way)), 0.), 3.);
+  lit += night * uLit * (1. - white * .4);
   // On the map the relief is modelled softly, whatever the hour, so a colour keeps its meaning.
   vec3 plate = ground * (.5 + .62 * max(dot(normal, normalize(vec3(-.55, .75, -.4))), 0.));
   plate *= 1. - uForeign * .55;
   lit = mix(lit, mix(plate, vec3(.085, .125, .15), uForeign * .85), uMap);
+  // Spain is only there to be stood in front of: from high up it sinks into the sea's own dark, away from the frontier.
+  lit = mix(lit, lit * .55 + (uZenith * .3 + vec3(.02, .05, .08)) * .3, uForeign * (1. - uRise) * (1. - uMap));
+  lit = mix(lit, uZenith * .32 + vec3(.01, .04, .07), uForeign * (1. - uRise) * (1. - uMap) * smoothstep(40., 330., max(at.x - 110., -at.y - 240.)));
   lit = haze(lit, uEye, vAt);
 
-  // From underneath, the land is its own contour lines, glowing.
-  float line = metres / 125.;
-  float width = fwidth(line);
-  float contour = 1. - smoothstep(.0, 1.6, abs(fract(line - .5) - .5) / max(width, .0001));
-  contour *= 1. - smoothstep(.35, .9, width);
-  float rim = pow(1. - abs(dot(normalize(vNormal), normalize(way))), 2.);
-  vec3 xray = mix(vec3(.05, .16, .2), vec3(.2, .95, .85), contour * .85 + rim * .12) * mix(.3, 1.25, contour) * exp(-far * .0011);
-  xray *= 1. - uForeign * .8;
-  gl_FragColor = vec4(mix(lit, xray, uUnder), 1.);
+  gl_FragColor = vec4(lit, 1.);
 }
-`;
+`
+  .replaceAll("LAND_LEVEL", LAND_LEVEL.toFixed(3))
+  .replaceAll("ROAD_IN", ROAD_KM.inside.toFixed(3))
+  .replaceAll("ROAD_OUT", ROAD_KM.outside.toFixed(3));
 
 export const SEA_VERTEX = /* glsl */ `
 varying vec3 vAt, vNormal;
@@ -383,32 +469,37 @@ void main() {
 }
 `;
 
-/** The woods: each splat a crown, or a clump of them, that stands only where the ground's own colour says there is a wood. */
+/** The woods: each splat a crown, or a clump of them, stood where the map of the land's cover has a wood, or on the islands where the ground is drawn as one. */
 export const WOOD_VERTEX = /* glsl */ `
-attribute vec4 aTree; // where it stands, and a number of its own
+attribute vec4 aTree; // where it stands, and a number of its own, negative where no map says there is a wood
 varying vec2 vAt;
 varying vec3 vLight, vShade, vBody, vFoot, vAir;
 varying float vSeed, vThick;
 uniform float uMap, uRise, uDry, uWet, uSnow, uSnowLine;
 uniform vec3 uEye;
-${NOISE}${SKY}${HAZE}${LAND_LIGHT}
+${NOISE}${SKY}${HAZE}${LAND_LIGHT}${PHOTOGRAPH}
 void main() {
   vec2 at = aTree.xz;
+  float own = abs(aTree.w);
+  bool mapped = aTree.w > 0.;
   float broad = fbm(at * .33), fine = fbm(at * 1.7 + 3.);
-  float metres = aTree.y / 7. * 1000.;
-  float wooded = smoothstep(.45, .56, fine * .6 + broad * .45) * (1. - smoothstep(900., 1300., metres)) * smoothstep(6., 30., metres);
+  float metres = aTree.y / ${TALLER.toFixed(1)} * 1000.;
+  float wooded = mapped ? 1. : smoothstep(.45, .56, fine * .6 + broad * .45) * (1. - smoothstep(900., 1300., metres)) * smoothstep(6., 30., metres);
   float far = distance(aTree.xyz, uEye);
-  float size = mix(.13, .3, fract(aTree.w * 7.31)) * step(aTree.w * .98 + .01, wooded) * uRise * (1. - uMap) * (1. - uUnder) * (1. - smoothstep(48., 86., far));
+  // Far off a crown is thinner than a pixel, and the photograph has the wood already.
+  float size = mix(.055, .125, fract(own * 7.31)) * step(own * .98 + .01, wooded) * uRise * (1. - uMap) * (1. - smoothstep(38., 62., far + own * 14.));
   vec3 centre = aTree.xyz + vec3(0., size * .55, 0.);
   vec4 view = viewMatrix * vec4(centre, 1.);
   // Pines stand taller than they are wide, cork oaks the other way round.
   float moist = clamp(.52 - at.y * .0026 - at.x * .0018 + (broad - .5) * .7, 0., 1.);
-  float tall = mix(.8, 1.35, moist * fract(aTree.w * 3.7));
+  float tall = mix(.8, 1.35, moist * fract(own * 3.7));
   view.xy += position.xy * size * vec2(1.1, tall);
   gl_Position = size < .01 ? vec4(2., 2., 2., 1.) : projectionMatrix * view;
-  vAt = position.xy; vSeed = aTree.w;
+  vAt = position.xy; vSeed = own;
   vShade = mat3(viewMatrix) * uCastSide;
-  vec3 body = mix(vec3(.29, .35, .17), vec3(.14, .28, .14), moist) * (.8 + .6 * fract(aTree.w * 13.7));
+  vec3 body = mix(vec3(.29, .35, .17), vec3(.14, .28, .14), moist) * (.8 + .6 * fract(own * 13.7));
+  // On the mainland each takes the colour the wood has in the photograph.
+  if (mapped) body = mix(body * .8, min(textureLod(uWhole, spotOf(at, uWholeAt), 0.).rgb, vec3(.2, .27, .17)) * (1. + .6 * fract(own * 13.7)), .65);
   body = mix(body, vec3(.86, .9, .97), max(uSnow * .75, smoothstep(uSnowLine, uSnowLine + 350., metres) * .7));
   float open = (1. - cloudShadow(at) * .72) * (1. - uCover * .72);
   vBody = body * (1. - uWet * .25);
@@ -438,6 +529,68 @@ void main() {
 }
 `;
 
+/** Houses: a box under a pitched roof, or under a flat one in the middle of a city, many times larger than life so that they can be seen. */
+export const HOUSE_VERTEX = /* glsl */ `
+attribute vec3 aFace;  // which way the side faces
+attribute vec4 aHouse; // where it stands, and a number of its own
+attribute float aDense; // how much of what is round it is built on
+varying vec3 vColour;
+varying vec3 vAir;
+varying float vThick;
+varying vec2 vWall;
+varying float vWindow, vOwn;
+uniform float uRise, uMap, uWet, uSnow, uSnowLine;
+uniform vec3 uEye;
+${NOISE}${SKY}${HAZE}${LAND_LIGHT}
+void main() {
+  float own = aHouse.w, far = distance(aHouse.xyz, uEye);
+  float city = step(.93, aDense) * step(.4, fract(own * 17.3));
+  float shown = uRise * (1. - uMap) * (1. - smoothstep(26., 44., far + own * 9.));
+  vec3 size = mix(vec3(.034, .03, .026) * (.8 + .6 * fract(own * 7.7)), vec3(.045, .06 + .09 * fract(own * 5.1), .04), city) * shown;
+  vec3 at = position;
+  // The ridge comes down to the eaves where the roof is flat.
+  at.y = mix(at.y, min(at.y, 1.), city);
+  at *= size;
+  float turn = own * 6.2832, c = cos(turn), s = sin(turn);
+  mat2 round = mat2(c, s, -s, c);
+  at.xz = round * at.xz;
+  vec3 face = normalize(mix(aFace, vec3(0., 1., 0.), city * step(.2, aFace.y)));
+  face.xz = round * face.xz;
+  vec3 stand = aHouse.xyz + at;
+  gl_Position = shown < .02 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(stand, 1.);
+  bool roof = aFace.y > .2;
+  vec3 wall = mix(vec3(.93, .9, .84), mix(vec3(.9, .78, .58), vec3(.86, .66, .56), fract(own * 41.)), step(.72, fract(own * 23.)));
+  vec3 tiles = mix(vec3(.72, .36, .22), vec3(.58, .29, .19), fract(own * 31.));
+  vec3 body = roof ? mix(tiles, vec3(.62, .6, .58), city) : wall;
+  float metres = aHouse.y / ${TALLER.toFixed(1)} * 1000.;
+  if (roof) body = mix(body, vec3(.92, .95, 1.), max(uSnow, smoothstep(uSnowLine, uSnowLine + 350., metres)) * .9);
+  body *= 1. - uWet * .2;
+  float open = (1. - cloudShadow(aHouse.xz) * .72) * (1. - uCover * .72);
+  vColour = body * (uAmbient * (.6 + .4 * face.y) + uSunColour * open * (max(dot(face, uCastSide), 0.) * 1.05 + .1)) * (roof ? 1. : .75 + .25 * position.y);
+  vWall = roof ? vec2(-1.) : vec2(abs(aFace.x) > .5 ? position.z : position.x, position.y);
+  vWindow = roof ? 0. : 1.; vOwn = own;
+  vAir = haze(vec3(0.), uEye, stand);
+  vThick = haze(vec3(1.), uEye, stand).g - vAir.g;
+}
+`;
+export const HOUSE_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec3 vColour, vAir;
+varying float vThick, vWindow, vOwn;
+varying vec2 vWall;
+uniform float uLit;
+void main() {
+  vec3 colour = vColour;
+  // Two windows to a wall, and a light on in some.
+  vec2 pane = abs(fract(vec2(vWall.x + 1., vWall.y * 1.4)) - vec2(.5, .55));
+  float glass = vWindow * (1. - step(.2, pane.x)) * (1. - step(.24, pane.y));
+  colour = mix(colour, colour * .35, glass);
+  colour += glass * uLit * step(.4, fract(vOwn * 57. + floor(vWall.x + 1.) * .37)) * vec3(1.9, 1.15, .5);
+  colour += vWindow * uLit * vec3(.32, .19, .08);
+  gl_FragColor = vec4(colour * vThick + vAir, 1.);
+}
+`;
+
 export const POINT_VERTEX = /* glsl */ `
 attribute vec4 aLight; // colour, and size
 varying vec3 vColour;
@@ -459,6 +612,29 @@ varying vec3 vColour;
 void main() {
   float r = length(gl_PointCoord - .5) * 2.;
   gl_FragColor = vec4(vColour * (exp(-r * r * 5.) + .15 * max(1. - r, 0.)), 1.);
+}
+`;
+
+/** Cars on the busiest roads at night, each running along its own stretch: white lights one way and red the other. */
+export const CAR_VERTEX = /* glsl */ `
+attribute vec3 aFrom, aTo;
+attribute vec2 aCar; // where along it starts, and how fast it goes; backwards it shows its other lights
+varying vec3 vColour;
+uniform float uPixels, uLit, uTime;
+uniform vec3 uEye;
+void main() {
+  float along = fract(aCar.x + uTime * aCar.y);
+  vec3 at = mix(aFrom, aTo, along) + vec3(0., .02, 0.);
+  // Each way keeps to its own side.
+  vec2 way = normalize(aTo.xz - aFrom.xz) * sign(aCar.y);
+  at.xz += vec2(-way.y, way.x) * .022;
+  vec4 view = viewMatrix * vec4(at, 1.);
+  float far = max(-view.z, 1.), size = .05 * uPixels / far;
+  gl_Position = projectionMatrix * view;
+  gl_PointSize = clamp(size, 1.6, 9.);
+  // A car coming towards the eye shows white, and one going away red.
+  float coming = dot(way, normalize(uEye.xz - at.xz));
+  vColour = mix(vec3(1.7, .16, .08), vec3(1.8, 1.65, 1.35), smoothstep(-.25, .25, coming)) * uLit * min(1., size / 1.2) * (1. - smoothstep(40., 60., far));
 }
 `;
 
@@ -514,63 +690,16 @@ uniform float uBolt;
 void main() { gl_FragColor = vec4(vec3(3.2, 3.3, 4.4) * uBolt * vPower, uBolt * vPower); }
 `;
 
-/** An earthquake where it happened, under the ground: a core, and rings that leave it. */
-export const QUAKE_VERTEX = /* glsl */ `
-attribute vec4 aQuake; // place, magnitude
-attribute vec2 aWhen;  // how recent, nought to one; a seed
-varying vec2 vAt;
-varying float vRecent, vSeed, vFar;
-uniform float uGrow;
-void main() {
-  vec4 view = viewMatrix * vec4(aQuake.xyz, 1.);
-  float size = (1.1 + pow(max(aQuake.w, .2), 1.7) * 1.35) * uGrow;
-  view.xy += position.xy * size;
-  gl_Position = projectionMatrix * view;
-  vAt = position.xy; vRecent = aWhen.x; vSeed = aWhen.y; vFar = -view.z;
-}
-`;
-export const QUAKE_FRAGMENT = /* glsl */ `
-precision highp float;
-varying vec2 vAt;
-varying float vRecent, vSeed, vFar;
-uniform float uTime, uUnder;
-void main() {
-  float r = length(vAt);
-  if (r > 1.) discard;
-  float pulse = fract(uTime * (.16 + vRecent * .22) + vSeed);
-  float ring = smoothstep(.05, .0, abs(r - pulse)) * (1. - pulse);
-  float core = exp(-r * r * 26.) * 1.9 + exp(-r * r * 5.) * .3;
-  vec3 colour = mix(vec3(.95, .2, .12), vec3(1.5, .75, .25), vRecent);
-  gl_FragColor = vec4(colour * (core + ring * (.35 + vRecent * .9)) * uUnder * (1. - r * r) * smoothstep(900., 200., vFar), 1.);
-}
-`;
-
 /** Lays the cloud over the opaque world, and fine rain over both, at full size: what the glass then looks through. */
 export const JOIN_FRAGMENT = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D uWorld, uClouds, uNear, uFigure;
-uniform vec4 uFigureBox; // where the number stands on the screen, as shares of it
-uniform float uFigureShown;
-uniform vec3 uFigureTint;
+uniform sampler2D uWorld, uClouds, uNear;
 void main() {
   vec3 colour = texture2D(uWorld, vUv).rgb;
-  vec4 back = texture2D(uClouds, vUv), front = texture2D(uNear, vUv), figure = vec4(0.);
-  vec2 at = (vUv - uFigureBox.xy) / uFigureBox.zw;
-  if (uFigureShown > .001 && at.x > 0. && at.x < 1. && at.y > 0. && at.y < 1.) {
-    vec2 ink = texture2D(uFigure, at).rg * uFigureShown;
-    figure.a = ink.r;
-    // The whiter the cloud behind, the more shade the letters need to stand off it.
-    colour *= 1. - ink.g * mix(.28, .56, smoothstep(.4, .85, dot(colour, vec3(.33))));
-    // The underside takes the colour of the air it stands in.
-    figure.rgb = mix(uFigureTint * 1.02 + colour * .12, uFigureTint * 1.3, smoothstep(.1, .8, at.y)) * figure.a;
-  }
+  vec4 back = texture2D(uClouds, vUv), front = texture2D(uNear, vUv);
   colour = colour * (1. - back.a) + back.rgb;
-  vec3 before = colour;
-  colour = colour * (1. - figure.a) + figure.rgb;
   colour = colour * (1. - front.a) + front.rgb;
-  // Cloud passes before the number but never quite hides it: it still has to be read.
-  colour = mix(colour, figure.rgb / max(figure.a, .001), figure.a * front.a * .62);
   gl_FragColor = vec4(min(colour, 24.), 1.);
 }
 `;
@@ -626,7 +755,7 @@ precision highp float;
 varying vec2 vUv;
 uniform sampler2D uScene, uDrops, uMist;
 uniform vec2 uGlass, uSunAt;
-uniform float uTime, uGlare, uRain, uFrost, uHeat, uFlash, uReading, uDim, uUnder, uGrain;
+uniform float uTime, uGlare, uRain, uFrost, uHeat, uFlash, uGrain;
 uniform vec3 uSunColour, uAmbient;
 ${NOISE}
 vec3 seen(vec2 at, float blur) { return textureLod(uScene, clamp(at, .002, .998), blur).rgb; }
@@ -679,14 +808,14 @@ void main() {
   vec2 at = vUv;
   if (uHeat > .01) at += vec2(noise(vec2(px.x * .02, px.y * .035 - uTime * 2.2)) - .5, noise(vec2(px.x * .03 + 9., px.y * .03 - uTime * 1.8)) - .5) * .006 * uHeat * smoothstep(.62, .2, vUv.y);
 
-  float blur = max(uReading * 1.5, mist * 2.1 * (1. - bead) + frost * 4.);
+  float blur = mist * 2.1 * (1. - bead) + frost * 4.;
   vec3 colour = blur > .3 ? soft(at + needle, blur) : seen(at + needle, blur);
   // A bead or a drop is a lens: it holds the whole view, small and upside down.
   float lens = max(drop, bead);
   if (lens > .01) {
     vec2 n = drop > .01 ? lean * 1.5 : -bend * .55;
     vec2 through = vUv + n * vec2(.3, .3 * uGlass.x / uGlass.y) * (drop > .01 ? 1.3 : .7);
-    vec3 inside = seen(through, 1. + uReading) * 1.12 + uAmbient * .05;
+    vec3 inside = seen(through, 1.) * 1.12 + uAmbient * .05;
     vec2 normal = drop > .01 ? -lean * 2.6 : bend;
     float steep = clamp(length(normal), 0., 1.);
     inside *= 1. - steep * steep * steep * .42;
@@ -700,7 +829,7 @@ void main() {
 
   // What is brighter than the screen spills over it.
   vec3 spill = max(soft(at, 3.) - .92, 0.) * .3 + max(soft(at, 4.6) - .85, 0.) * .42 + max(soft(at, 6.) - .75, 0.) * .5;
-  colour += spill * (1. - uReading * .5);
+  colour += spill;
 
   if (uGlare > .003) {
     // How much of the sun gets to the lens is read off the picture itself: cloud and hills in the way count by being there.
@@ -723,11 +852,10 @@ void main() {
     // Nobody's phone is clean.
     float smear = fbm(px / shorter * vec2(3., 11.) + 5.) * fbm(px / shorter * 21.);
     veil += uSunColour * smoothstep(.2, .55, smear) * exp(-d * 1.5) * .3;
-    colour += veil * beam * (1. - uReading * .6);
+    colour += veil * beam;
   }
 
   colour += vec3(.6, .66, .9) * uFlash * .12;
-  colour = mix(colour, colour * uDim, uReading);
   // Shoulder: what is past white goes to white softly, keeping its hue a while.
   colour = mix(colour, 1. - exp(-(colour - .72) * 1.9) * .28 + vec3(0.), step(.72, colour));
   vec2 off = vUv - .5;
@@ -746,6 +874,6 @@ export const LINE_FRAGMENT = /* glsl */ `
 precision highp float;
 varying vec3 vAt;
 uniform vec4 uInk;
-uniform float uMap, uUnder;
-void main() { gl_FragColor = vec4(uInk.rgb, uInk.a * max(uMap, uUnder * .5)); }
+uniform float uMap;
+void main() { gl_FragColor = vec4(uInk.rgb, uInk.a * uMap); }
 `;

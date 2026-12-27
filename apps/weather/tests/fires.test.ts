@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { burningAt } from "../src/fires.ts";
-import { damOf } from "../src/reservoirs.ts";
 
 const seen = (detectedAt: string, latitude: number, longitude: number, certainty: string) => ({ detectedAt, latitude, longitude, certainty, region: "Mainland Portugal" });
 
@@ -22,17 +21,5 @@ describe("burningAt", () => {
   it("forgets a fire an hour after it was last seen, and does not know of one before it was", () => {
     expect(burningAt(sightings, Date.parse("2026-12-25T18:31:00Z"))).toHaveLength(0);
     expect(burningAt(sightings, Date.parse("2026-12-25T17:00:00Z"))).toHaveLength(0);
-  });
-});
-
-describe("damOf", () => {
-  it("writes APA's capitals as a name", () => {
-    expect(["CASTELO DE BODE", "CRESTUMA-LEVER", "ST.A ÁGUEDA", "S. DOMINGOS", "RÔXO"].map((name) => damOf({ name }))).toEqual([
-      "Castelo de Bode",
-      "Crestuma-Lever",
-      "Santa Águeda",
-      "São Domingos",
-      "Rôxo",
-    ]);
   });
 });

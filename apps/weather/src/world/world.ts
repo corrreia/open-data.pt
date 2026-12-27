@@ -2,22 +2,26 @@ import * as THREE from "three";
 import type { Area } from "../areas.ts";
 import { MapControls, type View } from "../map/controls.ts";
 import { moonPosition } from "../moon.ts";
-import { REGIONS, type Region, regionOf } from "../regions.ts";
+import { REGIONS, type Region } from "../regions.ts";
 import { sunPosition } from "../sun.ts";
 import type { Terrain, Water } from "../terrain/format.ts";
-import { type Point, project } from "../terrain/geometry.ts";
+import { densify, type Point, type Position, project, unproject } from "../terrain/geometry.ts";
 import { Clouds } from "./clouds.ts";
 import { Drops, MOST_DROPS } from "./drops.ts";
 import { Ground } from "./ground.ts";
 import { mixLight, newLight } from "./light.ts";
+import { type Photograph, WHOLE_AT } from "./photograph.ts";
 import {
   BOLT_FRAGMENT,
   BOLT_VERTEX,
+  CAR_VERTEX,
   DROP_FRAGMENT,
   DROP_VERTEX,
   FALL_FRAGMENT,
   FALL_VERTEX,
   GLASS_FRAGMENT,
+  HOUSE_FRAGMENT,
+  HOUSE_VERTEX,
   JOIN_FRAGMENT,
   LAND_FRAGMENT,
   LAND_VERTEX,
@@ -26,8 +30,6 @@ import {
   MIST_FRAGMENT,
   POINT_FRAGMENT,
   POINT_VERTEX,
-  QUAKE_FRAGMENT,
-  QUAKE_VERTEX,
   SCREEN_VERTEX,
   SEA_FRAGMENT,
   SEA_VERTEX,
@@ -38,11 +40,10 @@ import {
 } from "./shaders.ts";
 
 /**
- * The world the whole site stands in. One picture fills the screen: the country's own relief under
- * a sky that has the hour's sun, moon and colours and the weather's clouds, seen through a pane of
- * glass that gets wet, mists over and freezes. The page tells it where, when and in what weather;
- * scrolling the page brings the eye down from the sky to the land, the shore and under the ground,
- * and the map is the same world seen from orbit.
+ * The world the whole site is. One picture fills the screen: the country's own ground under a sky
+ * that has the hour's sun, moon and colours and the weather's clouds, seen through a pane of glass
+ * that gets wet, mists over and freezes. The page tells it when and in what weather; the hand
+ * moves about it as about any map, from orbit down to among the trees.
  */
 
 THREE.ColorManagement.enabled = false;
@@ -62,15 +63,6 @@ export interface Weather {
   temperature: number;
 }
 
-interface Shore {
-  longitude: number;
-  latitude: number;
-  /** Metres from trough to crest. */
-  waves: number;
-  /** Degrees clockwise from north that the waves come from. */
-  from: number;
-}
-
 export interface Fire {
   longitude: number;
   latitude: number;
@@ -78,18 +70,10 @@ export interface Fire {
   sure: boolean;
 }
 
-interface Quake {
-  longitude: number;
-  latitude: number;
-  depth: number;
-  magnitude: number;
-  /** Nought for a month ago, one for now. */
-  recent: number;
-}
-
 interface WorldOptions {
   terrain: Terrain;
-  /** Every town, to light at night. */
+  photograph: Photograph;
+  /** The islands' towns, to light at night: the photograph says where the mainland's are. */
   towns: readonly { longitude: number; latitude: number }[];
   /** For someone who asked for less motion: the world is drawn still. */
   still: boolean;
@@ -97,17 +81,16 @@ interface WorldOptions {
 
 /** The most pixels the world is drawn in, however many the screen has: the glass over it is always sharp. */
 const BUDGET = 950_000;
-/** Kilometres below the ground are drawn twice as deep, or the crust would be a line. */
-const DEPTH = 1.6;
 const { clamp, lerp, smoothstep, degToRad } = THREE.MathUtils;
+/** How a place is looked at when it is gone to: from low enough for hills to stand up and clouds to be overhead. */
+const CLOSE = { distance: 31, tilt: degToRad(72) };
+/** Farther than this the whole country is being looked at, and going to a place comes down to it. */
+const LOW_KM = 130;
+/** How far from the middle of the view trees and houses are stood. */
+const [WOODS_KM, HOUSES_KM] = [46, 28];
+/** How far cars are seen, how many kilometres of road there are to each, and the most there are. */
+const CARS = { reach: 44, apart: 0.5, most: 5000 };
 
-interface Pose {
-  at: THREE.Vector3;
-  to: THREE.Vector3;
-  fov: number;
-}
-
-const ease = (share: number): number => share * share * share * (share * (share * 6 - 15) + 10);
 const towards = (now: number, goal: number, elapsed: number, seconds: number): number => now + (goal - now) * (1 - Math.exp(-elapsed / seconds));
 
 export class World {
@@ -116,8 +99,7 @@ export class World {
   readonly #still: boolean;
   readonly #ground: Ground;
   readonly #scene = new THREE.Scene();
-  readonly #camera = new THREE.PerspectiveCamera(55, 1, 0.05, 4000);
-  readonly #mapCamera = new THREE.PerspectiveCamera(30, 1, 1, 9000);
+  readonly #camera = new THREE.PerspectiveCamera(46, 1, 0.05, 5200);
   readonly #controls: MapControls;
   readonly #clouds: Clouds;
   readonly #drops = new Drops();
@@ -153,10 +135,18 @@ export class World {
     uFlashAt: { value: new THREE.Vector3() },
     uWind: { value: new THREE.Vector2() },
     uHaze: { value: 0.006 },
-    uUnder: { value: 0 },
     uMap: { value: 0 },
     uPainted: { value: 0 },
     uForeign: { value: 0 },
+    /** The photograph of the ground, for the land that has one. */
+    uWhole: { value: new THREE.Texture() },
+    uWholeMasks: { value: new THREE.Texture() },
+    uWholeAt: { value: WHOLE_AT },
+    uPhotographed: { value: 0 },
+    uTile: { value: new THREE.Texture() },
+    uTileMasks: { value: new THREE.Texture() },
+    uTileAt: { value: new THREE.Vector4(0, 0, 1, 1) },
+    uTileIn: { value: 0 },
     uDry: { value: 0 },
     uWet: { value: 0 },
     uSnow: { value: 0 },
@@ -171,16 +161,11 @@ export class World {
     uPixels: { value: 1 },
     uLit: { value: 0 },
     uBolt: { value: 0 },
-    uGrow: { value: 1 },
     uGlass: { value: new THREE.Vector2(1, 1) },
     uGather: { value: new THREE.Vector2() },
     uWorld: { value: new THREE.Texture() },
     uClouds: { value: new THREE.Texture() },
     uNear: { value: new THREE.Texture() },
-    uFigure: { value: new THREE.Texture() },
-    uFigureBox: { value: new THREE.Vector4(0, 0, 1, 1) },
-    uFigureShown: { value: 0 },
-    uFigureTint: { value: new THREE.Color(1, 1, 1) },
     uScene: { value: new THREE.Texture() },
     uDrops: { value: new THREE.Texture() },
     uMist: { value: new THREE.Texture() },
@@ -188,8 +173,6 @@ export class World {
     uGlare: { value: 0 },
     uFrost: { value: 0 },
     uHeat: { value: 0 },
-    uReading: { value: 0 },
-    uDim: { value: 0.5 },
     uGrain: { value: 0.022 },
   };
 
@@ -205,11 +188,17 @@ export class World {
   readonly #seaMesh: THREE.Mesh;
   readonly #falling: THREE.Mesh;
   readonly #bolt: THREE.Mesh;
-  readonly #quakes: THREE.Mesh;
   readonly #lines: THREE.Object3D[] = [];
   readonly #lights: THREE.Points;
+  readonly #towns: WorldOptions["towns"];
   readonly #woods: THREE.Mesh<THREE.InstancedBufferGeometry>;
+  readonly #cars: THREE.Points;
+  /** Where the busiest roads run. */
+  #traffic: readonly (readonly Point[])[] = [];
+  readonly #houses: THREE.Mesh<THREE.InstancedBufferGeometry>;
+  readonly #photograph: Photograph;
   readonly #mostTrees: number;
+  readonly #mostHouses: number;
   readonly #dropBuffer: THREE.InstancedBufferAttribute;
   readonly #dropGeometry: THREE.InstancedBufferGeometry;
   readonly #wipeBuffer: THREE.InstancedBufferAttribute;
@@ -222,25 +211,16 @@ export class World {
   /** The instant drawn, which runs after the instant asked for. */
   #drawnAt = Date.now();
   #place = { longitude: -9.14, latitude: 38.72 };
-  readonly #focus = new THREE.Vector3();
-  readonly #focusGoal = new THREE.Vector3();
-  #shore: Shore = { longitude: -9.4, latitude: 38.7, waves: 1, from: 300 };
-  readonly #beach = new THREE.Vector3();
-  #seaward = 270;
-  /** What the eye looks up at from under the ground: the middle of the place's part of the country. */
-  readonly #under = new THREE.Vector3();
-  #heading = 200;
-  #level = 0;
-  /** How far up to the map's height the eye is: nought in the world, one in orbit. */
-  #orbit = 1;
-  #orbitGoal = 1;
-  #orbitSeconds = 3.2;
-  #mapped = false;
+  /** Where the woods were last planted about. */
+  readonly #planted = new THREE.Vector3(Infinity, 0, 0);
+  /** Whether a layer is laid over the land. */
+  #layered = false;
+  /** How far above the clouds the eye is: nought among them, one where none is drawn. */
+  #high = 1;
   #region: Region = "Continente";
-  #cover = { top: 0, bottom: 0 };
+  #cover = { top: 120, bottom: 24 };
   #framed = true;
   #painted: ((point: Point, into: THREE.Color) => void) | undefined;
-  #figure: HTMLElement | undefined;
   #nextBolt = 2;
   #strike = 9;
   #scale = 1;
@@ -249,13 +229,14 @@ export class World {
   #frames = 0;
   #last = 0;
   #pointer: [x: number, y: number] | undefined;
-  #sway: [x: number, y: number] = [0, 0];
   /** Until when the world is drawn at full pace. */
   #awake = 0;
   #skipped = false;
   readonly #lastView = new THREE.Matrix4();
   /** Called when lightning strikes, with how far off it is in kilometres. */
   onStrike: ((km: number) => void) | undefined;
+  /** Called when the map is tapped, with where. */
+  onTap: ((position: Position | undefined) => void) | undefined;
 
   constructor(canvas: HTMLCanvasElement, options: WorldOptions) {
     this.#canvas = canvas;
@@ -277,20 +258,44 @@ export class World {
       vertexColors: true,
       side: THREE.DoubleSide,
     });
-    this.#scene.add(new THREE.Mesh(this.#ground.mainland.geometry, this.#land), new THREE.Mesh(this.#ground.abroad, abroad));
+    this.#photograph = options.photograph;
+    this.#shared.uWhole.value = this.#photograph.whole;
+    this.#shared.uWholeMasks.value = this.#photograph.wholeMasks;
+    this.#photograph.onArrive = () => {
+      this.#planted.setX(Infinity);
+      this.wake();
+    };
+    for (const { column, row, geometry } of this.#ground.squares) {
+      const square = { ...uniforms, ...this.#photograph.square(column, row), uPhotographed: { value: 1 } };
+      this.#scene.add(
+        new THREE.Mesh(
+          geometry,
+          new THREE.ShaderMaterial({ vertexShader: LAND_VERTEX, fragmentShader: LAND_FRAGMENT, uniforms: square, vertexColors: true, side: THREE.DoubleSide }),
+        ),
+      );
+    }
+    this.#scene.add(new THREE.Mesh(this.#ground.abroad, abroad));
     this.#addLines(this.#ground.borders, new THREE.Vector4(1, 1, 1, 0.3));
 
     this.#seaMesh = this.#makeSea(uniforms);
     this.#falling = this.#makeFall(uniforms, modest ? 1100 : 1900);
     this.#bolt = new THREE.Mesh(new THREE.BufferGeometry(), additive(BOLT_VERTEX, BOLT_FRAGMENT, uniforms));
     this.#bolt.frustumCulled = false;
-    this.#lights = this.#makeLights(options.towns, uniforms);
-    this.#quakes = new THREE.Mesh(quads(["aQuake", 4], ["aWhen", 2], 0), additive(QUAKE_VERTEX, QUAKE_FRAGMENT, uniforms));
-    this.#quakes.frustumCulled = false;
-    this.#mostTrees = modest ? 9000 : 16_000;
+    this.#towns = options.towns;
+    this.#lights = new THREE.Points(new THREE.BufferGeometry(), additive(POINT_VERTEX, POINT_FRAGMENT, uniforms));
+    this.#lights.frustumCulled = false;
+    this.#mostTrees = modest ? 14_000 : 30_000;
+    this.#mostHouses = modest ? 3500 : 8000;
+    this.#houses = new THREE.Mesh(
+      new THREE.InstancedBufferGeometry(),
+      new THREE.ShaderMaterial({ vertexShader: HOUSE_VERTEX, fragmentShader: HOUSE_FRAGMENT, uniforms, side: THREE.DoubleSide }),
+    );
+    this.#houses.frustumCulled = false;
+    this.#cars = new THREE.Points(new THREE.BufferGeometry(), additive(CAR_VERTEX, POINT_FRAGMENT, uniforms));
+    this.#cars.frustumCulled = false;
     this.#woods = new THREE.Mesh(new THREE.InstancedBufferGeometry(), new THREE.ShaderMaterial({ vertexShader: WOOD_VERTEX, fragmentShader: WOOD_FRAGMENT, uniforms }));
     this.#woods.frustumCulled = false;
-    this.#scene.add(this.#seaMesh, this.#lights, this.#quakes, this.#woods);
+    this.#scene.add(this.#seaMesh, this.#lights, this.#woods, this.#houses, this.#cars);
     this.#scene.matrixWorldAutoUpdate = false;
     this.#scene.updateMatrixWorld();
 
@@ -358,7 +363,9 @@ export class World {
     this.#dropBuffer = instanced(this.#dropGeometry, "aDrop");
     this.#wipeBuffer = instanced(this.#wipeGeometry, "aDrop");
 
-    this.#controls = new MapControls(this.#mapCamera, canvas, { x: 0, z: 0, distance: 1300, bearing: 0, tilt: 0 });
+    this.#controls = new MapControls(this.#camera, canvas, { x: 0, z: 0, distance: 1150, bearing: 0, tilt: 0 });
+    this.#controls.heightAt = (x, z) => this.#ground.at([x, -z]);
+    this.#controls.onTap = (x, y) => this.onTap?.(this.#placeUnder(x, y));
     for (const touch of ["pointerdown", "wheel"] as const)
       canvas.addEventListener(
         touch,
@@ -368,7 +375,6 @@ export class World {
         },
         { passive: true },
       );
-    this.setPlace(this.#place, true);
     new ResizeObserver(() => this.#resize()).observe(canvas);
     this.#resize();
     this.#frame(true);
@@ -426,17 +432,15 @@ export class World {
   }
 
   /** Each town as a scatter of lamps, thicker towards its middle. Where they fall is made up; the towns are not. */
-  #makeLights(towns: WorldOptions["towns"], uniforms: Record<string, THREE.IUniform>): THREE.Points {
+  #lightTowns(): void {
     const positions: number[] = [];
     const lamps: number[] = [];
-    towns.forEach((town, order) => {
+    this.#towns.forEach((town, order) => {
       const [x, y] = project([town.longitude, town.latitude]);
-      const big =
-        0.6 + Math.max(0, 2.4 - Math.hypot(town.longitude + 9.14, town.latitude - 38.75) * 5) + Math.max(0, 1.7 - Math.hypot(town.longitude + 8.61, town.latitude - 41.16) * 5);
-      const count = Math.round(16 + big * 26);
+      const count = 40;
       for (let index = 0; index < count; index++) {
         const angle = Math.random() * Math.PI * 2;
-        const out = (Math.random() + Math.random() ** 3 * 2.4) * (0.9 + big * 1.5);
+        const out = (Math.random() + Math.random() ** 3 * 2.4) * 1.8;
         const at: Point = [x + Math.cos(angle) * out, y + Math.sin(angle) * out];
         if (!this.#ground.dry(at)) continue;
         positions.push(at[0], this.#ground.at(at) + 0.12, -at[1]);
@@ -448,9 +452,8 @@ export class World {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute("aLight", new THREE.Float32BufferAttribute(lamps, 4));
-    const points = new THREE.Points(geometry, additive(POINT_VERTEX, POINT_FRAGMENT, uniforms));
-    points.frustumCulled = false;
-    return points;
+    this.#lights.geometry.dispose();
+    this.#lights.geometry = geometry;
   }
 
   addIslands(areas: readonly Area[]): void {
@@ -464,10 +467,9 @@ export class World {
       const box = new THREE.Box3().setFromObject(mesh);
       this.#boxes.set(region, box);
     }
+    this.#lightTowns();
     this.paint(this.#painted);
-    // Someone on an island was put down on the sea before the island was there.
-    this.setPlace(this.#place, true);
-    this.setShore(this.#shore);
+    this.#planted.setX(Infinity);
   }
 
   addWater(water: Water): void {
@@ -475,20 +477,112 @@ export class World {
     this.#addLines(this.#ground.rivers(water), new THREE.Vector4(0.35, 0.68, 0.95, 0.42));
   }
 
-  /** Stands the world at a place. The first time at once, and after that by flying there. */
-  setPlace(place: { longitude: number; latitude: number }, atOnce = false): void {
-    this.wake();
-    this.#place = place;
-    const point = project([place.longitude, place.latitude]);
-    this.#focusGoal.set(point[0], this.#ground.at(point), -point[1]);
-    if (atOnce) this.#focus.copy(this.#focusGoal);
-    this.#boxes.get(regionOf(place.longitude))?.getCenter(this.#under).lerp(this.#focusGoal, 0.25);
-    this.#plant();
+  addTraffic(lines: readonly (readonly Point[])[]): void {
+    this.#traffic = lines;
+    this.#planted.setX(Infinity);
   }
 
-  /** Stands the woods round the place that was gone to. */
+  /** Puts cars on the busy roads near what is being looked at. */
+  #drive(): void {
+    const { x, z } = this.#planted;
+    const [from, to, cars]: [number[], number[], number[]] = [[], [], []];
+    for (const line of this.#traffic) {
+      if (!line.some((point) => Math.hypot(point[0] - x, -point[1] - z) < CARS.reach * 1.6)) continue;
+      const stretch = densify(line, 0.7, false);
+      for (let index = 0; index < stretch.length - 1; index++) {
+        const [a, b] = [stretch[index], stretch[index + 1]];
+        if (a === undefined || b === undefined || Math.hypot(a[0] - x, -a[1] - z) > CARS.reach) continue;
+        const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (long < 0.02 || cars.length / 2 > CARS.most) continue;
+        const [low, high] = [this.#ground.surfaceAt(a), this.#ground.surfaceAt(b)];
+        for (const way of [1, -1]) {
+          for (let left = long / CARS.apart + Math.random() * 0.999; left >= 1; left--) {
+            from.push(a[0], low, -a[1]);
+            to.push(b[0], high, -b[1]);
+            cars.push(Math.random(), (way * (0.1 + Math.random() * 0.05)) / long);
+          }
+        }
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(from, 3));
+    geometry.setAttribute("aFrom", new THREE.Float32BufferAttribute(from, 3));
+    geometry.setAttribute("aTo", new THREE.Float32BufferAttribute(to, 3));
+    geometry.setAttribute("aCar", new THREE.Float32BufferAttribute(cars, 2));
+    this.#cars.geometry.dispose();
+    this.#cars.geometry = geometry;
+  }
+
+  /** Whose hour and whose sun the world is drawn in. */
+  setPlace(place: { longitude: number; latitude: number }): void {
+    this.wake();
+    this.#place = place;
+  }
+
+  /** Flies to a place, down to it when the whole country is being looked at, and at the height it is at when it is near already. */
+  goTo(place: { longitude: number; latitude: number }, seconds = 2.6): void {
+    this.wake();
+    this.#framed = false;
+    const [x, y] = project([place.longitude, place.latitude]);
+    const { view } = this.#controls;
+    const low = view.distance < LOW_KM && !this.#layered;
+    // Not the middle of its islands, which may not have been drawn yet.
+    this.#controls.middle = { x, z: -y };
+    this.#controls.flyTo({ x, z: -y, ...(low ? { distance: view.distance, tilt: view.tilt } : CLOSE), bearing: low ? view.bearing : 0 }, this.#still ? 0 : seconds);
+  }
+
+  /** The place on the ground under a spot of the screen, if there is ground under it. */
+  #placeUnder(clientX: number, clientY: number): Position | undefined {
+    const hit = this.#controls.under(clientX, clientY);
+    return hit === undefined ? undefined : unproject([hit.x, -hit.z]);
+  }
+
+  /** Nearer or farther by a factor, about the middle of the screen. */
+  zoom(factor: number): void {
+    this.wake();
+    this.#framed = false;
+    const { view } = this.#controls;
+    this.#controls.flyTo({ ...view, distance: clamp(view.distance * factor, 9, 1250) }, this.#still ? 0 : 0.45);
+  }
+
+  /** Whether a hand has moved the map since the world last chose what to show. */
+  get held(): boolean {
+    return !this.#framed;
+  }
+
+  /** Turns the map back to have north at the top. */
+  faceNorth(): void {
+    this.wake();
+    this.#controls.flyTo({ ...this.#controls.view, bearing: 0 }, this.#still ? 0 : 0.6);
+  }
+
+  /** Radians the view has turned clockwise from north. */
+  get bearing(): number {
+    return this.#controls.view.bearing;
+  }
+
+  /** Kilometres from the eye to the ground it looks at. */
+  get distance(): number {
+    return this.#controls.view.distance;
+  }
+
+  /** Stands the woods and the houses round what is being looked at, each where the map of the land's cover has them. */
   #plant(): void {
-    const trees = this.#ground.strew(this.#focusGoal, this.#mostTrees);
+    const { wooded, built } = this.#photograph;
+    const houses = this.#ground
+      .strew(this.#planted, HOUSES_KM, this.#mostHouses, 5, (x, y) => built(x, y) ** 1.4 * 0.9)
+      .filter((_, index, all) => (all[index - (index % 4) + 3] ?? 0) > 0);
+    const homes = houseGeometry();
+    homes.setAttribute("aHouse", new THREE.InstancedBufferAttribute(houses, 4));
+    const dense = new Float32Array(houses.length / 4).map((_, index) => built(houses[index * 4] ?? 0, -(houses[index * 4 + 2] ?? 0)));
+    homes.setAttribute("aDense", new THREE.InstancedBufferAttribute(dense, 1));
+    homes.instanceCount = dense.length;
+    this.#houses.geometry.dispose();
+    this.#houses.geometry = homes;
+
+    this.#drive();
+
+    const trees = this.#ground.strew(this.#planted, WOODS_KM, this.#mostTrees, 2.2, (x, y) => wooded(x, y) * 0.95);
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute([-1.3, -1.3, 0, 1.3, -1.3, 0, 1.3, 1.3, 0, -1.3, 1.3, 0], 3));
     geometry.setIndex([0, 1, 2, 0, 2, 3]);
@@ -496,31 +590,6 @@ export class World {
     geometry.instanceCount = trees.length / 4;
     this.#woods.geometry.dispose();
     this.#woods.geometry = geometry;
-  }
-
-  setShore(shore: Shore): void {
-    this.wake();
-    this.#shore = shore;
-    const start = project([shore.longitude, shore.latitude]);
-    // The way out to sea: the side with the most open water.
-    let best = -1;
-    for (let bearing = 0; bearing < 360; bearing += 15) {
-      let open = 0;
-      for (let out = 2; out <= 44; out += 6) {
-        const [x, y] = [start[0] + Math.sin(degToRad(bearing)) * out, start[1] + Math.cos(degToRad(bearing)) * out];
-        if (!this.#ground.dry([x, y]) && x < 60) open += 1 + (45 - out) * 0.004;
-      }
-      if (open > best) {
-        best = open;
-        this.#seaward = bearing;
-      }
-    }
-    // IPMA's point for a coast can lie on the land: walk out until the water starts.
-    let out = -6;
-    const along = (km: number): Point => [start[0] + Math.sin(degToRad(this.#seaward)) * km, start[1] + Math.cos(degToRad(this.#seaward)) * km];
-    while (out < 40 && this.#ground.dry(along(out))) out += 0.5;
-    const spot = along(out + 1.6);
-    this.#beach.set(spot[0], 0, -spot[1]);
   }
 
   setTime(at: Date): void {
@@ -533,40 +602,12 @@ export class World {
     Object.assign(this.#wanted, weather);
   }
 
-  /** How far down the page is: nought the sky, one the land, two the sea, three under the ground. */
-  setLevel(level: number): void {
+  /** Whether a layer is over the land: the country is then looked at from straight above, and still. */
+  setLayered(layered: boolean): void {
     this.wake();
-    this.#level = level;
-  }
-
-  /** Leaves for the map, or comes down from it. */
-  setMapped(mapped: boolean): void {
-    this.wake();
-    this.#mapped = mapped;
-    this.#orbitGoal = mapped ? 1 : 0;
-    this.#orbitSeconds = 1.5;
-    this.#canvas.style.touchAction = mapped ? "none" : "";
-    if (mapped && this.#framed) this.#frame(true);
-  }
-
-  /** Comes down from orbit, slowly, the first time. */
-  arrive(): void {
-    this.wake();
-    if (this.#mapped) return;
-    this.#orbitGoal = 0;
-    this.#orbitSeconds = this.#still ? 0.01 : 3.4;
-  }
-
-  /** The number that stands in the sky: a picture of it, and the element of the page whose place it takes. */
-  setFigure(picture: HTMLCanvasElement | undefined, element: HTMLElement | undefined): void {
-    this.wake();
-    this.#figure = element;
-    if (picture === undefined) return;
-    this.#shared.uFigure.value.dispose();
-    const texture = new THREE.CanvasTexture(picture);
-    texture.generateMipmaps = false;
-    texture.minFilter = THREE.LinearFilter;
-    this.#shared.uFigure.value = texture;
+    this.#layered = layered;
+    this.#framed = layered;
+    if (layered) this.#frame(false);
   }
 
   /** Where fires are seen burning, each to be drawn as the smoke that rises from it. */
@@ -578,20 +619,6 @@ export class World {
         return { at: new THREE.Vector3(point[0], this.#ground.at(point), -point[1]), strength: sure ? 1 : 0.6 };
       }),
     );
-  }
-
-  setQuakes(quakes: readonly Quake[]): void {
-    this.wake();
-    const geometry = quads(["aQuake", 4], ["aWhen", 2], quakes.length);
-    const [places, when] = [instanced(geometry, "aQuake"), instanced(geometry, "aWhen")];
-    quakes.forEach((quake, index) => {
-      const [x, y] = project([quake.longitude, quake.latitude]);
-      places.setXYZW(index, x, -1 - quake.depth * DEPTH, -y, quake.magnitude);
-      when.setXY(index, quake.recent, (index * 0.618) % 1);
-    });
-    geometry.instanceCount = quakes.length;
-    this.#quakes.geometry.dispose();
-    this.#quakes.geometry = geometry;
   }
 
   /** A finger on the glass, in CSS pixels from the top left. */
@@ -615,18 +642,14 @@ export class World {
     this.#drops.wipe(x, y, radius);
   }
 
-  /** Leans the eye a little, from minus one to one each way: the pointer's place, or the phone's tilt. */
-  sway(x: number, y: number): void {
-    this.wake();
-    this.#sway = [clamp(x, -1, 1), clamp(y, -1, 1)];
-  }
-
   // The map, for the layers.
 
-  /** Where a place falls on the screen, in CSS pixels; nothing when it is out of sight. */
+  /** Where a place falls on the screen, in CSS pixels; nothing when it is out of sight, or so far towards the horizon that it would be lost in it. */
   toScreen(longitude: number, latitude: number): [x: number, y: number] | undefined {
     const point = project([longitude, latitude]);
-    const at = new THREE.Vector3(point[0], this.#ground.at(point), -point[1]).project(this.#camera);
+    const at = new THREE.Vector3(point[0], this.#ground.at(point), -point[1]);
+    if (at.distanceTo(this.#camera.position) > this.#controls.view.distance * 2.1 + 14) return undefined;
+    at.project(this.#camera);
     if (at.z > 1 || Math.abs(at.x) > 1.05 || Math.abs(at.y) > 1.05) return undefined;
     return [((at.x + 1) / 2) * this.#canvas.clientWidth, ((1 - at.y) / 2) * this.#canvas.clientHeight];
   }
@@ -672,14 +695,13 @@ export class World {
     const size = box.getSize(new THREE.Vector3());
     const height = Math.max(1, this.#canvas.clientHeight);
     const free = Math.max(0.3, 1 - (this.#cover.top + this.#cover.bottom) / height);
-    const slope = Math.tan(degToRad(this.#mapCamera.fov) / 2);
-    const distance = Math.max((size.z * 1.09) / (2 * free * slope), (size.x * 1.2) / (2 * slope * this.#mapCamera.aspect));
+    const slope = Math.tan(degToRad(this.#camera.fov) / 2);
+    const distance = Math.max((size.z * 1.09) / (2 * free * slope), (size.x * 1.2) / (2 * slope * this.#camera.aspect));
     // Kilometres a pixel is worth from there, to put the middle of what is shown in the middle of what is free.
     const perPixel = (2 * distance * slope) / height;
     const view: View = { x: middle.x, z: middle.z + ((this.#cover.bottom - this.#cover.top) / 2) * perPixel, distance, bearing: 0, tilt: 0 };
     this.#controls.middle = { x: view.x, z: view.z };
-    this.#controls.goal.bearing -= Math.round(this.#controls.goal.bearing / (2 * Math.PI)) * 2 * Math.PI;
-    this.#controls.flyTo(view, atOnce || this.#still ? 1 : 0.006);
+    this.#controls.flyTo(view, atOnce || this.#still ? 0 : 1.6);
   }
 
   #resize(): void {
@@ -692,10 +714,10 @@ export class World {
     this.#shared.uGlass.value.set(width, height);
     this.#drops.width = width;
     this.#drops.height = height;
-    for (const camera of [this.#camera, this.#mapCamera]) {
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
-    }
+    this.#camera.aspect = width / height;
+    // A tall screen sees more from top to bottom, or it would see too little from side to side.
+    this.#camera.fov = width < height ? 58 : 46;
+    this.#camera.updateProjectionMatrix();
     this.#targets.drops.setSize(Math.ceil(width * 0.75), Math.ceil(height * 0.75));
     this.#targets.mist.setSize(Math.ceil(width / 3), Math.ceil(height / 3));
     this.#renderer.setRenderTarget(this.#targets.mist);
@@ -740,23 +762,23 @@ export class World {
       this.#last = now;
       return;
     }
-    const busy = now < this.#awake || this.#orbit !== this.#orbitGoal || this.#now.rain + this.#now.snow > 0.05;
+    const busy = now < this.#awake || this.#controls.moving || this.#now.rain + this.#now.snow > 0.05;
     // Drifting clouds are as good at half the pace, for half the battery.
-    if (!busy && !this.#skipped && !this.#mapped) {
+    if (!busy && !this.#skipped && !this.#layered) {
       this.#skipped = true;
       return;
     }
     if (!this.#skipped) this.#govern(since / 1000);
     this.#skipped = false;
     // On the map nothing moves by itself: it is drawn when the eye or the land has changed.
-    if ((this.#mapped || this.#still) && !busy) {
+    if ((this.#layered || this.#still) && !busy) {
       this.#controls.update(clamp(since, 0, 100));
       this.#last = now;
-      if (this.#mapped && !this.#lastView.equals(this.#mapCamera.matrixWorld)) this.wake();
+      if (!this.#lastView.equals(this.#camera.matrixWorld)) this.wake();
       return;
     }
     this.#last = now;
-    this.#lastView.copy(this.#mapCamera.matrixWorld);
+    this.#lastView.copy(this.#camera.matrixWorld);
     this.draw(clamp(since / 1000, 0, 0.1));
   }
 
@@ -781,12 +803,6 @@ export class World {
     for (const key of ["cover", "gloom", "rain", "snow", "fog", "storm", "wind", "temperature"] as const) now[key] = towards(now[key], wanted[key], elapsed, quick);
     now.windFrom += angle(wanted.windFrom - now.windFrom) * (1 - Math.exp(-elapsed / quick));
     this.#drawnAt = towards(this.#drawnAt, this.#at.getTime(), elapsed, this.#still ? 0.01 : 0.28);
-    this.#focus.lerp(this.#focusGoal, 1 - Math.exp(-elapsed / (this.#still ? 0.01 : 0.9)));
-    this.#orbit =
-      Math.abs(this.#orbitGoal - this.#orbit) < elapsed / this.#orbitSeconds
-        ? this.#orbitGoal
-        : this.#orbit + (Math.sign(this.#orbitGoal - this.#orbit) * elapsed) / this.#orbitSeconds;
-
     const shared = this.#shared;
     shared.uCover.value = now.cover;
     shared.uGloom.value = now.gloom;
@@ -799,115 +815,16 @@ export class World {
     shared.uWind.value.set(Math.sin(blow), -Math.cos(blow)).multiplyScalar(0.25 + now.wind / 32);
     const month = new Date(this.#drawnAt).getUTCMonth() + new Date(this.#drawnAt).getUTCDate() / 31;
     shared.uDry.value = smoothstep(month, 5, 7.2) * (1 - smoothstep(month, 9, 11));
-    const swell = degToRad(this.#shore.from + 180);
-    shared.uSwell.value.set(Math.sin(swell), -Math.cos(swell));
-    const atSea = smoothstep(this.#level, 1.3, 1.9);
-    shared.uWaves.value = lerp(0.05, 0.05 + Math.min(9, this.#shore.waves) * 0.085, atSea);
-  }
-
-  /** The four places the eye rests at on its way down, and the way between them. */
-  #pose(level: number): Pose {
-    const tall = this.#camera.aspect < 0.8;
-    const focus = this.#focus;
-    const forward = new THREE.Vector3(Math.sin(degToRad(this.#heading)), 0, -Math.cos(degToRad(this.#heading)));
-    const out = new THREE.Vector3(Math.sin(degToRad(this.#seaward)), 0, -Math.cos(degToRad(this.#seaward)));
-    switch (level) {
-      case 0: {
-        const at = focus
-          .clone()
-          .addScaledVector(forward, -30)
-          .setY(focus.y + 8.5);
-        return {
-          at,
-          to: at
-            .clone()
-            .add(forward)
-            .add(new THREE.Vector3(0, tall ? 0.14 : 0.1, 0)),
-          fov: tall ? 62 : 50,
-        };
-      }
-      case 1: {
-        const at = focus
-          .clone()
-          .addScaledVector(forward, -21)
-          .setY(focus.y + 15);
-        return { at, to: focus.clone().addScaledVector(forward, 6), fov: tall ? 62 : 50 };
-      }
-      case 2: {
-        const at = this.#beach.clone().setY(0.95 + this.#shore.waves * 0.06);
-        return {
-          at,
-          to: at
-            .clone()
-            .add(out)
-            .add(new THREE.Vector3(0, tall ? 0.16 : 0.07, 0)),
-          fov: tall ? 66 : 52,
-        };
-      }
-      default: {
-        // Under the ground, far enough back to have the country's roots overhead.
-        const back = new THREE.Vector3(-0.1, 0, 1).normalize();
-        const about = this.#under;
-        const at = about
-          .clone()
-          .addScaledVector(back, tall ? 640 : 430)
-          .setY(tall ? -250 : -200);
-        return { at, to: about.clone().setY(tall ? -120 : -70), fov: tall ? 52 : 44 };
-      }
-    }
+    // The swell comes from the north-west most of the year, and rises with the wind.
+    shared.uSwell.value.set(0.8, 0.6);
+    shared.uWaves.value = 0.03 + Math.min(1, now.wind / 70) * 0.12;
   }
 
   #aim(elapsed: number): void {
-    const level = clamp(this.#level, 0, 3);
-    const from = Math.min(2, Math.floor(level));
-    const [a, b] = [this.#pose(from), this.#pose(from + 1)];
-    // Each stop holds for a while, so that what is read there is read in one place.
-    const share = ease(clamp((level - from - 0.12) / 0.76, 0, 1));
     const camera = this.#camera;
-    const at = a.at.lerp(b.at, share);
-    // Going to the shore the eye rises over the hills between.
-    if (from === 1) at.y += Math.sin(share * Math.PI) * Math.min(26, a.at.distanceTo(b.at) * 0.4 + 5);
-    camera.position.copy(at);
-    camera.up.set(0, 1, 0);
-    camera.lookAt(a.to);
-    const first = camera.quaternion.clone();
-    camera.lookAt(b.to);
-    // Both looks are taken from where the eye now is, except where that would turn it on its head.
-    if (from !== 1) camera.quaternion.slerpQuaternions(first, camera.quaternion.clone(), share);
-    else {
-      const [start, end] = [this.#pose(1), this.#pose(2)];
-      camera.position.copy(start.at);
-      camera.lookAt(start.to);
-      first.copy(camera.quaternion);
-      camera.position.copy(end.at);
-      camera.lookAt(end.to);
-      camera.quaternion.slerpQuaternions(first, camera.quaternion.clone(), share);
-      camera.position.copy(at);
-    }
-    let fov = lerp(a.fov, b.fov, share);
-    const under = smoothstep(level, 2.35, 2.62);
-
-    const loose = 1 - this.#orbit;
-    camera.rotateY(-this.#sway[0] * 0.035 * loose);
-    camera.rotateX(-this.#sway[1] * 0.022 * loose);
-    if (!this.#still) camera.position.y += Math.sin(this.#shared.uTime.value * 0.5) * 0.05 * loose;
-
     this.#controls.update(elapsed * 1000);
-    const orbit = ease(this.#orbit);
-    if (orbit > 0) {
-      const map = this.#mapCamera;
-      // Down through the heights at an even rate, as a fall from orbit is seen: slow over the country, then all at once a place.
-      const low = Math.max(1, camera.position.y);
-      const height = Math.exp(lerp(Math.log(low), Math.log(Math.max(2, map.position.y)), orbit));
-      const across = (height - low) / Math.max(1, map.position.y - low);
-      camera.position.set(lerp(camera.position.x, map.position.x, across), height, lerp(camera.position.z, map.position.z, across));
-      camera.quaternion.slerp(map.quaternion, ease(clamp(this.#orbit * 1.5, 0, 1)));
-      fov = lerp(fov, map.fov, orbit);
-      if (orbit === 1) camera.position.copy(map.position);
-    }
-    camera.fov = fov;
-    camera.near = clamp(Math.abs(camera.position.y) * 0.03, 0.06, 12);
-    camera.far = 5200;
+    const height = camera.position.y;
+    camera.near = clamp(height * 0.03, 0.06, 12);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
@@ -916,20 +833,30 @@ export class World {
     shared.uCentre.value.set(camera.position.x, 0, camera.position.z);
     shared.uUnproject.value.copy(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
     shared.uPlanes.value.set(camera.near, camera.far);
-    shared.uUnder.value = under * (1 - orbit);
-    shared.uMap.value = towards(shared.uMap.value, this.#mapped && this.#orbit > 0.5 ? 1 : 0, elapsed, this.#still ? 0.01 : 0.35);
-    shared.uPainted.value = towards(shared.uPainted.value, this.#mapped && this.#painted !== undefined ? 1 : 0, elapsed, 0.2);
-    shared.uRise.value = (1 - smoothstep(this.#orbit, 0.55, 0.9)) * (1 - under);
-    // The higher the eye, the thinner the air it looks through; under the ground there is none.
+    shared.uMap.value = towards(shared.uMap.value, this.#layered ? 1 : 0, elapsed, this.#still ? 0.01 : 0.35);
+    shared.uPainted.value = towards(shared.uPainted.value, this.#layered && this.#painted !== undefined ? 1 : 0, elapsed, 0.2);
+    // From above the clouds the ground is what is wanted, and they part.
+    this.#high = smoothstep(height, 24, 70);
+    shared.uRise.value = 1 - this.#high;
+    // The higher the eye, the thinner the air it looks through.
     const thick = lerp(0.0052, 0.03, this.#now.fog) + this.#now.rain * 0.006 + this.#now.snow * 0.012;
-    shared.uHaze.value = (thick / (1 + Math.max(0, camera.position.y - 20) * 0.02)) * (1 - shared.uMap.value);
-    shared.uPixels.value = this.#targets.world.height / (2 * Math.tan(degToRad(fov) / 2));
-    shared.uReading.value = smoothstep(level, 0.35, 0.95) * (1 - 0.42 * smoothstep(level, 1.5, 1.95)) * (1 - 0.7 * smoothstep(level, 2.5, 2.95)) * (1 - orbit);
-    shared.uDim.value = lerp(0.66, 0.78, smoothstep(level, 1.5, 2));
-    this.#seaMesh.visible = under < 0.5;
+    shared.uHaze.value = (thick / (1 + Math.max(0, height - 20) * 0.03)) * (1 - shared.uMap.value);
+    shared.uPixels.value = this.#targets.world.height / (2 * Math.tan(degToRad(camera.fov) / 2));
+    const { x: east, z: south, distance } = this.#controls.view;
+    if (this.#photograph.follow([east, -south], distance, elapsed)) this.wake();
     this.#woods.visible = shared.uRise.value > 0.01;
-    this.#quakes.visible = under > 0.01;
-    for (const line of this.#lines) line.visible = shared.uMap.value > 0.01 || under > 0.01;
+    this.#houses.visible = this.#woods.visible;
+    this.#cars.visible = this.#woods.visible && shared.uLit.value > 0.05;
+    if (this.#woods.visible) {
+      const { x, z } = this.#controls.view;
+      const strayed = Math.hypot(x - this.#planted.x, z - this.#planted.z);
+      // Trees are stood again where the view has gone, but not while it is still on its way there.
+      if (strayed > (this.#controls.moving ? 26 : 9)) {
+        this.#planted.set(x, 0, z);
+        this.#plant();
+      }
+    }
+    for (const line of this.#lines) line.visible = shared.uMap.value > 0.01;
   }
 
   /** Puts the sun and the moon where they stand and colours the air to match. */
@@ -955,16 +882,10 @@ export class World {
     if (night) {
       const full = clamp(shared.uMoon.value.dot(shared.uKey.value) * -0.5 + 0.5, 0, 1) * smoothstep(moon.elevation, -2, 10);
       this.#light.sun.setRGB(0.3, 0.37, 0.52).multiplyScalar(0.12 + full * 0.75);
-      this.#light.ambient.multiplyScalar(1 + full * 0.35);
+      // From high up it is a map, and has to be made out on the darkest night.
+      this.#light.ambient.multiplyScalar((1 + full * 0.35) * (1.25 + this.#high * 1.1 + now.gloom * 3.4));
     }
     this.#light.ambient.addScalar(shared.uFlash.value * 0.55);
-
-    // The eye turns with the sun, so that whatever is lighting the place is in the picture.
-    const lead = night && moon.elevation > 2 ? moon.azimuth : night ? 200 : sun.azimuth;
-    const wide = this.#camera.aspect > 1;
-    const wanted = lead + (lead > 180 ? -1 : 1) * (wide ? 15 : 7);
-    const turn = angle(wanted - this.#heading);
-    this.#heading = (this.#heading + turn * (this.#still ? 1 : 0.045) + 360) % 360;
 
     const projected = shared.uSun.value.clone().multiplyScalar(1000).add(this.#camera.position).project(this.#camera);
     const ahead = shared.uSun.value.dot(this.#camera.getWorldDirection(new THREE.Vector3())) > 0;
@@ -975,12 +896,9 @@ export class World {
         (1 - smoothstep(now.cover, 0.4, 0.8)) *
         (1 - now.fog) *
         (1 - smoothstep(off, 0, 0.7)) *
-        (1 - this.#orbit) *
-        (1 - shared.uUnder.value) *
+        (1 - this.#high) *
         (1 + smoothstep(now.temperature, 28, 40) * 0.5)
       : 0;
-    const day = smoothstep(sun.elevation, -6, 6);
-    shared.uFigureTint.value.setRGB(lerp(0.86, 1.04, day), lerp(0.9, 1.03, day), lerp(1.02, 1, day));
   }
 
   /** Lightning: a bolt at random within sight, its cloud lit from inside, never more than one every few seconds. */
@@ -988,7 +906,7 @@ export class World {
     const shared = this.#shared;
     this.#strike += elapsed;
     this.#nextBolt -= elapsed * smoothstep(this.#now.storm, 0.4, 0.9);
-    if (this.#nextBolt <= 0 && this.#orbit < 0.3 && !this.#still) {
+    if (this.#nextBolt <= 0 && this.#high < 0.3 && !this.#still) {
       this.#nextBolt = 4.2 + Math.random() * 5;
       this.#strike = 0;
       const look = this.#camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
@@ -1015,7 +933,7 @@ export class World {
   /** What the weather does to the glass. */
   #wet(elapsed: number): void {
     const [now, shared] = [this.#now, this.#shared];
-    const out = (1 - smoothstep(this.#orbit, 0.05, 0.5)) * (1 - shared.uUnder.value);
+    const out = (1 - smoothstep(this.#high, 0.05, 0.7)) * (1 - shared.uMap.value);
     const rain = now.rain * out;
     if (!this.#still) this.#drops.step(Math.min(elapsed, 0.05), rain, clamp(shared.uWind.value.x * 0.6, -1, 1));
     else if (this.#drops.drops.length === 0 && rain > 0.3) for (let step = 0; step < 120; step++) this.#drops.step(0.05, rain, 0);
@@ -1036,14 +954,6 @@ export class World {
     shared.uFrost.value = towards(shared.uFrost.value, smoothstep(4.5 - now.temperature, 0, 8) * out * (1 - rain), elapsed, this.#still ? 0.01 : 2.5);
     const day = smoothstep(this.#shared.uSun.value.y, 0.05, 0.3);
     shared.uHeat.value = smoothstep(now.temperature, 30, 38) * day * out;
-
-    const box = this.#figure?.getBoundingClientRect();
-    const { x: width, y: height } = shared.uGlass.value;
-    if (box === undefined || box.bottom < -40 || box.top > height) shared.uFigureShown.value = 0;
-    else {
-      shared.uFigureBox.value.set(box.left / width, 1 - box.bottom / height, box.width / width, box.height / height);
-      shared.uFigureShown.value = 1 - smoothstep(this.#orbit, 0.04, 0.3);
-    }
   }
 
   #render(): void {
@@ -1054,7 +964,6 @@ export class World {
       this.#camera,
       { cover: this.#now.cover, storm: this.#now.storm, wind: [this.#shared.uWind.value.x * 0.16, this.#shared.uWind.value.y * 0.16] },
       this.#still ? 0 : this.#elapsed,
-      this.#shared.uFigureShown.value > 0 ? 46 : -1,
       this.#shared.uSun.value,
       this.#shared.uCastSide.value,
     );
@@ -1076,7 +985,7 @@ export class World {
     if (!orbiting) {
       if (this.#bolt.visible) pass("bolt", this.#camera);
       pass("near", this.#camera);
-      if (Math.max(this.#now.rain, this.#now.snow) > 0.02 && this.#orbit < 0.4) pass("fall", this.#camera);
+      if (Math.max(this.#now.rain, this.#now.snow) > 0.02 && this.#high < 0.4) pass("fall", this.#camera);
     }
     renderer.setRenderTarget(scene);
     pass("join", this.#screen);
@@ -1091,6 +1000,31 @@ export class World {
     renderer.setRenderTarget(null);
     pass("glass", this.#screen);
   }
+}
+
+/** A house of one by one by one and a roof half as high again, each side with the way it faces. */
+function houseGeometry(): THREE.InstancedBufferGeometry {
+  const positions: number[] = [];
+  const faces: number[] = [];
+  const side = (face: readonly [number, number, number], ...corners: (readonly [number, number, number])[]): void => {
+    for (let corner = 1; corner < corners.length - 1; corner++) {
+      for (const each of [corners[0], corners[corner], corners[corner + 1]]) {
+        if (each === undefined) continue;
+        positions.push(...each);
+        faces.push(...face);
+      }
+    }
+  };
+  side([1, 0, 0], [1, 0, -1], [1, 0, 1], [1, 1, 1], [1, 1.5, 0], [1, 1, -1]);
+  side([-1, 0, 0], [-1, 0, 1], [-1, 0, -1], [-1, 1, -1], [-1, 1.5, 0], [-1, 1, 1]);
+  side([0, 0, 1], [-1, 0, 1], [1, 0, 1], [1, 1, 1], [-1, 1, 1]);
+  side([0, 0, -1], [1, 0, -1], [-1, 0, -1], [-1, 1, -1], [1, 1, -1]);
+  side([0, 0.9, 0.45], [-1, 1, 1], [1, 1, 1], [1, 1.5, 0], [-1, 1.5, 0]);
+  side([0, 0.9, -0.45], [1, 1, -1], [-1, 1, -1], [-1, 1.5, 0], [1, 1.5, 0]);
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("aFace", new THREE.Float32BufferAttribute(faces, 3));
+  return geometry;
 }
 
 /** Two hundred and fifty-six random values a side, which the shaders blend between. */

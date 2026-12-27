@@ -4,6 +4,7 @@
  * have and reads them. Whatever is worked out from them is worked out by the page that shows it.
  */
 
+import { say } from "./language.ts";
 import { shared, sharedBy } from "./lib/data.ts";
 
 /** open-data.pt, or a kernel run with `pnpm dev` when the build is given `VITE_OPEN_DATA_API`. */
@@ -11,8 +12,9 @@ const API = `${import.meta.env["VITE_OPEN_DATA_API"] ?? "https://open-data.pt"}/
 
 async function read<Row>(path: string): Promise<Row[]> {
   const answer = await fetch(`${API}/${path}`);
-  if (answer.status === 429) throw new Error("open-data.pt recebeu demasiados pedidos desta rede: espere um minuto");
-  if (!answer.ok) throw new Error(`open-data.pt respondeu ${answer.status}`);
+  if (answer.status === 429)
+    throw new Error(say("open-data.pt recebeu demasiados pedidos desta rede: espere um minuto", "open-data.pt has had too many requests from this network: wait a minute"));
+  if (!answer.ok) throw new Error(say(`open-data.pt respondeu ${answer.status}`, `open-data.pt answered ${answer.status}`));
   // SAFETY: every list open-data.pt answers is `{ data: [...] }`, and each caller names the product whose rows it reads.
   return ((await answer.json()) as { data: Row[] }).data;
 }
@@ -156,24 +158,6 @@ export interface FireSighting {
   longitude: number;
 }
 
-/** `infoagua-reservoirs`, as much of it as is used here. */
-interface ReservoirRecord {
-  station: string;
-  name: string;
-  basin: string;
-  latitude: number;
-  longitude: number;
-  capacityHm3: number;
-}
-
-/** A reservoir and the water last read in it. */
-export interface Reservoir extends ReservoirRecord {
-  readAt: string;
-  storedHm3: number;
-  /** How full it is, from nought to one. */
-  full: number;
-}
-
 export const readForecasts = shared((): Promise<CityForecast[]> => read("ipma-forecast-daily/records/all"));
 export const readWarnings = shared((): Promise<Warning[]> => read("ipma-warnings/records?limit=500"));
 export const readStations = shared((): Promise<StationReading[]> => read("ipma-stations-latest/records?limit=500"));
@@ -225,17 +209,4 @@ export const readFireSightings = shared((): Promise<FireSighting[]> => {
   const to = Math.ceil(Date.now() / SCAN_MS) * SCAN_MS;
   const query = new URLSearchParams({ from: new Date(to - 30 * HOUR_MS).toISOString(), to: new Date(to).toISOString(), limit: "500" });
   return read(`eumetsat-mtg-active-fires/events?${query}`);
-});
-
-/** The reservoirs, each with its last reading: some are read every day and some every few weeks. */
-export const readReservoirs = shared(async (): Promise<Reservoir[]> => {
-  const [reservoirs, points] = await Promise.all([read<ReservoirRecord>("infoagua-reservoirs/records?limit=500"), read<SeriesPoint>("snirh-reservoir-storage/series?limit=1000")]);
-  const last = new Map<string, SeriesPoint>();
-  for (const point of points) if (point.eventTime > (last.get(point.seriesKey)?.eventTime ?? "")) last.set(point.seriesKey, point);
-  return reservoirs.flatMap((reservoir) => {
-    const point = last.get(reservoir.station);
-    if (point === undefined || !(reservoir.capacityHm3 > 0)) return [];
-    const storedHm3 = point.value / 1000;
-    return [{ ...reservoir, readAt: point.eventTime, storedHm3, full: Math.min(1, storedHm3 / reservoir.capacityHm3) }];
-  });
 });

@@ -1,4 +1,6 @@
 import baked from "./places.json" with { type: "json" };
+import { nameIn } from "../worker/language.ts";
+import { LANGUAGE } from "./language.ts";
 import { project } from "./terrain/geometry.ts";
 import { regionOf } from "./regions.ts";
 
@@ -9,6 +11,8 @@ export interface Place {
   /** Its name in an address. */
   slug: string;
   name: string;
+  /** Its name in Portuguese, as IPMA writes it. */
+  official: string;
   /** Its district, or its island. */
   district: string;
   /** The area IPMA warns it under. */
@@ -17,7 +21,7 @@ export interface Place {
   latitude: number;
 }
 
-export const PLACES: readonly Place[] = baked;
+export const PLACES: readonly Place[] = baked.map((place) => ({ ...place, name: nameIn(LANGUAGE, place), official: place.name }));
 
 const LISBON = PLACES.find((place) => place.slug === "lisboa");
 if (LISBON === undefined) throw new Error("the list of places has no Lisbon");

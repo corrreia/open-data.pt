@@ -7,15 +7,11 @@ import {
   readFireSightings,
   readFireRiskAt,
   readForecasts,
-  readReservoirs,
   readSea,
-  readStationDay,
   readStations,
   readUvAt,
   readWarnings,
-  type Reservoir,
   type SeaForecast,
-  type SeriesPoint,
   type StationReading,
   type UvForecast,
   type Warning,
@@ -55,7 +51,7 @@ interface Reading {
 }
 
 /** The nearest station that measured something in the last hours, for each thing measured: many stations measure only some. */
-function nearestReading(place: Place, stations: readonly StationReading[], measure: Measure): Reading | undefined {
+export function nearestReading(place: Place, stations: readonly StationReading[], measure: Measure): Reading | undefined {
   const found = nearest(
     place,
     stations.filter((station) => known(measure.of(station))),
@@ -85,23 +81,9 @@ export interface Here {
   lightning: boolean;
   /** Every fire the satellite has seen since yesterday. */
   sightings: readonly FireSighting[];
-  /** The nearest reservoir, where there is one near. */
-  reservoir: { item: Reservoir; km: number } | undefined;
-  /** The last day at the nearest stations, hour by hour. */
-  past: { temperature: SeriesPoint[]; precipitation: SeriesPoint[]; radiation: SeriesPoint[] };
 }
 
-/** Past this a reservoir is not this place's. */
-const RESERVOIR_KM = 80;
-
-const NONE: SeriesPoint[] = [];
 const UNSEEN: FireSighting[] = [];
-
-/** The last day of one measure at the station that has it. */
-function useDay(reading: Reading | undefined, key: string): SeriesPoint[] {
-  const seriesKey = reading === undefined || reading.km > NEAR_KM ? undefined : `${reading.station.stationId}:${key}`;
-  return dataOf(useRead(`day:${seriesKey ?? ""}`, () => (seriesKey === undefined ? Promise.resolve(NONE) : readStationDay(seriesKey)))) ?? NONE;
-}
 
 export function useHere(place: Place): Here {
   const now = useNow();
@@ -114,8 +96,6 @@ export function useHere(place: Place): Here {
   const warnings = dataOf(useRead("warnings", readWarnings));
   const discharges = dataOf(useRead("discharges", readDischarges));
   const sightings = dataOf(useRead("sightings", readFireSightings)) ?? UNSEEN;
-  const reservoirs = dataOf(useRead("reservoirs", readReservoirs));
-  const reservoir = mainland ? nearest(place, reservoirs ?? []) : undefined;
 
   const forecasts = (dataOf(forecastRead) ?? []).filter((each) => each.forecastDate >= today);
   const summit = forecasts.find((each) => each.city === SUMMIT.city);
@@ -140,9 +120,6 @@ export function useHere(place: Place): Here {
       ),
     [place, stations],
   );
-  const temperature = useDay(readings.get("temperature"), "temperature");
-  const precipitation = useDay(readings.get("precipitation"), "precipitation");
-  const radiation = useDay(readings.get("radiation"), "radiation");
 
   return {
     place,
@@ -163,7 +140,5 @@ export function useHere(place: Place): Here {
     warnings: standing(warnings ?? [], now.getTime()).filter((warning) => warning.areaCode === place.area),
     lightning: (discharges ?? []).some((each) => now.getTime() - Date.parse(each.occurredAt) < OVERHEAD.ms && distanceKm(place, each) < OVERHEAD.km),
     sightings,
-    reservoir: reservoir !== undefined && reservoir.km < RESERVOIR_KM ? reservoir : undefined,
-    past: { temperature, precipitation, radiation },
   };
 }

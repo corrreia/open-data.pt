@@ -19,6 +19,8 @@ const DEPTHS = 4096;
 /** How many numbers a splat is drawn from. */
 const NUMBERS = 12;
 const FARTHEST = 230;
+/** Clouds nearer than this are drawn over a bolt of lightning, and those farther behind it. */
+const NEARER = 46;
 /** Puffs in one fire's smoke, and how long one takes to thin away, in seconds. */
 const PUFFS = 46;
 const PUFF_LIFE = 34;
@@ -252,7 +254,7 @@ export class Clouds {
   }
 
   /** Moves the clouds on, and lays them out from the farthest to the nearest as the camera now sees them. */
-  update(camera: THREE.PerspectiveCamera, weather: CloudWeather, elapsed: number, split: number, sun: THREE.Vector3, cast: THREE.Vector3): void {
+  update(camera: THREE.PerspectiveCamera, weather: CloudWeather, elapsed: number, sun: THREE.Vector3, cast: THREE.Vector3): void {
     this.#drift[0] += weather.wind[0] * elapsed;
     this.#drift[1] += weather.wind[1] * elapsed;
     this.#clock += elapsed;
@@ -379,7 +381,7 @@ export class Clouds {
       this.#starts[slot] = at + 1;
       this.#order[at] = index;
     }
-    const nearer = Math.floor((1 - Math.min(1, Math.max(0, split) / FARTHEST)) * DEPTHS);
+    const nearer = Math.floor((1 - NEARER / FARTHEST) * DEPTHS);
     const counts = [0, 0];
     for (let place = 0; place < count; place++) {
       const index = this.#order[place] ?? 0;

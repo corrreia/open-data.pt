@@ -1,3 +1,4 @@
+import { say } from "./language.ts";
 import type { Warning } from "./api.ts";
 import { PLACES } from "./places.ts";
 import { WARNING_LEVELS } from "./scales.ts";
@@ -14,7 +15,7 @@ export const AREAS = new Map([
   ["FAR", "Faro"],
   ["GDA", "Guarda"],
   ["LRA", "Leiria"],
-  ["LSB", "Lisboa"],
+  ["LSB", say("Lisboa", "Lisbon")],
   ["PTG", "Portalegre"],
   ["PTO", "Porto"],
   ["STM", "Santarém"],
@@ -22,13 +23,13 @@ export const AREAS = new Map([
   ["VCT", "Viana do Castelo"],
   ["VRL", "Vila Real"],
   ["VIS", "Viseu"],
-  ["MCN", "Madeira, costa norte"],
-  ["MCS", "Madeira, costa sul"],
-  ["MRM", "Madeira, regiões montanhosas"],
+  ["MCN", say("Madeira, costa norte", "Madeira, north coast")],
+  ["MCS", say("Madeira, costa sul", "Madeira, south coast")],
+  ["MRM", say("Madeira, regiões montanhosas", "Madeira, mountains")],
   ["MPS", "Porto Santo"],
-  ["AOC", "Açores, grupo ocidental"],
-  ["ACE", "Açores, grupo central"],
-  ["AOR", "Açores, grupo oriental"],
+  ["AOC", say("Açores, grupo ocidental", "Azores, western group")],
+  ["ACE", say("Açores, grupo central", "Azores, central group")],
+  ["AOR", say("Açores, grupo oriental", "Azores, eastern group")],
 ]);
 
 const ORDER = [...WARNING_LEVELS.keys()];
@@ -47,8 +48,21 @@ export function byArea(warnings: readonly Warning[]): Map<string, Warning[]> {
   return areas;
 }
 
+const KINDS = new Map([
+  ["Agitação Marítima", "Rough sea"],
+  ["Nevoeiro", "Fog"],
+  ["Tempo Frio", "Cold weather"],
+  ["Tempo Quente", "Hot weather"],
+  ["Precipitação", "Rain"],
+  ["Neve", "Snow"],
+  ["Trovoada", "Thunderstorms"],
+  ["Vento", "Wind"],
+]);
+/** What a warning is of. */
+export const kindOf = (warning: Warning): string => say(warning.type, KINDS.get(warning.type) ?? warning.type);
+
 export const inForce = (warning: Warning, now: number): boolean => Date.parse(warning.startTime) <= now;
-export const countOf = (many: number): string => `${many} ${many === 1 ? "aviso" : "avisos"}`;
+export const countOf = (many: number): string => `${many} ${many === 1 ? say("aviso", "warning") : say("avisos", "warnings")}`;
 
 /** A longitude inside an area, to tell its hours by: only the Azores keep another clock. */
 export const longitudeOf = (areaCode: string): number | undefined => PLACES.find((place) => place.area === areaCode)?.longitude;

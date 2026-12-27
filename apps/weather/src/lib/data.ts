@@ -1,3 +1,4 @@
+import { say } from "../language.ts";
 import { useCallback, useEffect, useState } from "react";
 
 /** What a read from open-data.pt is doing: still out, back, or failed. */
@@ -46,7 +47,12 @@ export function useRead<Data>(key: string, read: () => Promise<Data>): Read<Data
         (data) => current && setResult({ key, read: { state: "ready", data } }),
         // Coming back to a page with no network leaves what it already showed. A fetch that never got through fails as a TypeError.
         (error: Error) =>
-          current && !again && setResult({ key, read: { state: "failed", message: error instanceof TypeError ? "Verifique a ligação à internet" : error.message, retry } }),
+          current &&
+          !again &&
+          setResult({
+            key,
+            read: { state: "failed", message: error instanceof TypeError ? say("Verifique a ligação à internet", "Check your internet connection") : error.message, retry },
+          }),
       );
     };
     const back = (): void => {
