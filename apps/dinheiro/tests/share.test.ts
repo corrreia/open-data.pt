@@ -30,7 +30,7 @@ describe("a 100-euro note", () => {
     expect(cut([part("devolvido", -5), part("a", 1)], () => "")).toHaveLength(1);
   });
 
-  it("cuts pieces as long as their share and gives every name room to be read", () => {
+  it("measures parts as long as their share and gives every name room to be read", () => {
     const { pieces, length } = layout([90, 9, 1], 400);
     expect(pieces.map((piece) => piece.length)).toEqual([360, 36, 4]);
     expect(Math.min(...pieces.map((piece) => piece.slotLength))).toBeGreaterThan(70);

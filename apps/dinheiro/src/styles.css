@@ -1,5 +1,5 @@
 /*
- * dinheiro.open-data.pt: a 100-euro note, cut on a table. The table is yellow for what was given and blue for what was
+ * dinheiro.open-data.pt: a 100-euro note on a table. The table is yellow for what was given and blue for what was
  * paid under a contract, everywhere; what follows it is on plain paper.
  */
 :root {
@@ -233,6 +233,13 @@ section {
   clip-path: inset(50%);
 }
 
+figure {
+  margin: 0;
+}
+figcaption {
+  margin-block-start: 1rem;
+  font-size: 0.85rem;
+}
 .cut {
   position: relative;
   display: flex;
@@ -309,14 +316,6 @@ section {
   fill: rgb(255 255 255 / 0.55);
   animation: appear 0.5s ease-out backwards;
 }
-.piece {
-  animation: cut 0.55s 0.25s cubic-bezier(0.3, 0, 0.15, 1) backwards;
-}
-@keyframes cut {
-  from {
-    transform: translate(var(--whole));
-  }
-}
 @keyframes appear {
   from {
     opacity: 0;
@@ -330,8 +329,7 @@ section {
 }
 @media (prefers-reduced-motion: reduce) {
   .cut li,
-  .ribbon,
-  .piece {
+  .ribbon {
     animation: none;
   }
 }
@@ -375,10 +373,6 @@ section {
 .cut-lying .part-name {
   -webkit-line-clamp: 4;
   hyphens: auto;
-}
-.engraving {
-  font-weight: 850;
-  font-stretch: 125%;
 }
 
 dialog {

@@ -1,4 +1,4 @@
-/** The arithmetic of a 100-euro note cut by who the money went to, or came from. */
+/** The arithmetic of a 100-euro note shared out by who the money went to, or came from. */
 
 /** Who gave or received a part of the money. */
 export interface Part {
@@ -30,14 +30,12 @@ export function cut(parts: Part[], others: (count: number) => string, othersHref
   return [...sorted.slice(0, NAMED), { key: "others", name: others(rest.length), amount: rest.reduce((sum, part) => sum + part.amount, 0), href: othersHref }];
 }
 
-/** The room a name needs beside the note, and the space the scissors leave. */
+/** The room a name needs beside the note, and the space between a long part and the next. */
 const ROW = 94;
 const GAP = 7;
 
-/** One piece, measured along the note: down it when it stands, across it when it lies. */
+/** One part of the note, measured along it: down it when it stands, across it when it lies. */
 export interface Piece {
-  /** Where it was in the whole note, and where it is once cut. */
-  from: number;
   start: number;
   length: number;
   /** The place of its name: a row beside a standing note, a column under a lying one. */
@@ -51,7 +49,7 @@ interface Layout {
 }
 
 /**
- * Lays out the pieces and their names. Each piece is as long as its share. Without `room`, each name has a row as long
+ * Lays out the parts of the note and their names. Each part is as long as its share. Without `room`, each name has a row as long
  * as its piece and never too short to read; with it, the names share the room equally.
  */
 export function layout(amounts: number[], noteLength: number, room?: number): Layout {
@@ -59,16 +57,13 @@ export function layout(amounts: number[], noteLength: number, room?: number): La
   const lengths = amounts.map((amount) => (total > 0 ? (amount / total) * noteLength : 0));
   const slots = lengths.map((length) => (room === undefined ? Math.max(ROW, length + GAP) : room / amounts.length));
   const slotsLength = slots.reduce((sum, slot) => sum + slot, 0);
-  const spread = noteLength + GAP * (amounts.length - 1);
-  const length = Math.max(slotsLength, spread);
-  let from = 0;
-  let start = (length - spread) / 2;
+  const length = Math.max(slotsLength, noteLength);
+  let start = (length - noteLength) / 2;
   let slotStart = (length - slotsLength) / 2;
   const pieces = lengths.map((pieceLength, index): Piece => {
     const slotLength = slots[index] ?? ROW;
-    const piece = { from, start, length: pieceLength, slotStart, slotLength };
-    from += pieceLength;
-    start += pieceLength + GAP;
+    const piece = { start, length: pieceLength, slotStart, slotLength };
+    start += pieceLength;
     slotStart += slotLength;
     return piece;
   });

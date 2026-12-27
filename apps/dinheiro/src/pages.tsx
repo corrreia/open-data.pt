@@ -122,7 +122,7 @@ function GivenNote({ grantor }: { grantor: Grantor }) {
         Deu <strong>{shortEuros(grantor.total)}</strong> em apoios a {plural(grantor.recipients, "organização", "organizações")}, {span(Object.keys(grantor.byYear))}. Toque num
         nome para seguir o dinheiro.
       </p>
-      <Note parts={partsOf(grantor, reading.content)} direction="out" kind="support" />
+      <Note parts={partsOf(grantor, reading.content)} direction="out" />
     </>
   );
 }
@@ -188,7 +188,6 @@ export function CountryPage() {
             (many) => `Outras ${count(many)} entidades públicas`,
           )}
           direction="in"
-          kind="support"
         />
       </section>
       <section>
@@ -321,7 +320,7 @@ export function RecipientPage({ nif }: { nif: string }) {
           Recebeu <strong>{shortEuros(total)}</strong> em {plural(rows.length, "apoio público", "apoios públicos")}, {span(rows.map((row) => row.year))}. De cada 100&nbsp;€,
           vieram:
         </p>
-        <Note parts={cut([...byGrantor.values()], (many) => `Outras ${count(many)} entidades públicas`)} direction="in" kind="support" />
+        <Note parts={cut([...byGrantor.values()], (many) => `Outras ${count(many)} entidades públicas`)} direction="in" />
         {recipient.contracts && !contractsFirst && (
           <a className="onward" href="#contratos">
             Também ganhou {plural(recipient.contracts[0], "contrato público", "contratos públicos")} <span aria-hidden="true">↓</span>
@@ -428,7 +427,7 @@ function ContractsNote({ contracts, counted, givers }: { contracts: WonContract[
         Ganhou <strong>{shortEuros(total)}</strong> em {plural(contracts.length, "contrato", "contratos")}, {span(contracts.map((contract) => contract.year))}, para prestar
         serviços, vender ou fazer obras. De cada 100&nbsp;€, vieram:
       </p>
-      {total > 0 && <Note parts={cut([...byBuyer.values()], (many) => `Outros ${count(many)} compradores`)} direction="in" kind="contract" />}
+      {total > 0 && <Note parts={cut([...byBuyer.values()], (many) => `Outros ${count(many)} compradores`)} direction="in" />}
       <p className="small">
         É o valor acordado na assinatura, não o que foi pago no fim.
         {shared > 0 && ` ${shared === 1 ? "Um contrato foi ganho" : `${count(shared)} contratos foram ganhos`} em conjunto com outros e conta aqui pelo valor inteiro.`}
@@ -511,7 +510,7 @@ export function GrantorPage({ nif }: { nif: string }) {
           {plural(grantor.recipients, "organização", "organizações")}, {span(Object.keys(grantor.byYear))}. De cada 100&nbsp;€, foram para:
         </p>
         {grantor.guarantees && <p>Uma garantia não é dinheiro entregue: só é paga se o empréstimo falhar. Estes valores não entram em nenhuma soma deste site.</p>}
-        <Note parts={partsOf(grantor, given)} direction="out" kind="support" />
+        <Note parts={partsOf(grantor, given)} direction="out" />
       </section>
       <section id="todos" tabIndex={-1}>
         <h2>Todos os que receberam</h2>
@@ -616,8 +615,8 @@ export function AboutPage() {
       <p>Não diz que alguém fez algo errado. Um valor alto, só por si, não prova nada: pode pagar uma creche, um lar ou um quartel de bombeiros durante um ano.</p>
       <h2>A nota</h2>
       <p>
-        É um desenho deste site, com as proporções de uma nota de 100&nbsp;€ e inspirado na que o Banco Central Europeu escolheu em dezembro de 2026. Não é uma imagem oficial nem
-        de uma nota verdadeira.
+        É a proposta de desenho que o Banco Central Europeu escolheu em dezembro de 2026 para a nova nota de 100&nbsp;€. Ainda pode mudar e não está em circulação. A imagem é do{" "}
+        <a href="https://www.ecb.europa.eu/euro/banknotes/future_banknotes/selected-design/html/index.en.html">Banco Central Europeu</a>, que não tem ligação a este site.
       </p>
       <h2>Listas usadas</h2>
       {home.state === "read" ? (
