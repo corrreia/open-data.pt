@@ -24,6 +24,14 @@ export function speech(language: Language) {
     return `${count(value)} €`;
   }
 
+  /** The same amount inside a sentence: 22,7 milhões de euros. */
+  const saidEuros = (value: number): string =>
+    english
+      ? shortEuros(value)
+      : shortEuros(value)
+          .replace(/(milh(?:ão|ões)) €$/, "$1 de euros")
+          .replace(/ €$/, " euros");
+
   /** 05/01/2021 in Portuguese; in English, where that could be May, 5 Jan 2021. */
   function date(iso: string): string {
     const [year, month, dayOfMonth] = iso.split("-");
@@ -42,6 +50,7 @@ export function speech(language: Language) {
     count,
     euros: (value: number): string => exact.format(value),
     shortEuros,
+    saidEuros,
     date,
     span,
     plural: (value: number, one: string, many: string): string => `${count(value)} ${value === 1 ? one : many}`,

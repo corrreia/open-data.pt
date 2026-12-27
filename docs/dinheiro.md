@@ -30,6 +30,10 @@ organisation's own note, which is how the money is followed.
   ask for the image to be reproduced accurately, identified as a design proposal and credited to the ECB, and forbid altering
   it. So it is never cut, recoloured or drawn over, and the About page, one tap from the foot of every page, says
   what it is and whose. Do not put that under the note: the screen is for the money.
+- The arrow at the top of a page goes back in the browser's history when that is where it leads (`BackLink` in `src/router.tsx`), so
+  it finds the list, the tab and the place as they were. A plain link there would lead round in circles. What a page keeps
+  for that is in the history entry, not in the address.
+- Links to other sites are marked with an arrow (`Outside`), and an unknown address says that it leads nowhere.
 
 ## Two languages
 

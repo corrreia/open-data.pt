@@ -2,7 +2,7 @@ import "@fontsource-variable/archivo/wdth.css";
 import "./styles.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { AboutPage, CountryPage, GrantorPage, HomePage, RecipientPage, SearchPage, ThemePage } from "./pages.tsx";
+import { AboutPage, CountryPage, GrantorPage, HomePage, LostPage, RecipientPage, SearchPage, ThemePage } from "./pages.tsx";
 import { LANGUAGE } from "./language.ts";
 import { t } from "./messages.ts";
 import { isTheme } from "./theme.ts";
@@ -17,7 +17,8 @@ function Page() {
   if (council && isTheme(theme)) return <ThemePage key={path} nif={council} theme={theme} />;
   if (/^\/procurar\/?$/.test(path)) return <SearchPage />;
   if (/^\/pais\/?$/.test(path)) return <CountryPage />;
-  return /^\/sobre\/?$/.test(path) ? <AboutPage /> : <HomePage />;
+  if (/^\/sobre\/?$/.test(path)) return <AboutPage />;
+  return /^\/(index\.html|en(\.html)?\/?)?$/.test(path) ? <HomePage /> : <LostPage />;
 }
 
 /** A plain link: the other language is another address, and nobody is sent there without asking. */
