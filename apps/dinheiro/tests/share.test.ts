@@ -30,13 +30,22 @@ describe("a 100-euro note", () => {
     expect(cut([part("devolvido", -5), part("a", 1)], () => "")).toHaveLength(1);
   });
 
-  it("cuts pieces as tall as their share and gives every row room to be read", () => {
-    const { pieces, height } = layout([90, 9, 1], 400);
-    expect(pieces.map((piece) => piece.height)).toEqual([360, 36, 4]);
-    expect(Math.min(...pieces.map((piece) => piece.rowHeight))).toBeGreaterThan(70);
-    expect(pieces.reduce((sum, piece) => sum + piece.rowHeight, 0)).toBe(height);
+  it("cuts pieces as long as their share and gives every name room to be read", () => {
+    const { pieces, length } = layout([90, 9, 1], 400);
+    expect(pieces.map((piece) => piece.length)).toEqual([360, 36, 4]);
+    expect(Math.min(...pieces.map((piece) => piece.slotLength))).toBeGreaterThan(70);
+    expect(pieces.reduce((sum, piece) => sum + piece.slotLength, 0)).toBe(length);
     const last = pieces[2];
-    expect(last && last.top + last.height).toBeLessThanOrEqual(height);
+    expect(last && last.start + last.length).toBeLessThanOrEqual(length);
+  });
+
+  it("shares a given room equally among the names", () => {
+    const { pieces, length } = layout([3, 1], 500, 800);
+    expect(length).toBe(800);
+    expect(pieces.map((piece) => [piece.slotStart, piece.slotLength])).toEqual([
+      [0, 400],
+      [400, 400],
+    ]);
   });
 });
 

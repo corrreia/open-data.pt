@@ -1,4 +1,5 @@
 import { type CSSProperties, useSyncExternalStore } from "react";
+import { Engraving, NOTE } from "./engraving.tsx";
 import { Link } from "./router.tsx";
 import { layout, outOfHundred, type Part, type Piece } from "./share.ts";
 import { euros, readable, shortEuros } from "./text.ts";
@@ -9,57 +10,69 @@ function onWidth(listener: () => void): () => void {
   return () => wide.removeEventListener("change", listener);
 }
 
+/** The drawing's width when the note lies down; it is scaled to the page. */
+const LYING_ROOM = 896;
+
 /**
- * A 100-euro note cut by who the money went to, or came from: `out` has the note on the left and the names after it,
- * `in` has the names first and the note where their parts come together. It is a drawing, not any real note.
+ * A 100-euro note cut by who the money went to, or came from. On a wide screen it lies, with the names in columns; on a
+ * phone it stands, with the names in rows. `out` has the note first and the names after it, `in` the other way round.
  */
 export function Note({ parts, direction, kind }: { parts: Part[]; direction: "out" | "in"; kind: "support" | "contract" }) {
-  const isWide = useSyncExternalStore(onWidth, () => wide.matches);
-  const noteWidth = isWide ? 210 : 104;
-  const width = noteWidth + (isWide ? 150 : 52);
-  const noteHeight = parts.length < 3 ? 260 : 440;
+  const lying = useSyncExternalStore(onWidth, () => wide.matches);
+  const noteLength = lying ? 590 : 320;
+  const noteWidth = (noteLength * NOTE.width) / NOTE.length;
+  const depth = noteWidth + (lying ? 92 : 40);
   const shares = outOfHundred(parts.map((part) => part.amount));
-  const { pieces, height } = layout(
+  const { pieces, length } = layout(
     parts.map((part) => part.amount),
-    noteHeight,
+    noteLength,
+    lying ? LYING_ROOM : undefined,
   );
-  const noteLeft = direction === "out" ? 0 : width - noteWidth;
-  const across = (x: number): number => (direction === "out" ? x : width - x);
+  const across = (depthFromNote: number): number => (direction === "out" ? depthFromNote : depth - depthFromNote);
+  /** A point, from how far it is along the note and how deep. */
+  const at = (along: number, deep: number): string => (lying ? `${along} ${across(deep)}` : `${across(deep)} ${along}`);
+  const [width, height] = lying ? [length, depth] : [depth, length];
+  const noteDepth = direction === "out" ? 0 : depth - noteWidth;
+  const scale = noteLength / NOTE.length;
   const id = `${kind}-${direction}`;
   return (
-    <div className={`cut cut-${direction} cut-${kind}`} style={{ blockSize: height }}>
-      <svg width={width} height={height} aria-hidden="true">
+    <div className={`cut cut-${direction} ${lying ? "cut-lying" : "cut-standing"}`}>
+      <svg width={lying ? "100%" : width} height={lying ? undefined : height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
         <defs>
-          <g id={`note-${id}`}>
-            <Engraving width={noteWidth} height={noteHeight} />
+          <g id={`note-${id}`} transform={lying ? `scale(${scale})` : `translate(0 ${noteLength}) rotate(-90) scale(${scale})`}>
+            <Engraving />
           </g>
-          {pieces.map((piece, index) => (
-            <clipPath key={index} id={`piece-${id}-${index}`}>
-              <rect x="0" y={piece.from} width={noteWidth} height={Math.max(piece.height, 1.5)} />
-            </clipPath>
-          ))}
+          {pieces.map((piece, index) => {
+            const thick = Math.max(piece.length, 1.5);
+            return (
+              <clipPath key={index} id={`piece-${id}-${index}`}>
+                {lying ? <rect x={piece.from} width={thick} height={noteWidth} /> : <rect y={piece.from} width={noteWidth} height={thick} />}
+              </clipPath>
+            );
+          })}
         </defs>
         {pieces.map((piece, index) => {
-          const thick = Math.max(Math.min(piece.height, piece.rowHeight - 20), 1.5);
-          const middle = piece.rowTop + piece.rowHeight / 2;
-          const near = across(noteWidth + 3);
-          const far = across(width);
-          const bend = across((noteWidth + width) / 2);
-          const bottom = piece.top + Math.max(piece.height, 1.5);
+          const half = Math.max(Math.min(piece.length, piece.slotLength - 20), 1.5) / 2;
+          const middle = piece.slotStart + piece.slotLength / 2;
+          const near = noteWidth + 3;
+          const bend = (noteWidth + depth) / 2;
+          const end = piece.start + Math.max(piece.length, 1.5);
           return (
             <path
               key={index}
               className="ribbon"
               style={delay(index)}
-              d={`M${near} ${piece.top}C${bend} ${piece.top} ${bend} ${middle - thick / 2} ${far} ${middle - thick / 2}V${middle + thick / 2}C${bend} ${middle + thick / 2} ${bend} ${bottom} ${near} ${bottom}Z`}
+              d={`M${at(piece.start, near)}C${at(piece.start, bend)} ${at(middle - half, bend)} ${at(middle - half, depth)}L${at(middle + half, depth)}C${at(middle + half, bend)} ${at(end, bend)} ${at(end, near)}Z`}
             />
           );
         })}
-        <g transform={`translate(${noteLeft} 0)`}>
+        <g transform={lying ? `translate(0 ${noteDepth})` : `translate(${noteDepth} 0)`}>
           {pieces.map((piece, index) => (
-            <g key={index} transform={`translate(0 ${piece.top - piece.from})`}>
-              <g className="piece" style={closed(piece, pieces[0])}>
-                <use href={`#note-${id}`} clipPath={`url(#piece-${id}-${index})`} />
+            <g key={index} transform={lying ? `translate(${piece.start - piece.from} 0)` : `translate(0 ${piece.start - piece.from})`}>
+              <g className="piece" style={closed(piece, pieces[0], lying)}>
+                <g clipPath={`url(#piece-${id}-${index})`}>
+                  <use href={`#note-${id}`} />
+                </g>
               </g>
             </g>
           ))}
@@ -78,7 +91,7 @@ export function Note({ parts, direction, kind }: { parts: Part[]; direction: "ou
             </>
           );
           return (
-            <li key={part.key} style={{ blockSize: pieces[index]?.rowHeight, ...delay(index) }}>
+            <li key={part.key} style={{ blockSize: lying ? undefined : pieces[index]?.slotLength, ...delay(index) }}>
               {part.href ? <Link href={part.href}>{content}</Link> : <div>{content}</div>}
             </li>
           );
@@ -89,52 +102,10 @@ export function Note({ parts, direction, kind }: { parts: Part[]; direction: "ou
 }
 
 /** How far a piece moves back to close the note: the cut opens from there. */
-function closed(piece: Piece, first: Piece | undefined): CSSProperties {
+function closed(piece: Piece, first: Piece | undefined, lying: boolean): CSSProperties {
+  const back = `${(first?.start ?? 0) + piece.from - piece.start}px`;
   // SAFETY: React writes custom properties as they are; its types do not list them.
-  return { "--whole": `${(first?.top ?? 0) + piece.from - piece.top}px` } as CSSProperties;
+  return { "--whole": lying ? `${back}, 0` : `0, ${back}` } as CSSProperties;
 }
 
 const delay = (index: number): CSSProperties => ({ animationDelay: `${450 + index * 90}ms` });
-
-/** Fine lines that cross as an engraver's do, so that a piece of the note still looks like a piece of a note. */
-function Engraving({ width, height }: { width: number; height: number }) {
-  const inset = width * 0.07;
-  return (
-    <>
-      <rect width={width} height={height} className="note-paper" />
-      {Array.from({ length: 9 }, (_, line) => (
-        <path key={line} d={wave(width, height, line)} className="note-line" />
-      ))}
-      <path d={rosette(width / 2, height / 2, width * 0.43)} className="note-rosette" />
-      <rect x={inset} y={inset} width={width - inset * 2} height={height - inset * 2} className="note-frame" />
-      <text x={width / 2} y={height / 2} transform={`rotate(-90 ${width / 2} ${height / 2})`} fontSize={width * 0.62} className="note-value">
-        100
-      </text>
-      <text x={width / 2} y={inset + width * 0.21} fontSize={width * 0.17} className="note-corner">
-        100 €
-      </text>
-      <text x={width / 2} y={height - inset - width * 0.09} fontSize={width * 0.17} className="note-corner">
-        100 €
-      </text>
-    </>
-  );
-}
-
-function wave(width: number, height: number, line: number): string {
-  const points: string[] = [];
-  for (let y = 0; y <= height; y += 6) {
-    const angle = (y / height) * Math.PI * 6 + (line * Math.PI) / 4.5;
-    points.push(`${(width / 2 + Math.sin(angle) * width * 0.46 * Math.cos(angle / 7 + line / 5)).toFixed(1)} ${y}`);
-  }
-  return `M${points.join("L")}`;
-}
-
-function rosette(x: number, y: number, radius: number): string {
-  const points: string[] = [];
-  for (let step = 0; step <= 720; step += 1) {
-    const angle = (step / 720) * Math.PI * 14;
-    const reach = radius * (0.72 + 0.28 * Math.cos((angle * 17) / 7));
-    points.push(`${(x + Math.cos(angle) * reach).toFixed(1)} ${(y + Math.sin(angle) * reach).toFixed(1)}`);
-  }
-  return `M${points.join("L")}Z`;
-}

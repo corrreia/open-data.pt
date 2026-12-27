@@ -8,13 +8,19 @@ static files, like `apps/weather/`: no Worker code, no database, and no source o
 ## What it looks like, and why
 
 A 100-euro note, cut. Every page asks one question and answers it with the same drawing: of each 100 euros, who got how
-many. A giver's note is on the left and is cut towards those it went to; a receiver's is on the right, put together from
-those it came from. Every name on it leads to that organisation's own note, which is how the money is followed.
+many. A giver's note comes first and is cut towards those it went to; a receiver's comes last, put together from those
+it came from. It lies down on a wide screen and stands on a phone. Every name on it leads to that organisation's own note, which is how the money is followed.
 
 - The home page is already an answer, for Torres Vedras until another council is chosen inside the question.
 - Yellow is money given (`apoio`), blue is money paid under a contract, on every page. The larger of the two comes first.
-- A piece is as tall as its share. The five largest are named and the others share the last piece. `src/share.ts` does the
-  sums and `src/note.tsx` draws. The note is a drawing of ours and looks like no euro note.
+- A piece is as long as its share. The five largest are named and the others share the last piece. `src/share.ts` does the
+  sums and `src/note.tsx` cuts.
+- The note (`src/engraving.tsx`) has the proportions of a 100-euro note, 147 by 77 mm, and is a drawing of ours after the
+  design the ECB chose in December 2026. The ECB's images of it may not be "altered, adapted, incorporated into
+  other designs" without its written permission
+  ([terms](https://www.ecb.europa.eu/services/data-protection/privacy-statements/html/ecb.terms_use_design_proposals.en.html)),
+  and one of
+  a note in circulation must carry "SPECIMEN" across it, at no more than 72 dpi (Decision ECB/2013/10).
 
 ## How it gets its data
 

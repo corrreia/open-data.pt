@@ -614,6 +614,11 @@ export function AboutPage() {
       </ul>
       <h2>O que este site não diz</h2>
       <p>Não diz que alguém fez algo errado. Um valor alto, só por si, não prova nada: pode pagar uma creche, um lar ou um quartel de bombeiros durante um ano.</p>
+      <h2>A nota</h2>
+      <p>
+        É um desenho deste site, com as proporções de uma nota de 100&nbsp;€ e inspirado na que o Banco Central Europeu escolheu em dezembro de 2026. Não é uma imagem oficial nem
+        de uma nota verdadeira.
+      </p>
       <h2>Listas usadas</h2>
       {home.state === "read" ? (
         <ul>

@@ -314,7 +314,7 @@ section {
 }
 @keyframes cut {
   from {
-    transform: translateY(var(--whole));
+    transform: translate(var(--whole));
   }
 }
 @keyframes appear {
@@ -335,66 +335,50 @@ section {
     animation: none;
   }
 }
-@media (min-width: 46rem) {
-  .cut-in li > * {
-    padding-inline: 0 0.9rem;
-    text-align: end;
-  }
-  .cut-in .part-share {
-    justify-content: flex-end;
-  }
-  .part-share .less {
-    font-size: 1.3rem;
-  }
-  .part-share strong:not(.less) {
-    font-size: 1.8rem;
-  }
-  .part-share span {
-    font-size: 1rem;
-  }
-  .part-name {
-    font-size: 1.05rem;
-  }
+.cut-standing .part-share {
+  flex-direction: column;
 }
 
-/* The note's own ink: green on the yellow table, blue on the blue one. */
-.cut {
-  --note-ink: #0b6b4f;
-  --note-paper: #e9f7ec;
+/* The note lying down, with a column for each name. */
+.cut-lying {
+  flex-direction: column;
 }
-.cut-contract {
-  --note-ink: #1d3b9c;
-  --note-paper: #f0f4ff;
+.cut-lying.cut-in {
+  flex-direction: column-reverse;
 }
-.note-paper {
-  fill: var(--note-paper);
+.cut-lying ol {
+  display: flex;
 }
-.note-line,
-.note-rosette,
-.note-frame {
-  fill: none;
-  stroke: var(--note-ink);
-  stroke-width: 0.8;
+.cut-lying li {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  align-items: flex-start;
 }
-.note-line {
-  opacity: 0.55;
+.cut-lying.cut-in li {
+  align-items: flex-end;
 }
-.note-rosette {
-  fill: var(--note-paper);
-  stroke-width: 0.7;
+.cut-lying li > * {
+  padding: 0.5rem 0.4rem;
+  text-align: center;
 }
-.note-frame {
-  stroke-width: 1.6;
+.cut-lying .part-share {
+  flex-direction: column;
+  align-items: center;
 }
-.note-value,
-.note-corner {
-  fill: var(--note-ink);
+.cut-lying .part-share strong:not(.less) {
+  font-size: 1.9rem;
+}
+.cut-lying .part-share span {
+  margin-block: 0.15rem 0.3rem;
+  font-size: 0.95rem;
+}
+.cut-lying .part-name {
+  -webkit-line-clamp: 4;
+  hyphens: auto;
+}
+.engraving {
   font-weight: 850;
   font-stretch: 125%;
-  text-anchor: middle;
-}
-.note-value {
-  dominant-baseline: central;
 }
 
 dialog {

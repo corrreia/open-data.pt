@@ -30,41 +30,47 @@ export function cut(parts: Part[], others: (count: number) => string, othersHref
   return [...sorted.slice(0, NAMED), { key: "others", name: others(rest.length), amount: rest.reduce((sum, part) => sum + part.amount, 0), href: othersHref }];
 }
 
-const ROW = 78;
+/** The room a name needs beside the note, and the space the scissors leave. */
+const ROW = 94;
 const GAP = 7;
 
+/** One piece, measured along the note: down it when it stands, across it when it lies. */
 export interface Piece {
-  /** Where the piece was in the whole note, and where it lies once cut. */
+  /** Where it was in the whole note, and where it is once cut. */
   from: number;
-  top: number;
-  height: number;
-  rowTop: number;
-  rowHeight: number;
+  start: number;
+  length: number;
+  /** The place of its name: a row beside a standing note, a column under a lying one. */
+  slotStart: number;
+  slotLength: number;
 }
 
 interface Layout {
   pieces: Piece[];
-  height: number;
+  length: number;
 }
 
-/** Lays the pieces beside the rows that name them. Each piece is as tall as its share; a row is never too short to read. */
-export function layout(amounts: number[], noteHeight: number): Layout {
+/**
+ * Lays out the pieces and their names. Each piece is as long as its share. Without `room`, each name has a row as long
+ * as its piece and never too short to read; with it, the names share the room equally.
+ */
+export function layout(amounts: number[], noteLength: number, room?: number): Layout {
   const total = amounts.reduce((sum, amount) => sum + amount, 0);
-  const heights = amounts.map((amount) => (total > 0 ? (amount / total) * noteHeight : 0));
-  const rows = heights.map((height) => Math.max(ROW, height + GAP));
-  const rowsHeight = rows.reduce((sum, row) => sum + row, 0);
-  const spread = noteHeight + GAP * (amounts.length - 1);
-  const height = Math.max(rowsHeight, spread);
+  const lengths = amounts.map((amount) => (total > 0 ? (amount / total) * noteLength : 0));
+  const slots = lengths.map((length) => (room === undefined ? Math.max(ROW, length + GAP) : room / amounts.length));
+  const slotsLength = slots.reduce((sum, slot) => sum + slot, 0);
+  const spread = noteLength + GAP * (amounts.length - 1);
+  const length = Math.max(slotsLength, spread);
   let from = 0;
-  let top = (height - spread) / 2;
-  let rowTop = (height - rowsHeight) / 2;
-  const pieces = heights.map((pieceHeight, index): Piece => {
-    const rowHeight = rows[index] ?? ROW;
-    const piece = { from, top, height: pieceHeight, rowTop, rowHeight };
-    from += pieceHeight;
-    top += pieceHeight + GAP;
-    rowTop += rowHeight;
+  let start = (length - spread) / 2;
+  let slotStart = (length - slotsLength) / 2;
+  const pieces = lengths.map((pieceLength, index): Piece => {
+    const slotLength = slots[index] ?? ROW;
+    const piece = { from, start, length: pieceLength, slotStart, slotLength };
+    from += pieceLength;
+    start += pieceLength + GAP;
+    slotStart += slotLength;
     return piece;
   });
-  return { pieces, height };
+  return { pieces, length };
 }
