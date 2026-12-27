@@ -23,6 +23,13 @@ export function setQuery(query: string): void {
   changed();
 }
 
+/** Where the last link was followed from, so a page can say what the money was being followed from. */
+let from: { href: string; title: string } | undefined;
+export const cameFrom = (): typeof from => from;
+addEventListener("popstate", () => {
+  from = undefined;
+});
+
 export function Link({ href, ...rest }: ComponentProps<"a"> & { href: string }) {
   return (
     <a
@@ -31,6 +38,7 @@ export function Link({ href, ...rest }: ComponentProps<"a"> & { href: string }) 
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
+        from = { href: location.pathname + location.search, title: document.title.replace(/ · [^·]*$/, "") };
         history.pushState(null, "", href);
         changed();
         scrollTo(0, 0);

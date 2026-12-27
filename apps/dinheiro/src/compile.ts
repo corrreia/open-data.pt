@@ -1,5 +1,7 @@
 import {
   cents,
+  type Contracts,
+  contractsWon,
   type Grantor,
   type GrantorRecipients,
   grantorPath,
@@ -7,6 +9,7 @@ import {
   type Home,
   LONG_PREFIX,
   plain,
+  type ProcurementEntity,
   type RecipientSummary,
   type SearchShard,
   searchPath,
@@ -37,11 +40,12 @@ function add(tallies: Map<string, Tally>, key: string, amount: number): void {
   } else tallies.set(key, { amount, subsidies: 1 });
 }
 
-const largestFirst = (a: RecipientSummary, b: RecipientSummary): number => b[2] - a[2] || a[1].localeCompare(b[1], "pt");
+/** Subsidies come before contracts: those who only won contracts follow everyone who was given something. */
+const largestFirst = (a: RecipientSummary, b: RecipientSummary): number => b[2] - a[2] || (b[5]?.[1] ?? 0) - (a[5]?.[1] ?? 0) || a[1].localeCompare(b[1], "pt");
 
 /** Collects the lists year by year, oldest first, and writes them out as the files the pages read. */
 export class Compiler {
-  private readonly recipients = new Map<string, Tally & { name: string }>();
+  private readonly recipients = new Map<string, Tally & { name: string; contracts?: Contracts }>();
   private readonly grantors = new Map<string, Grantor>();
   private readonly given = new Map<string, Map<string, Tally>>();
   private readonly byYear: YearAmounts = {};
@@ -49,6 +53,17 @@ export class Compiler {
 
   addYear(year: number, rows: Iterable<Subsidy>): void {
     for (const row of rows) this.add(year, row);
+  }
+
+  /** IMPIC's register, after the lists: whoever won contracts can be found too, under the name the lists give if they do. */
+  addRegister(entities: Iterable<ProcurementEntity>): void {
+    for (const entity of entities) {
+      const contracts = contractsWon(entity);
+      if (!contracts) continue;
+      const recipient = this.recipients.get(entity.nifEntidade);
+      if (recipient) recipient.contracts = contracts;
+      else this.recipients.set(entity.nifEntidade, { name: entity.desigEntidade.trim(), amount: 0, subsidies: 0, contracts });
+    }
   }
 
   private add(year: number, row: Subsidy): void {
@@ -83,7 +98,11 @@ export class Compiler {
   }
 
   *files(sources: Source[], bakedAt: string): Generator<[path: string, content: Home | Grantor[] | GrantorRecipients | SearchShard]> {
-    const summaries = [...this.recipients].map(([nif, { name, amount, subsidies }]): RecipientSummary => [nif, name, cents(amount), subsidies, kindOf(name)]);
+    const summaries = [...this.recipients].map(([nif, { name, amount, subsidies, contracts }]): RecipientSummary => {
+      const summary: RecipientSummary = [nif, name, cents(amount), subsidies, kindOf(name)];
+      if (contracts) summary.push(contracts);
+      return summary;
+    });
 
     for (const [nif, tallies] of this.given) {
       const listed = this.summarize(tallies);

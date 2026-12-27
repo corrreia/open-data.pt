@@ -5,6 +5,22 @@ The same site also answers at `money.open-data.pt`. Both addresses are in `apps/
 Which organisations receive public money in Portugal, how much, from whom and what for. `apps/dinheiro/` is a site of
 static files, like `apps/weather/`: no Worker code, no database, and no source other than open-data.pt's public API.
 
+## What it looks like, and why
+
+A whole 100-euro note, with ribbons. Every page asks one question and answers it with the same picture: of each 100 euros,
+who got how many. A giver's note comes first and its ribbons run to those it went to; a receiver's comes last, with ribbons
+from those it came from. It lies down on a wide screen and stands on a phone. Every name on it leads to that
+organisation's own note, which is how the money is followed.
+
+- The home page is already an answer, for Torres Vedras until another council is chosen inside the question.
+- Yellow is money given (`apoio`), blue is money paid under a contract, on every page. The larger of the two comes first.
+- A ribbon is as wide at the note as its share. The five largest are named and the others share the last ribbon.
+  `src/share.ts` does the sums and `src/note.tsx` draws.
+- The note is the ECB's own image of the design it chose in December 2026, at 147 by 77 mm to scale. Its
+  [terms](https://www.ecb.europa.eu/services/data-protection/privacy-statements/html/ecb.terms_use_design_proposals.en.html)
+  ask for the image to be reproduced accurately, identified as a design proposal and credited to the ECB, and forbid altering
+  it. So it is never cut, recoloured or drawn over, and the caption under it stays.
+
 ## How it gets its data
 
 Two ways, by what the question needs:
@@ -13,6 +29,9 @@ Two ways, by what the question needs:
   list, `/records?idPrefix=<NIF>-`, and one for its public contracts. The lists' ids start with the recipient's tax
   number and the API keeps records in id order, so each answer reads one or two stored chunks out of about a hundred,
   and none of them counts against the API's stricter limit. Nothing about the organisation is kept here.
+- **Its contracts are asked for with it.** One request per year of `CONTRACT_YEARS` (`src/format.ts`), all at once:
+  `/records?idPrefix=<NIF>-` on `base-contracts-<year>`. One request answers 500; the largest winner has about 10,000 in
+  all and takes some thirty.
 - **Finding one, and what each body gave, is baked.** Searching by a word of a name and adding up by giver take the
   whole of the lists, a million rows that change once a year. `bake.ts` reads them before the build and writes about
   11,000 small JSON files (49 MB) under `public/data/`, which Vite copies into the build. They are not checked in.
@@ -33,8 +52,9 @@ the bake, and `VITE_OPEN_DATA_API` for the pages.
 
 - It states what a body reported, with the list it came from, and accuses nobody. No scores, no flags, no ranking of
   the associations that received the most.
-- No person is listed as a recipient: the API does not serve those rows (see [IGF](publishers/igf.md)). A purpose is
-  free text written by the giver and may still mention someone: the feed drops only those that name a
-  person after a role such as "utente" or "atleta".
-- Guarantees are never added to money given, and contracts won are shown apart from subsidies.
+- No person is listed as a recipient: the API does not serve those rows (see [IGF](publishers/igf.md) and [IMPIC](publishers/impic.md)). A purpose is
+  free text written by the giver, and so is what a contract is for; either may still mention someone: the feeds drop
+  only those that name a person after a role such as "utente" or "atleta".
+- Guarantees are never added to money given, and contracts won are shown apart from subsidies. The search lists whoever
+  only won contracts, from IMPIC's register, after those given money.
 - What is deduced, such as the kind of organisation, says so. Every page offers a way to ask for a correction.

@@ -275,6 +275,54 @@
     "resourceKey": "udata:udata:distribution:16ded979c0f3758a5a94cb5394e6524774ca4ba6aaf4e61960ab572458609628",
     "kind": "udata:distribution"
   },
+  "base-contracts-2015-feed": {
+    "resourceKey": "udata:udata:distribution:7d9ed7c2c558cec4bd6b304cbc128c9107d99e00e886311daa5ab7c28265a3f9",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2016-feed": {
+    "resourceKey": "udata:udata:distribution:c63a04bf69827a594f0dcd3815297356a1272bec72bc160572f69e9b2eed6f4d",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2017-feed": {
+    "resourceKey": "udata:udata:distribution:b0b8d977edf36b0a02c543f7e7c94fa9d30d3ef277e9a834a8c365aa655c14d5",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2018-feed": {
+    "resourceKey": "udata:udata:distribution:f1898c0f95974f332d7b0d089f13f7a564fdc2056b7e2553de0c1bdf5a8497ff",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2019-feed": {
+    "resourceKey": "udata:udata:distribution:ef5700a63fccf30dac1b82c32ec1cf1d85a4e370ebb5c9aaed59ed14d95e961a",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2020-feed": {
+    "resourceKey": "udata:udata:distribution:a020627f2c0d6b81932746dee6aa99a61e7aa8b27aa2fbf076cb2fd9081e965f",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2021-feed": {
+    "resourceKey": "udata:udata:distribution:474f763f3995dc334af6a0e97f48ebd78ceeaf72d7a335f2469b7d42d68f001a",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2022-feed": {
+    "resourceKey": "udata:udata:distribution:df7e1f942840f66e07fcf74f7d4f7cadc291343e319f1fd0a9039e2971a7e48c",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2023-feed": {
+    "resourceKey": "udata:udata:distribution:14a659f42c67c8f1cbfab441fcddb6e18c75d50fb32aa88defe3c108ea572c69",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2024-feed": {
+    "resourceKey": "udata:udata:distribution:67d77bf41e740416c2babd82e80755f68ebc80b4565a1c577a82b08981e2fb94",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2025-feed": {
+    "resourceKey": "udata:udata:distribution:5dc155aff1e6b497557269d6622745e098b4b4f940a64deeb3443952b49a4c9a",
+    "kind": "udata:distribution"
+  },
+  "base-contracts-2026-feed": {
+    "resourceKey": "udata:udata:distribution:add3cf94b4d107631433bf1fb7b9905cba958dac31e9bd15774ca374c96a2df2",
+    "kind": "udata:distribution"
+  },
   "base-procurement-entities-feed": {
     "resourceKey": "udata:udata:distribution:71bce6bd87cabe6a53e0aea8bb3683f921fcf5a5c80e758ea297b0c922838bff",
     "kind": "udata:distribution"

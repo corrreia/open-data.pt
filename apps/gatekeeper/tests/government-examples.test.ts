@@ -4,7 +4,7 @@ import { feedCollection, feedsOf } from "./catalog";
 import { readFixture } from "./support";
 import type { DeclaredFeed } from "@open-data-pt/gatekeeper/catalog";
 
-/** The registries read by the generic table reader; IGF's sheets have their own translator and their own tests. */
+/** The registries read by the generic table reader; IGF and IMPIC's contracts have their own translators and their own tests. */
 const government = feedsOf("udata").filter((example) => example.topics.includes("government") && example.config.transformer === "tabular");
 
 async function normalized(example: DeclaredFeed, observedAt: string) {

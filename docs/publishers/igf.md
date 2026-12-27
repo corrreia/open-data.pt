@@ -12,7 +12,7 @@ new dataset, published between February and April: it needs a file under `feeds/
 ## Quirks
 
 - **People.** Between a third and a half of the lines name a person and their tax number. Only organisations leave the
-  Gatekeeper: `recipients.ts` says how a tax number tells them apart, and what is done with the ones that do not.
+  Gatekeeper: `src/recipients.ts` says how a tax number tells them apart, and what is done with the ones that do not.
   Foreign recipients (`E-…`) may be either, so none is served.
 - **Purposes.** The purpose is free text and may name someone. It is served as `null` when it names a person after a role
   such as "utente", "aluno" or "atleta"; a name with no such word before it still gets through.

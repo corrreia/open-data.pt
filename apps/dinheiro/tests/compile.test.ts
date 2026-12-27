@@ -52,6 +52,26 @@ describe("Compiler", () => {
   });
 });
 
+describe("the register of contracts", () => {
+  it("makes an organisation that only won contracts findable, after those given money, and no person", () => {
+    const compiler = new Compiler();
+    compiler.addYear(2025, [give({ recipient: "Talho Silva, Lda" })]);
+    compiler.addRegister([
+      { nifEntidade: "500000931", desigEntidade: "Talho Costa, Lda", totAdjudicatario: 2, totValorContratIni: 9_000 },
+      { nifEntidade: "201128930", desigEntidade: "Talho de Uma Pessoa", totAdjudicatario: 2, totValorContratIni: 9_000 },
+      { nifEntidade: "500000932", desigEntidade: "Talho Sem Contratos", totAdjudicatario: 0, totValorContratIni: 0 },
+    ]);
+    const files = new Map(compiler.files([], "2026-12-26T00:00:00.000Z"));
+    // SAFETY: format.ts gives these two paths these types.
+    const found = files.get("s/tal.json") as SearchShard;
+    expect(found.recipients).toEqual([
+      ["501128930", "Talho Silva, Lda", 100.1, 1, "company"],
+      ["500000931", "Talho Costa, Lda", 0, 0, "company", [2, 9_000]],
+    ]);
+    expect(files.get("home.json")).toMatchObject({ recipients: 1 });
+  });
+});
+
 describe("recipientOf", () => {
   const entity = { nifEntidade: "501128930", desigEntidade: "Bombeiros", totAdjudicatario: 3, totValorContratIni: 900 };
 

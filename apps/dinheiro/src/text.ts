@@ -27,6 +27,18 @@ export const plural = (value: number, one: string, many: string): string => `${c
 export const KINDS = { association: "Associações e fundações", company: "Empresas", other: "Outras entidades" } satisfies Record<Kind, string>;
 export const KIND = { association: "Associação ou fundação", company: "Empresa", other: "Entidade" } satisfies Record<Kind, string>;
 
+/** The years something covers: "em 2024", "de 2021 a 2025". */
+export function span(years: (number | string)[]): string {
+  const sorted = [...new Set(years.map(Number))].toSorted((a, b) => a - b);
+  return sorted.length < 2 ? `em ${sorted[0] ?? ""}` : `de ${sorted[0]} a ${sorted.at(-1)}`;
+}
+
+/** A council's name as it is said after "a câmara": "MUNICÍPIO DO PORTO" is "do" and "Porto". */
+export function council(name: string): { of: string; place: string } {
+  const [, of, place] = /^(?:munic[ií]pio|c[âa]mara municipal) (d[aeo]s?) (.+)$/i.exec(name.trim()) ?? [];
+  return of && place ? { of: of.toLowerCase(), place: readable(place) } : { of: "de", place: readable(name) };
+}
+
 /** Words Portuguese leaves in lower case inside a name, and initials it leaves in capitals. */
 const SMALL = new Set(["a", "à", "ao", "aos", "as", "às", "com", "da", "das", "de", "do", "dos", "e", "em", "na", "nas", "no", "nos", "o", "os", "para", "por"]);
 const CAPITALS = new Set([

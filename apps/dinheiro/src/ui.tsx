@@ -24,7 +24,7 @@ export function useReading<Content>(key: string, read: () => Promise<Content>): 
 
 export function useTitle(title: string): void {
   useEffect(() => {
-    document.title = `${title} · Dinheiro público`;
+    document.title = `${title} · Siga o dinheiro`;
   }, [title]);
 }
 
@@ -66,19 +66,6 @@ export function Years({ years, amounts, label }: { years: number[]; amounts: Yea
   );
 }
 
-export function Figures({ children }: { children: ReactNode }) {
-  return <dl className="figures">{children}</dl>;
-}
-
-export function Figure({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
-}
-
 export function Row({ href, name, detail, amount }: { href: string; name: string; detail: string; amount: number }) {
   return (
     <li>
@@ -93,7 +80,11 @@ export function Row({ href, name, detail, amount }: { href: string; name: string
   );
 }
 
-export function RecipientRow({ summary: [nif, name, amount, subsidies], guarantees = false }: { summary: RecipientSummary; guarantees?: boolean | undefined }) {
+export function RecipientRow({ summary: [nif, name, amount, subsidies, , contracts], guarantees = false }: { summary: RecipientSummary; guarantees?: boolean | undefined }) {
+  // Who was given nothing is there for its contracts: its amount is theirs, and the line says so.
+  if (contracts && subsidies === 0) {
+    return <Row href={`/recebe/${nif}`} name={name} amount={contracts[1]} detail={`NIF ${nif} · em ${plural(contracts[0], "contrato", "contratos")}`} />;
+  }
   return (
     <Row
       href={`/recebe/${nif}`}

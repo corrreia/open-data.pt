@@ -1,8 +1,8 @@
 import { field, sha256Hex } from "#/index";
 import type { CanonicalRecord, CanonicalSchema, JsonObject, NormalizedRow, StreamingTransform, StreamingTransformer, TransformContext } from "#/index";
 import { gtfsZipEntries } from "#/formats/gtfs/zip";
+import { isOrganisation, namesPerson } from "#/recipients";
 import { odsRows, type OdsRow } from "./ods";
-import { isOrganisation, namesPerson } from "./recipients";
 
 /** The largest list, 2020's, inflates to 698 MiB. */
 const MAX_SHEET_BYTES = 1024 * 1024 * 1024;

@@ -1,4 +1,4 @@
-import { cents, GUARANTEE_FUND, type Kind, type ProcurementEntity, type Subsidy } from "./format.ts";
+import { cents, type Contracts, contractsWon, GUARANTEE_FUND, type Kind, type ProcurementEntity, type Subsidy } from "./format.ts";
 import { kindOf } from "./kind.ts";
 
 export interface GivenSubsidy {
@@ -18,11 +18,8 @@ export interface Recipient {
   /** How many guarantees Fundo de Contragarantia Mútuo gave through it, and their value: not money received. */
   guarantees?: [count: number, amount: number];
   /** Public contracts won since 2012, as IMPIC counts them: how many and their initial value. */
-  contracts?: [count: number, amount: number];
+  contracts?: Contracts;
 }
-
-/** Tax numbers that only organisations have. Others may be a person's, and IMPIC's register names people too. */
-const ORGANISATION = /^(?:5\d{8}|6\d{8}|7[12789]\d{7}|9[89]\d{7})$/;
 
 /** Puts together what the lists of subsidies, oldest first, and IMPIC's register say of one tax number. */
 export function recipientOf(lists: { year: number; rows: Subsidy[] }[], entity: ProcurementEntity | undefined): Recipient | undefined {
@@ -31,8 +28,8 @@ export function recipientOf(lists: { year: number; rows: Subsidy[] }[], entity: 
     .findLast((list) => list.rows.length > 0)
     ?.rows.at(-1)
     ?.recipient.trim();
-  const contractor = entity && entity.totAdjudicatario > 0 && (named !== undefined || ORGANISATION.test(entity.nifEntidade)) ? entity : undefined;
-  const name = named ?? contractor?.desigEntidade.trim();
+  const contracts = entity && contractsWon(entity);
+  const name = named ?? (contracts && entity.desigEntidade.trim());
   if (name === undefined) return undefined;
 
   const recipient: Recipient = { name, kind: kindOf(name), rows: [] };
@@ -49,6 +46,6 @@ export function recipientOf(lists: { year: number; rows: Subsidy[] }[], entity: 
     }
   }
   if (guarantees > 0) recipient.guarantees = [guarantees, cents(guaranteed)];
-  if (contractor) recipient.contracts = [contractor.totAdjudicatario, cents(contractor.totValorContratIni)];
+  if (contracts) recipient.contracts = contracts;
   return recipient;
 }

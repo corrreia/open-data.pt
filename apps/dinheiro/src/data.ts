@@ -1,5 +1,8 @@
 import {
   askedNif,
+  type Contract,
+  CONTRACT_YEARS,
+  contractList,
   type Grantor,
   type GrantorRecipients,
   grantorPath,
@@ -16,6 +19,7 @@ import {
   SHORT_PREFIX,
   words,
 } from "./format.ts";
+import { kindOf } from "./kind.ts";
 import { type Recipient, recipientOf } from "./recipient.ts";
 
 const read = new Map<string, Promise<unknown>>();
@@ -91,11 +95,36 @@ async function askRecipient(nif: string): Promise<Recipient | undefined> {
     ),
     records<ProcurementEntity>(PROCUREMENT, nif),
   ]);
-  return recipientOf(
+  const recipient = recipientOf(
     lists,
     entities.find((entity) => entity.nifEntidade === nif),
   );
+  if (recipient) return recipient;
+  // IMPIC's register is read once a month: a first contract may be newer than it.
+  const name = (await readContracts(nif))[0]?.winner;
+  return name === undefined ? undefined : { name, kind: kindOf(name), rows: [] };
 }
+
+export interface WonContract extends Contract {
+  year: number;
+}
+
+const won = new Map<string, Promise<WonContract[]>>();
+
+/** Every contract one organisation won, the latest signed first: a request for each year, answered at the same time. */
+export function readContracts(nif: string): Promise<WonContract[]> {
+  let reading = won.get(nif);
+  if (!reading) {
+    reading = Promise.all(CONTRACT_YEARS.map(async (year) => (await records<Contract>(contractList(year), `${nif}-`)).map((contract) => ({ ...contract, year })))).then((years) =>
+      years.flat().toSorted((a, b) => signed(b).localeCompare(signed(a)) || (b.price ?? 0) - (a.price ?? 0)),
+    );
+    reading.catch(() => won.delete(nif));
+    won.set(nif, reading);
+  }
+  return reading;
+}
+
+const signed = (contract: Contract): string => contract.signedDate ?? contract.publishedDate ?? "";
 
 export interface Found {
   grantors: Grantor[];
@@ -125,7 +154,7 @@ export async function search(query: string): Promise<Found> {
     const amount = recipient?.rows.reduce((sum, row) => sum + row.amount, 0) ?? 0;
     return {
       grantors: grantors.filter((grantor) => grantor.nif === number),
-      recipients: recipient ? [[number, recipient.name, amount, recipient.rows.length, recipient.kind]] : [],
+      recipients: recipient ? [[number, recipient.name, amount, recipient.rows.length, recipient.kind, recipient.contracts]] : [],
       cut: false,
     };
   }
