@@ -147,6 +147,15 @@ section {
   color: var(--quiet);
   font-size: 0.92rem;
 }
+.after {
+  margin-block: 1rem 0;
+}
+/* Holds the page's place, so that the footer does not jump up and down again. */
+.waiting {
+  min-block-size: 70vh;
+  margin-block: 0;
+  padding-block: 1.75rem;
+}
 
 /* The table, with the note on it. */
 .table {
@@ -301,7 +310,6 @@ figure {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-  hyphens: auto;
   overflow: hidden;
   font-size: 0.95rem;
   font-weight: 600;
@@ -371,7 +379,6 @@ figure {
 }
 .cut-many.cut-lying .part-name {
   font-size: 0.86rem;
-  hyphens: manual;
 }
 
 dialog {
@@ -534,8 +541,7 @@ input::placeholder {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 0.1rem 1rem;
-  padding: 0.7rem 0.5rem;
-  margin-inline: -0.5rem;
+  padding-block: 0.7rem;
   color: var(--ink);
   text-decoration: none;
   border-block-end: 1px solid var(--line);
@@ -622,6 +628,10 @@ button[aria-pressed="true"] {
 .tabs span {
   font-weight: 400;
 }
+.tabs + .entries,
+.tabs + .rows {
+  margin-block-start: 1rem;
+}
 .more {
   margin-block-start: 1rem;
 }
@@ -648,6 +658,15 @@ button[aria-pressed="true"] {
   margin-block-start: 1rem;
   overflow-x: auto;
   scrollbar-width: none;
+}
+/* Six years fit a phone. */
+@media (max-width: 30rem) {
+  .years-tabs {
+    gap: 0.15rem;
+  }
+  .years-tabs button {
+    padding-inline: 0.5rem;
+  }
 }
 .years-tabs button {
   flex: none;

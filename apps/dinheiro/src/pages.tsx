@@ -1,4 +1,4 @@
-import { type ReactNode, useDeferredValue, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useDeferredValue, useEffect, useRef, useState } from "react";
 import { matches, readContracts, readCouncilThemes, readGrantorRecipients, readGrantors, readHome, readRecipient, search, type WonContract } from "./data.ts";
 import {
   askedNif,
@@ -17,13 +17,13 @@ import {
 import { kindOf } from "./kind.ts";
 import { t } from "./messages.ts";
 import { Note } from "./note.tsx";
-import { cameFrom, Link, setInAddress, useInAddress } from "./router.tsx";
+import { BackLink, cameFrom, Link, setInAddress, useInAddress, useKept } from "./router.tsx";
 import { cut, type Part } from "./share.ts";
 import { council, count, euros, readable } from "./text.ts";
 import { type Theme, THEMES } from "./theme.ts";
-import { More, RecipientRow, Row, useReading, useTitle, Waiting, Years } from "./ui.tsx";
+import { More, Outside, RecipientRow, Row, useReading, useTitle, Waiting, Years } from "./ui.tsx";
 
-const ISSUES = "https://github.com/corrreia/open-data.pt/issues/new";
+const CONTACT = "contacto@open-data.pt";
 const KIND_ORDER: Kind[] = ["association", "company", "other"];
 /** Torres Vedras, until another is chosen. */
 const FIRST_COUNCIL = "502173653";
@@ -164,12 +164,7 @@ export function ThemePage({ nif, theme }: { nif: string; theme: Theme }) {
   return (
     <>
       <section className="table table-support opening">
-        <p className="trail">
-          <Link href={byThemePath(nif, year)}>
-            <span aria-hidden="true">← </span>
-            {t.theme.council(grantor.name, year)}
-          </Link>
-        </p>
+        <BackLink href={byThemePath(nif, year)}>{t.theme.council(grantor.name, year)}</BackLink>
         <h1>{name}</h1>
         <p className="kind">{about}</p>
         <YearTabs years={years} chosen={year} />
@@ -186,7 +181,7 @@ export function ThemePage({ nif, theme }: { nif: string; theme: Theme }) {
         <section id="todos" tabIndex={-1}>
           <h2>{t.theme.everyone}</h2>
           <p>{t.theme.follow}</p>
-          <More key={year} items={summaries} step={12}>
+          <More key={year} name={String(year)} items={summaries} step={12}>
             {(shown) => (
               <ul className="rows">
                 {shown.map((summary) => (
@@ -340,7 +335,7 @@ function Results({ query }: { query: string }) {
       {grantors.length > 0 && (
         <section>
           <h3>{t.search.givers}</h3>
-          <More key={query} items={grantors} step={5}>
+          <More key={query} name={`givers ${query}`} items={grantors} step={5}>
             {(shown) => (
               <ul className="rows">
                 {shown.map((grantor) => (
@@ -361,11 +356,11 @@ function Results({ query }: { query: string }) {
         <section>
           <h3>{t.search.receivers}</h3>
           {partial}
-          <More key={query} items={recipients} step={30}>
+          <More key={query} name={`receivers ${query}`} items={recipients} step={30}>
             {(shown) => (
               <ul className="rows">
                 {shown.map((summary) => (
-                  <RecipientRow key={summary[0]} summary={summary} />
+                  <RecipientRow key={summary[0]} summary={summary} numbered />
                 ))}
               </ul>
             )}
@@ -380,7 +375,18 @@ function NotFound({ nif }: { nif: string }) {
   return (
     <section>
       <h1>NIF {nif}</h1>
-      <p>{t.notFound}</p>
+      <p className="lead">{t.notFound}</p>
+    </section>
+  );
+}
+
+/** An address that leads nowhere says so, instead of showing the home page as if it had been asked for. */
+export function LostPage() {
+  useTitle(t.lost.title);
+  return (
+    <section>
+      <h1>{t.lost.title}</h1>
+      <p className="lead">{t.lost.help}</p>
     </section>
   );
 }
@@ -388,14 +394,7 @@ function NotFound({ nif }: { nif: string }) {
 /** The way back to whoever the money was being followed from. */
 function Trail() {
   const from = cameFrom();
-  return (
-    <p className="trail">
-      <Link href={from?.href ?? "/"}>
-        <span aria-hidden="true">← </span>
-        {from?.title ?? t.start}
-      </Link>
-    </p>
-  );
+  return <BackLink href={from?.href ?? "/"}>{from?.title ?? t.start}</BackLink>;
 }
 
 export function RecipientPage({ nif }: { nif: string }) {
@@ -450,7 +449,7 @@ export function RecipientPage({ nif }: { nif: string }) {
       </section>
       <section>
         <h2>{t.recipient.whatFor}</h2>
-        <More items={rows} step={8}>
+        <More name="grants" items={rows} step={8}>
           {(shown) => (
             <ol className="entries">
               {shown.map(({ year, grantorName, amount, decided, purpose }, index) => (
@@ -460,14 +459,22 @@ export function RecipientPage({ nif }: { nif: string }) {
                     {purpose || t.recipient.noPurpose}
                   </p>
                   <p className="quiet">
-                    <span lang="pt">{readable(grantorName)}</span> · {t.recipient.decided(decided)} ·{" "}
-                    <a href={t.productPage(`igf-public-subsidies-${year}`)}>{t.recipient.listOf(year)}</a>
+                    <span lang="pt">{readable(grantorName)}</span> · {t.recipient.decided(decided)} · {t.recipient.listOf(year)}
                   </p>
                 </li>
               ))}
             </ol>
           )}
         </More>
+        <p className="quiet after">
+          {t.recipient.source}{" "}
+          {[...new Set(rows.map((row) => row.year))].map((year, index) => (
+            <Fragment key={year}>
+              {index > 0 && ", "}
+              <Outside href={t.productPage(`igf-public-subsidies-${year}`)}>{year}</Outside>
+            </Fragment>
+          ))}
+        </p>
       </section>
       <section>
         <h2>{t.yearByYear}</h2>
@@ -559,7 +566,8 @@ function ContractsNote({ contracts, counted, givers }: { contracts: WonContract[
 }
 
 function ContractList({ contracts }: { contracts: WonContract[] }) {
-  const [year, setYear] = useState<number>();
+  const [chosen, setChosen] = useKept("contracts", "all");
+  const year = chosen === "all" ? undefined : Number(chosen);
   const years = [...new Set(contracts.map((contract) => contract.year))].toSorted((a, b) => b - a);
   const listed = year === undefined ? contracts : contracts.filter((contract) => contract.year === year);
   return (
@@ -568,13 +576,13 @@ function ContractList({ contracts }: { contracts: WonContract[] }) {
       {years.length > 1 && (
         <div className="tabs" role="group" aria-label={t.contracts.yearOf}>
           {[undefined, ...years].map((candidate) => (
-            <button key={candidate ?? "all"} type="button" aria-pressed={candidate === year} onClick={() => setYear(candidate)}>
+            <button key={candidate ?? "all"} type="button" aria-pressed={candidate === year} onClick={() => setChosen(String(candidate ?? "all"))}>
               {candidate ?? t.contracts.all}
             </button>
           ))}
         </div>
       )}
-      <More key={year} items={listed} step={8}>
+      <More key={year} name={`contracts ${chosen}`} items={listed} step={8}>
         {(shown) => (
           <ol className="entries entries-contract">
             {shown.map((contract) => (
@@ -593,7 +601,7 @@ function ContractList({ contracts }: { contracts: WonContract[] }) {
                     </>
                   )}
                   {contract.winners > 1 && ` · ${t.contracts.wonBy(contract.winners)}`} ·{" "}
-                  <a href={`https://www.base.gov.pt/Base4/pt/detalhe/?type=contratos&id=${contract.contractId}`}>{t.contracts.source}</a>
+                  <Outside href={`https://www.base.gov.pt/Base4/pt/detalhe/?type=contratos&id=${contract.contractId}`}>{t.contracts.source}</Outside>
                 </p>
               </li>
             ))}
@@ -605,8 +613,8 @@ function ContractList({ contracts }: { contracts: WonContract[] }) {
 }
 
 export function GrantorPage({ nif }: { nif: string }) {
-  const [kind, setKind] = useState<Kind>();
-  const [filter, setFilter] = useState("");
+  const [kind, setKind] = useKept("kind", "");
+  const [filter, setFilter] = useKept("filter", "");
   const reading = useReading(`grantor ${nif}`, async () => {
     const [grantors, given, home] = await Promise.all([readGrantors(), readGrantorRecipients(nif), readHome()]);
     return { grantor: grantors.find((candidate) => candidate.nif === nif), given, years: home.years };
@@ -623,7 +631,7 @@ export function GrantorPage({ nif }: { nif: string }) {
   if (!grantor || !given) return <NotFound nif={nif} />;
 
   const present = KIND_ORDER.filter((candidate) => given.counts[candidate] > 0);
-  const chosen = kind ?? present[0] ?? "other";
+  const chosen = present.find((candidate) => candidate === kind) ?? present[0] ?? "other";
   const asked = plain(filter).split(" ").filter(Boolean);
   const ofKind = given.recipients.filter((summary) => summary[4] === chosen);
   const listed = ofKind.filter((summary) => matches(summary[1], asked));
@@ -637,13 +645,13 @@ export function GrantorPage({ nif }: { nif: string }) {
           {t.grantor.kind} · NIF {nif}
         </p>
         <p className="lead">{t.grantor.gave(grantor.total, grantor.guarantees === true, grantor.recipients, Object.keys(grantor.byYear))}</p>
+        {grantor.guarantees && <p>{t.grantor.guarantee}</p>}
+        <Note parts={partsOf(grantor, given)} direction="out" />
         {grantor.municipality && (
-          <p>
+          <p className="small">
             <Link href={byThemePath(nif)}>{t.grantor.byTheme}</Link>
           </p>
         )}
-        {grantor.guarantees && <p>{t.grantor.guarantee}</p>}
-        <Note parts={partsOf(grantor, given)} direction="out" />
       </section>
       <section id="todos" tabIndex={-1}>
         <h2>{t.grantor.everyone}</h2>
@@ -660,7 +668,7 @@ export function GrantorPage({ nif }: { nif: string }) {
         </div>
         {ofKind.length < given.counts[chosen] && <p className="quiet">{t.grantor.largest(ofKind.length)}</p>}
         {listed.length === 0 && <p className="quiet">{t.grantor.none}</p>}
-        <More key={`${chosen} ${filter}`} items={listed} step={12}>
+        <More key={`${chosen} ${filter}`} name={`${chosen} ${filter}`} items={listed} step={12}>
           {(shown) => (
             <ul className="rows">
               {shown.map((summary) => (
@@ -673,7 +681,7 @@ export function GrantorPage({ nif }: { nif: string }) {
       <section>
         <h2>{t.yearByYear}</h2>
         <Years years={years} amounts={grantor.byYear} label={t.grantor.years} />
-        {missing.length > 0 && <p className="quiet">{t.grantor.missing(missing)}</p>}
+        {missing.length > 0 && <p className="quiet after">{t.grantor.missing(missing)}</p>}
       </section>
       <Correction nif={nif} name={readable(grantor.name)} />
     </>
@@ -685,7 +693,7 @@ function Correction({ nif, name, subsidised = true }: { nif: string; name: strin
     <aside className="correction">
       <p>{subsidised ? t.correction.subsidies : t.correction.contracts}</p>
       <p>
-        <a href={`${ISSUES}?title=${encodeURIComponent(`dinheiro.open-data.pt: ${name} (NIF ${nif})`)}`}>{t.correction.ask}</a>
+        {t.correction.ask} <a href={`mailto:${CONTACT}?subject=${encodeURIComponent(`dinheiro.open-data.pt: ${name} (NIF ${nif})`)}`}>{CONTACT}</a>
       </p>
     </aside>
   );
@@ -702,12 +710,12 @@ export function AboutPage() {
         <ul>
           {home.content.sources.map((source) => (
             <li key={source.product}>
-              <a href={t.productPage(source.product)}>{source.product}</a>, {t.about.rows(source.rows)}, <span lang="pt">{source.attribution}</span>
+              <Outside href={t.productPage(source.product)}>{source.product}</Outside>, {t.about.rows(source.rows)}, <span lang="pt">{source.attribution}</span>
             </li>
           ))}
           {CONTRACT_YEARS.map((year) => (
             <li key={year}>
-              <a href={t.productPage(contractList(year))}>{contractList(year)}</a>, IMPIC
+              <Outside href={t.productPage(contractList(year))}>{contractList(year)}</Outside>, IMPIC
             </li>
           ))}
         </ul>

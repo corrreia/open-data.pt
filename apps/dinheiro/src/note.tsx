@@ -4,10 +4,16 @@ import { layout, NAMED, outOfHundred, type Part } from "./share.ts";
 import { t } from "./messages.ts";
 import { euros, readable } from "./text.ts";
 
-const wide = matchMedia("(min-width: 46rem)");
+const WIDE = matchMedia("(min-width: 46rem)");
+/** Ten themes side by side need more room than six names. */
+const WIDER = matchMedia("(min-width: 60rem)");
+const NARROW = matchMedia("(max-width: 23rem)");
 function onWidth(listener: () => void): () => void {
-  wide.addEventListener("change", listener);
-  return () => wide.removeEventListener("change", listener);
+  const queries = [WIDE, WIDER, NARROW];
+  for (const query of queries) query.addEventListener("change", listener);
+  return () => {
+    for (const query of queries) query.removeEventListener("change", listener);
+  };
 }
 
 /** The size of a 100-euro note, in millimetres. */
@@ -22,12 +28,13 @@ const SHORT_ROW = 72;
  * phone it stands, with the names in rows. `out` has the note first and the names after it, `in` the other way round.
  */
 export function Note({ parts, direction }: { parts: Part[]; direction: "out" | "in" }) {
-  const lying = useSyncExternalStore(onWidth, () => wide.matches);
-  const noteLength = lying ? 590 : 320;
-  const noteWidth = (noteLength * NOTE.width) / NOTE.length;
-  const depth = noteWidth + (lying ? 92 : 40);
   /** Themes, which are more and shorter than names. */
   const many = parts.length > NAMED + 1;
+  const lying = useSyncExternalStore(onWidth, () => (many ? WIDER : WIDE).matches);
+  const narrow = useSyncExternalStore(onWidth, () => NARROW.matches);
+  const noteLength = lying ? 590 : narrow ? 240 : 320;
+  const noteWidth = (noteLength * NOTE.width) / NOTE.length;
+  const depth = noteWidth + (lying ? 92 : 40);
   const shares = outOfHundred(parts.map((part) => part.amount));
   const { pieces, length } = layout(
     parts.map((part) => part.amount),
