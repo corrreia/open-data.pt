@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colourOn, css, type Scale, uvName } from "../src/scales.ts";
+import { colourOn, css, type Scale, ticksOf, uvName } from "../src/scales.ts";
 import { regionOf } from "../src/regions.ts";
 
 const SCALE: Scale = [
@@ -24,5 +24,13 @@ describe("uvName", () => {
 describe("regionOf", () => {
   it("puts Lisbon on the mainland, Funchal in Madeira and Ponta Delgada in the Azores", () => {
     expect([-9.14, -16.9, -25.67].map(regionOf)).toEqual(["Continente", "Madeira", "Açores"]);
+  });
+});
+
+describe("ticksOf", () => {
+  it("marks an axis with round numbers that hold every value", () => {
+    expect(ticksOf(7.4, 19.4)).toEqual([5, 10, 15, 20]);
+    expect(ticksOf(0, 0)).toEqual([0, 0.5]);
+    expect(ticksOf(-3.2, 4)).toEqual([-5, 0, 5]);
   });
 });

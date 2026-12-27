@@ -129,7 +129,7 @@ export function Shell({ section, children }: { section: Section; children: React
           <p className="mx-auto w-full max-w-7xl px-4 py-1.5 text-center text-sm text-kumo-default sm:px-6">
             <span className="mr-2 rounded-sm bg-kumo-brand px-1.5 py-0.5 text-xs font-semibold text-white">{SHELL.beta}</span>
             {SHELL.weather}{" "}
-            <a href="https://weather.open-data.pt/" className="font-medium whitespace-nowrap text-kumo-link underline">
+            <a href={SHELL.weatherUrl} className="font-medium whitespace-nowrap text-kumo-link underline">
               {SHELL.openWeather}
             </a>
           </p>

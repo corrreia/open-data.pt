@@ -1,0 +1,664 @@
+/*
+ * dinheiro.open-data.pt: a 100-euro note on a table. The table is yellow for what was given and blue for what was
+ * paid under a contract, everywhere; what follows it is on plain paper.
+ */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#ffffff, #12181f);
+  --panel: light-dark(#f1f4f6, #1b232c);
+  --ink: light-dark(#19212b, #eef2f5);
+  --quiet: light-dark(#53606d, #a5b1bc);
+  --line: light-dark(#d9dfe4, #2d3843);
+  --support: #ffc91f;
+  --contract: #93d3f7;
+  --table-ink: #15130c;
+  --link: light-dark(#0f5673, #7cc4e0);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font:
+    400 1rem/1.5 "Archivo Variable",
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+main:focus {
+  outline: none;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.18em;
+}
+
+.skip {
+  position: absolute;
+  inset-block-start: -4rem;
+  inset-inline-start: 1rem;
+  padding: 0.5rem 0.8rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+.skip:focus {
+  inset-block-start: 0.5rem;
+}
+
+.masthead,
+main > *,
+footer {
+  --edge: max(1.15rem, (100% - 56rem) / 2);
+  padding-inline: var(--edge);
+}
+
+.masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-block-size: 3.5rem;
+  background: #15130c;
+}
+.masthead nav {
+  display: flex;
+  gap: 1.25rem;
+}
+.masthead a:focus-visible {
+  outline-color: #fff;
+}
+.masthead a:hover {
+  text-decoration: underline;
+}
+.masthead a {
+  color: #fff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+}
+/* A phone has no room for both this and the other language; the footer has it too. */
+@media (max-width: 30rem) {
+  .masthead .about {
+    display: none;
+  }
+  .masthead,
+  .masthead nav {
+    gap: 0.8rem;
+  }
+}
+.brand {
+  white-space: nowrap;
+  font-weight: 800;
+  font-stretch: 125%;
+}
+
+footer {
+  margin-block-start: 3rem;
+  padding-block: 1.5rem 2.5rem;
+  border-block-start: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  line-height: 1.12;
+  margin: 0;
+}
+h1 {
+  font-size: clamp(1.8rem, 1.2rem + 2.8vw, 3.1rem);
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+}
+h2 {
+  font-size: clamp(1.45rem, 1.2rem + 1vw, 1.9rem);
+  font-weight: 800;
+  font-stretch: 112%;
+  margin-block-end: 0.6rem;
+}
+p {
+  margin-block: 0 0.75rem;
+  text-wrap: pretty;
+}
+section {
+  margin-block-start: 2.75rem;
+}
+.quiet {
+  color: var(--quiet);
+  font-size: 0.92rem;
+}
+
+/* The table, with the note on it. */
+.table {
+  margin-block-start: 0;
+  padding-block: 1.75rem 2.25rem;
+  color: var(--table-ink);
+  background: var(--support);
+}
+.table-contract {
+  margin-block-start: 3rem;
+  background: var(--contract);
+}
+.table.opening {
+  margin-block-start: 0;
+}
+.table a,
+.table .quiet {
+  color: inherit;
+}
+.table :focus-visible {
+  outline-color: var(--table-ink);
+}
+.lead {
+  margin-block: 0.9rem 1.5rem;
+  max-inline-size: 40rem;
+  font-size: 1.1rem;
+}
+.kind {
+  margin-block: 0.4rem 0;
+}
+.trail {
+  margin-block: -0.75rem 0.5rem;
+}
+.trail a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  font-weight: 600;
+}
+.small {
+  margin-block: 1.25rem 0;
+  max-inline-size: 40rem;
+  font-size: 0.95rem;
+}
+.onward {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 3rem;
+  margin-block-start: 1rem;
+  padding-inline: 1rem;
+  font-weight: 700;
+  text-decoration: none;
+  background: var(--contract);
+  border-radius: 6px;
+}
+.onward-support {
+  background: var(--support);
+}
+.onward:hover {
+  text-decoration: underline;
+}
+
+/* The council's name, set in the question itself: pressing it asks about another. */
+.place {
+  display: inline;
+  min-block-size: 0;
+  padding: 0 0 0.02em;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-block-end: 0.09em solid;
+  border-radius: 0;
+}
+.place:hover {
+  background: rgb(255 255 255 / 0.5);
+}
+.place svg {
+  inline-size: 0.52em;
+  margin-inline-start: 0.22em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+.hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+figure {
+  margin: 0;
+}
+.cut {
+  position: relative;
+  display: flex;
+}
+.cut-in {
+  flex-direction: row-reverse;
+}
+.cut > svg {
+  flex: none;
+  overflow: visible;
+}
+.cut ol {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cut li {
+  display: flex;
+  align-items: center;
+  animation: arrive 0.45s ease-out backwards;
+}
+.cut li > * {
+  display: block;
+  inline-size: 100%;
+  padding: 0.35rem 0.6rem;
+  text-decoration: none;
+  border-radius: 6px;
+}
+.cut-in li > * {
+  padding-inline-start: 0;
+}
+.cut a:hover .part-name,
+.cut a .part-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+.cut a:hover {
+  background: rgb(255 255 255 / 0.5);
+}
+.part-share {
+  display: block;
+  line-height: 1.1;
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-stretch: 112%;
+  white-space: nowrap;
+}
+.part-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  hyphens: auto;
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.ribbon {
+  fill: rgb(255 255 255 / 0.55);
+  animation: appear 0.5s ease-out backwards;
+}
+.ribbon-waived {
+  fill: url("#waived");
+}
+#waived rect {
+  fill: rgb(255 255 255 / 0.8);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cut li,
+  .ribbon {
+    animation: none;
+  }
+}
+
+/* The note lying down, with a column for each name. */
+.cut-lying {
+  flex-direction: column;
+}
+.cut-lying.cut-in {
+  flex-direction: column-reverse;
+}
+.cut-lying ol {
+  display: flex;
+}
+.cut-lying li {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  align-items: flex-start;
+}
+.cut-lying.cut-in li {
+  align-items: flex-end;
+}
+.cut-lying li > * {
+  padding: 0.5rem 0.4rem;
+  text-align: center;
+}
+.cut-lying .part-share {
+  margin-block-end: 0.25rem;
+  font-size: 1.9rem;
+}
+.cut-lying .part-name {
+  -webkit-line-clamp: 4;
+}
+/* Ten themes have to fit where six names do. */
+.cut-many.cut-lying li > * {
+  padding-inline: 0.1rem;
+}
+.cut-many.cut-lying .part-name {
+  font-size: 0.86rem;
+  hyphens: manual;
+}
+
+dialog {
+  inline-size: min(30rem, 100vw - 1.5rem);
+  max-block-size: min(40rem, 100dvh - 1.5rem);
+  padding: 0;
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 400;
+  font-stretch: 100%;
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+dialog form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 0.6rem;
+  padding: 1rem;
+  border-block-end: 1px solid var(--line);
+}
+dialog label {
+  grid-column: 1 / -1;
+}
+dialog ul {
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+dialog li button {
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding-inline: 1rem;
+  text-align: start;
+  border: 0;
+  border-radius: 0;
+}
+dialog > p {
+  padding: 1rem;
+}
+
+.finder h1,
+.finder h2 {
+  margin-block-end: 1rem;
+}
+.finder input {
+  min-block-size: 3.6rem;
+  font-size: 1.15rem;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+}
+.finder h3 {
+  margin-block: 1.75rem 0.5rem;
+  font-size: 1.15rem;
+}
+
+.meanings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.75rem;
+  margin-block: 1rem 1.25rem;
+}
+.meaning {
+  padding: 1rem 1.1rem 1.15rem;
+  color: var(--table-ink);
+  background: var(--support);
+}
+.meaning-contract {
+  background: var(--contract);
+}
+.meaning dt {
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-stretch: 112%;
+}
+.meaning dd {
+  margin: 0.2rem 0 0;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-block-end: 0.35rem;
+}
+input {
+  inline-size: 100%;
+  min-block-size: 2.9rem;
+  padding: 0.5rem 0.85rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--quiet);
+  border-radius: 6px;
+}
+input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+.filter {
+  max-inline-size: 22rem;
+  margin-block: 1rem;
+}
+
+.years {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.years caption {
+  text-align: start;
+  color: var(--quiet);
+  font-size: 0.92rem;
+  padding-block-end: 0.4rem;
+}
+.years th {
+  inline-size: 3.2rem;
+  text-align: start;
+  font-weight: 500;
+}
+.years td {
+  padding-block: 0.3rem;
+}
+.years .number {
+  inline-size: 9.5rem;
+  text-align: end;
+  white-space: nowrap;
+}
+.bar {
+  display: block;
+  block-size: 1rem;
+  background: var(--support);
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+}
+@media (forced-colors: active) {
+  .bar {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
+.rows,
+.entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-block-start: 1px solid var(--line);
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 1rem;
+  padding: 0.7rem 0.5rem;
+  margin-inline: -0.5rem;
+  color: var(--ink);
+  text-decoration: none;
+  border-block-end: 1px solid var(--line);
+}
+.row:hover {
+  background: var(--panel);
+}
+.row:hover .row-name {
+  text-decoration: underline;
+}
+.row-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.row-amount {
+  font-weight: 600;
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.row-detail {
+  grid-column: 1 / -1;
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.entries li {
+  padding-block: 0.9rem;
+  border-block-end: 1px solid var(--line);
+}
+.entries p {
+  margin: 0;
+}
+.entry-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.entry-text {
+  overflow-wrap: anywhere;
+}
+
+/* A few objects run to thousands of words. */
+.entry-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+
+.note,
+.correction {
+  margin-block: 2.75rem 0;
+  padding-block: 1.1rem;
+  background: var(--panel);
+}
+.correction p:last-child {
+  margin: 0;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+button {
+  min-block-size: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--quiet);
+  border-radius: 6px;
+  cursor: pointer;
+}
+button:hover {
+  background: var(--panel);
+}
+button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.tabs span {
+  font-weight: 400;
+}
+.more {
+  margin-block-start: 1rem;
+}
+
+.prose > * {
+  max-inline-size: 40rem;
+}
+.prose {
+  margin-block-start: 1.5rem;
+}
+.prose h2 {
+  margin-block-start: 2rem;
+}
+.prose ul {
+  padding-inline-start: 1.2rem;
+}
+.prose li {
+  margin-block-end: 0.5rem;
+  overflow-wrap: anywhere;
+}
+/* On a table the year is chosen above the note, on one line that scrolls. */
+.years-tabs {
+  flex-wrap: nowrap;
+  margin-block-start: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.years-tabs button {
+  flex: none;
+  color: inherit;
+  background: none;
+  border-color: transparent;
+}
+.years-tabs button:hover {
+  background: rgb(255 255 255 / 0.5);
+}
+.years-tabs button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--table-ink);
+}
