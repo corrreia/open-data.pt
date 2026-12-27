@@ -27,7 +27,6 @@ export const en: Messages = {
   yearByYear: "Year by year",
   underOneEuro: "<€1",
   wholeEuros: (amount) => `€${amount}`,
-  noteCredit: <>Banknote: design proposal, not final. Source: {ECB}</>,
   kind: { association: "Association or foundation", company: "Company", other: "Organisation" },
   kinds: { association: "Associations and foundations", company: "Companies", other: "Other organisations" },
   subsidies: (many) => plural(many, "grant", "grants"),
@@ -48,18 +47,17 @@ export const en: Messages = {
         In {year} it gave {strongEuros(amount)} in grants to {organisations(recipients)}. Tap a theme to see who received it.
       </>
     ),
-    waived: "The striped ribbon is not money handed over: it is fees the council did not charge.",
-    deduced: "The themes are worked out from what the council wrote about each grant and may be wrong.",
+    waived: "Striped: fees the council did not charge.",
+    deduced: "The themes are worked out and may be wrong.",
     everyone: "See everyone who received, in every year",
     twoColours: "Two colours, two different things",
     support: "Grant",
-    supportMeans: "Money, the use of a space or a waived fee that a public body gives to help an activity. A grant to a sports club, for example.",
+    supportMeans: "Help for an activity: money, the use of a space or a waived fee.",
     contract: "Contract",
-    contractMeans: "Payment for a service, a purchase or building work. The company that resurfaced the street, for example.",
+    contractMeans: "Payment for a service, a purchase or building work.",
     bothLegal: (
       <>
-        Both are legal and common. Here you can see who gave, who received and what for. <Link href="/pais">See the whole country</Link> or{" "}
-        <Link href="/sobre">find out where the data comes from</Link>.
+        Both are legal and common. <Link href="/pais">See the whole country</Link>
       </>
     ),
   },

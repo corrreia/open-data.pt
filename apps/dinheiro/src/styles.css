@@ -247,10 +247,6 @@ section {
 figure {
   margin: 0;
 }
-figcaption {
-  margin-block-start: 1rem;
-  font-size: 0.85rem;
-}
 .cut {
   position: relative;
   display: flex;

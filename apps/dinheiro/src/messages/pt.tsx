@@ -30,7 +30,6 @@ export const pt = {
   yearByYear: "Ano a ano",
   underOneEuro: "<1 €",
   wholeEuros: (amount: number): string => `${amount} €`,
-  noteCredit: <>Nota: proposta de desenho, ainda não final. Fonte: {ECB}</>,
   kind: { association: "Associação ou fundação", company: "Empresa", other: "Entidade" } satisfies Record<Kind, string>,
   kinds: { association: "Associações e fundações", company: "Empresas", other: "Outras entidades" } satisfies Record<Kind, string>,
   subsidies: (many: number): string => plural(many, "apoio", "apoios"),
@@ -55,18 +54,17 @@ export const pt = {
         Em {year} deu {strongEuros(amount)} em apoios a {organisations(recipients)}. Toque num tema para ver quem recebeu.
       </>
     ),
-    waived: "A fita às riscas não é dinheiro entregue: são taxas que a câmara não cobrou.",
-    deduced: "Os temas são deduzidos do que a câmara escreveu em cada apoio e podem falhar.",
+    waived: "Às riscas: taxas que a câmara não cobrou.",
+    deduced: "Os temas são deduzidos e podem falhar.",
     everyone: "Ver todos os que receberam, em todos os anos",
     twoColours: "Duas cores, duas coisas diferentes",
     support: "Apoio",
-    supportMeans: "Dinheiro, um espaço ou uma isenção que uma entidade pública dá para ajudar uma atividade. Um subsídio a um clube, por exemplo.",
+    supportMeans: "Uma ajuda a uma atividade: dinheiro, um espaço ou uma isenção.",
     contract: "Contrato",
-    contractMeans: "O pagamento de um serviço, de uma compra ou de uma obra. A empresa que alcatroou a rua, por exemplo.",
+    contractMeans: "O pagamento de um serviço, de uma compra ou de uma obra.",
     bothLegal: (
       <>
-        Os dois são legais e comuns. Aqui vê-se quem deu, quem recebeu e para quê. <Link href="/pais">Ver o país inteiro</Link> ou{" "}
-        <Link href="/sobre">saber de onde vêm os dados</Link>.
+        Os dois são legais e comuns. <Link href="/pais">Ver o país inteiro</Link>
       </>
     ),
   },

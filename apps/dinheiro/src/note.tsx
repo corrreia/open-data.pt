@@ -92,7 +92,6 @@ export function Note({ parts, direction }: { parts: Part[]; direction: "out" | "
           })}
         </ol>
       </div>
-      <figcaption>{t.noteCredit}</figcaption>
     </figure>
   );
 }
