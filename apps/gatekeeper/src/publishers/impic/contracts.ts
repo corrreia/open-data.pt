@@ -18,13 +18,21 @@ const SCHEMA: CanonicalSchema = {
     field("object", "string", true),
     field("contractType", "string", true),
     field("procedure", "category", true),
+    field("legalBasis", "string", true),
+    field("regime", "category", true),
+    field("bidders", "number", true),
     field("cpv", "identifier", true),
     field("cpvDescription", "string", true),
     field("price", "number", true, "EUR"),
+    field("basePrice", "number", true, "EUR"),
     field("signedDate", "date", true),
     field("publishedDate", "date", true),
   ],
 };
+
+/** Nearly every contract cites the Código dos Contratos Públicos: its name is left out, so that a year fits in what a feed may send. */
+const OF_THE_CODE = / do Código dos Contratos Públicos$/;
+const THE_CODE = /^Código dos Contratos Públicos,? /;
 
 /**
  * A year of Portal BASE's contracts, from IMPIC's ZIP to one record per contract and organisation that won it.
@@ -35,7 +43,7 @@ const SCHEMA: CanonicalSchema = {
  */
 export class ContractsTransformer implements StreamingTransformer {
   readonly id = "impic-contracts-v1";
-  readonly version = "1";
+  readonly version = "2";
 
   async transform(body: ReadableStream<Uint8Array>, context: TransformContext): Promise<StreamingTransform> {
     const slug = context.feed.config.productSlug;
@@ -106,6 +114,8 @@ function recordsOf(contract: JsonObject): CanonicalRecord[] | undefined {
   const object = text(contract.objectoContrato);
   const mainCpv = isJsonArray(contract.CPV) ? contract.CPV.find(isJsonObject) : undefined;
   const price = contract.precoContratual;
+  const basePrice = contract.precoBaseProcedimento;
+  const bidders = isJsonArray(contract.concorrentes) ? new Set(contract.concorrentes.filter(isJsonString)).size : 0;
   const signedDate = calendarDate(contract.dataCelebracaoContrato);
   const publishedDate = calendarDate(contract.dataPublicacao);
   const dated = signedDate ?? publishedDate;
@@ -130,9 +140,15 @@ function recordsOf(contract: JsonObject): CanonicalRecord[] | undefined {
         object: object && !namesPerson(object) ? object : null,
         contractType: isJsonArray(contract.tipoContrato) ? contract.tipoContrato.filter(isJsonString).join("; ") || null : null,
         procedure: text(contract.tipoprocedimento),
+        legalBasis: text(contract.fundamentacao)?.replace(OF_THE_CODE, "") ?? null,
+        regime: text(contract.regime)?.replace(THE_CODE, "") ?? null,
+        // An empty list is one nobody filled in, not a procedure without bidders.
+        bidders: bidders > 0 ? bidders : null,
         cpv: text(mainCpv?.cpvID),
         cpvDescription: text(mainCpv?.cpvdescricao),
         price: isJsonNumber(price) ? price : null,
+        // Zero is how a price nobody set is written.
+        basePrice: isJsonNumber(basePrice) && basePrice > 0 ? basePrice : null,
         signedDate,
         publishedDate,
       },
