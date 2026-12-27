@@ -1,7 +1,8 @@
 import { type CSSProperties, useSyncExternalStore } from "react";
 import { Link } from "./router.tsx";
-import { layout, outOfHundred, type Part } from "./share.ts";
-import { euros, readable, shortEuros } from "./text.ts";
+import { layout, NAMED, outOfHundred, type Part } from "./share.ts";
+import { t } from "./messages.ts";
+import { euros, readable } from "./text.ts";
 
 const wide = matchMedia("(min-width: 46rem)");
 function onWidth(listener: () => void): () => void {
@@ -13,6 +14,8 @@ function onWidth(listener: () => void): () => void {
 const NOTE = { length: 147, width: 77 };
 /** The drawing's width when the note lies down; it is scaled to the page. */
 const LYING_ROOM = 896;
+/** The room a theme of two lines needs beside a standing note. */
+const SHORT_ROW = 72;
 
 /**
  * A 100-euro note, whole, with a ribbon for each one the money went to or came from, as wide as its share. On a wide screen it lies, with the names in columns; on a
@@ -23,11 +26,14 @@ export function Note({ parts, direction }: { parts: Part[]; direction: "out" | "
   const noteLength = lying ? 590 : 320;
   const noteWidth = (noteLength * NOTE.width) / NOTE.length;
   const depth = noteWidth + (lying ? 92 : 40);
+  /** Themes, which are more and shorter than names. */
+  const many = parts.length > NAMED + 1;
   const shares = outOfHundred(parts.map((part) => part.amount));
   const { pieces, length } = layout(
     parts.map((part) => part.amount),
     noteLength,
     lying ? LYING_ROOM : undefined,
+    many ? SHORT_ROW : undefined,
   );
   const across = (depthFromNote: number): number => (direction === "out" ? depthFromNote : depth - depthFromNote);
   /** A point, from how far it is along the note and how deep. */
@@ -37,8 +43,11 @@ export function Note({ parts, direction }: { parts: Part[]; direction: "out" | "
   const noteStart = pieces[0]?.start ?? 0;
   return (
     <figure>
-      <div className={`cut cut-${direction} ${lying ? "cut-lying" : "cut-standing"}`}>
+      <div className={`cut cut-${direction} ${lying ? "cut-lying" : "cut-standing"} ${many ? "cut-many" : ""}`}>
         <svg width={lying ? "100%" : width} height={lying ? undefined : height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+          <pattern id="waived" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="3.5" height="7" />
+          </pattern>
           {pieces.map((piece, index) => {
             const half = Math.max(Math.min(piece.length, piece.slotLength - 20), 1.5) / 2;
             const middle = piece.slotStart + piece.slotLength / 2;
@@ -49,7 +58,7 @@ export function Note({ parts, direction }: { parts: Part[]; direction: "out" | "
             return (
               <path
                 key={index}
-                className="ribbon"
+                className={parts[index]?.waived ? "ribbon ribbon-waived" : "ribbon"}
                 style={delay(index)}
                 d={`M${at(piece.start, near)}C${at(piece.start, bend)} ${at(middle - half, bend)} ${at(middle - half, depth)}L${at(middle + half, depth)}C${at(middle + half, bend)} ${at(end, bend)} ${at(end, near)}Z`}
               />
@@ -67,11 +76,12 @@ export function Note({ parts, direction }: { parts: Part[]; direction: "out" | "
             const share = shares[index] ?? 0;
             const content = (
               <>
-                <span className="part-share">
-                  <strong className={share === 0 ? "less" : undefined}>{share === 0 ? "menos de 1 €" : `${share} €`}</strong>{" "}
-                  <span title={euros(part.amount)}>{shortEuros(part.amount)}</span>
+                <strong className="part-share" title={euros(part.amount)}>
+                  {share === 0 ? t.underOneEuro : t.wholeEuros(share)}
+                </strong>
+                <span className="part-name" lang={part.own ? undefined : "pt"}>
+                  {part.own ? part.name : readable(part.name)}
                 </span>
-                <span className="part-name">{readable(part.name)}</span>
               </>
             );
             return (
@@ -82,10 +92,7 @@ export function Note({ parts, direction }: { parts: Part[]; direction: "out" | "
           })}
         </ol>
       </div>
-      <figcaption>
-        Nota: proposta de desenho, ainda não final. Fonte:{" "}
-        <a href="https://www.ecb.europa.eu/euro/banknotes/future_banknotes/selected-design/html/index.en.html">Banco Central Europeu</a>
-      </figcaption>
+      <figcaption>{t.noteCredit}</figcaption>
     </figure>
   );
 }

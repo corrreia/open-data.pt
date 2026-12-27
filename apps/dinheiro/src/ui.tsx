@@ -1,7 +1,8 @@
 import { type ReactNode, useEffect, useState } from "react";
 import type { RecipientSummary, YearAmounts } from "./format.ts";
 import { Link } from "./router.tsx";
-import { count, euros, plural, readable, shortEuros } from "./text.ts";
+import { t } from "./messages.ts";
+import { euros, readable, shortEuros } from "./text.ts";
 
 export type Reading<Content> = { state: "reading" } | { state: "failed" } | { state: "read"; content: Content };
 
@@ -24,18 +25,18 @@ export function useReading<Content>(key: string, read: () => Promise<Content>): 
 
 export function useTitle(title: string): void {
   useEffect(() => {
-    document.title = `${title} · Siga o dinheiro`;
+    document.title = `${title} · ${t.site}`;
   }, [title]);
 }
 
 export function Waiting({ reading }: { reading: Reading<unknown> }) {
   return reading.state === "failed" ? (
     <p role="alert" className="note">
-      Não foi possível ler os dados. Verifique a ligação e atualize a página.
+      {t.failed}
     </p>
   ) : (
     <p role="status" className="quiet">
-      A ler os dados…
+      {t.reading}
     </p>
   );
 }
@@ -70,7 +71,9 @@ export function Row({ href, name, detail, amount }: { href: string; name: string
   return (
     <li>
       <Link href={href} className="row">
-        <span className="row-name">{readable(name)}</span>
+        <span className="row-name" lang="pt">
+          {readable(name)}
+        </span>
         <span className="row-amount" title={euros(amount)}>
           {shortEuros(amount)}
         </span>
@@ -83,16 +86,9 @@ export function Row({ href, name, detail, amount }: { href: string; name: string
 export function RecipientRow({ summary: [nif, name, amount, subsidies, , contracts], guarantees = false }: { summary: RecipientSummary; guarantees?: boolean | undefined }) {
   // Who was given nothing is there for its contracts: its amount is theirs, and the line says so.
   if (contracts && subsidies === 0) {
-    return <Row href={`/recebe/${nif}`} name={name} amount={contracts[1]} detail={`NIF ${nif} · em ${plural(contracts[0], "contrato", "contratos")}`} />;
+    return <Row href={`/recebe/${nif}`} name={name} amount={contracts[1]} detail={`NIF ${nif} · ${t.inContracts(contracts[0])}`} />;
   }
-  return (
-    <Row
-      href={`/recebe/${nif}`}
-      name={name}
-      amount={amount}
-      detail={`NIF ${nif} · ${guarantees ? plural(subsidies, "garantia", "garantias") : plural(subsidies, "apoio", "apoios")}`}
-    />
-  );
+  return <Row href={`/recebe/${nif}`} name={name} amount={amount} detail={`NIF ${nif} · ${guarantees ? t.guarantees(subsidies) : t.subsidies(subsidies)}`} />;
 }
 
 /** A long list, a screenful at a time. */
@@ -103,7 +99,7 @@ export function More<Item>({ items, step, children }: { items: Item[]; step: num
       {children(items.slice(0, shown))}
       {items.length > shown && (
         <button type="button" className="more" onClick={() => setShown(shown + step)}>
-          Mostrar mais {count(Math.min(step, items.length - shown))} de {count(items.length - shown)}
+          {t.more(Math.min(step, items.length - shown), items.length - shown)}
         </button>
       )}
     </>

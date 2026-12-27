@@ -92,7 +92,18 @@ footer {
   align-items: center;
   min-block-size: 2.75rem;
 }
+/* A phone has no room for both this and the other language; the footer has it too. */
+@media (max-width: 30rem) {
+  .masthead .about {
+    display: none;
+  }
+  .masthead,
+  .masthead nav {
+    gap: 0.8rem;
+  }
+}
 .brand {
+  white-space: nowrap;
   font-weight: 800;
   font-stretch: 125%;
 }
@@ -283,29 +294,18 @@ figcaption {
   background: rgb(255 255 255 / 0.5);
 }
 .part-share {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 0.5rem;
+  display: block;
   line-height: 1.1;
-}
-.part-share strong {
-  font-size: 1.45rem;
+  font-size: 1.5rem;
   font-weight: 800;
   font-stretch: 112%;
-  white-space: nowrap;
-}
-.part-share .less {
-  font-size: 1.05rem;
-}
-.part-share span {
-  font-size: 0.85rem;
   white-space: nowrap;
 }
 .part-name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
+  hyphens: auto;
   overflow: hidden;
   font-size: 0.95rem;
   font-weight: 600;
@@ -315,6 +315,12 @@ figcaption {
 .ribbon {
   fill: rgb(255 255 255 / 0.55);
   animation: appear 0.5s ease-out backwards;
+}
+.ribbon-waived {
+  fill: url("#waived");
+}
+#waived rect {
+  fill: rgb(255 255 255 / 0.8);
 }
 @keyframes appear {
   from {
@@ -332,9 +338,6 @@ figcaption {
   .ribbon {
     animation: none;
   }
-}
-.cut-standing .part-share {
-  flex-direction: column;
 }
 
 /* The note lying down, with a column for each name. */
@@ -360,19 +363,19 @@ figcaption {
   text-align: center;
 }
 .cut-lying .part-share {
-  flex-direction: column;
-  align-items: center;
-}
-.cut-lying .part-share strong:not(.less) {
+  margin-block-end: 0.25rem;
   font-size: 1.9rem;
-}
-.cut-lying .part-share span {
-  margin-block: 0.15rem 0.3rem;
-  font-size: 0.95rem;
 }
 .cut-lying .part-name {
   -webkit-line-clamp: 4;
-  hyphens: auto;
+}
+/* Ten themes have to fit where six names do. */
+.cut-many.cut-lying li > * {
+  padding-inline: 0.1rem;
+}
+.cut-many.cut-lying .part-name {
+  font-size: 0.86rem;
+  hyphens: manual;
 }
 
 dialog {
@@ -642,4 +645,24 @@ button[aria-pressed="true"] {
 .prose li {
   margin-block-end: 0.5rem;
   overflow-wrap: anywhere;
+}
+/* On a table the year is chosen above the note, on one line that scrolls. */
+.years-tabs {
+  flex-wrap: nowrap;
+  margin-block-start: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.years-tabs button {
+  flex: none;
+  color: inherit;
+  background: none;
+  border-color: transparent;
+}
+.years-tabs button:hover {
+  background: rgb(255 255 255 / 0.5);
+}
+.years-tabs button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--table-ink);
 }

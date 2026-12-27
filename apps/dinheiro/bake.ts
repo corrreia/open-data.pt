@@ -53,10 +53,7 @@ const READERS = 3;
 /** The API's answers may come from a cache this old, so rows read sooner after a change may be the ones before it. */
 const CACHED_MS = 10 * 60_000;
 /** The code a digest comes from: when it changes, digests made by the old one are not used. */
-const MADE_BY = createHash("sha256")
-  .update(readFileSync(new URL("src/digest.ts", import.meta.url)))
-  .update(readFileSync(new URL("src/format.ts", import.meta.url)))
-  .digest("hex");
+const MADE_BY = ["digest", "format", "theme"].reduce((hash, name) => hash.update(readFileSync(new URL(`src/${name}.ts`, import.meta.url))), createHash("sha256")).digest("hex");
 
 interface Published<Digest> {
   madeBy: string;

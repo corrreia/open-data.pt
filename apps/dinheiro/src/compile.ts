@@ -2,13 +2,15 @@ import type { RegisterDigest, SubsidyDigest } from "./digest.ts";
 import {
   cents,
   type Contracts,
+  councilPath,
+  type CouncilThemes,
   type Grantor,
   type GrantorRecipients,
   grantorPath,
   GUARANTEE_FUND,
   type Home,
+  isCouncil,
   LONG_PREFIX,
-  plain,
   type RecipientSummary,
   type SearchShard,
   searchPath,
@@ -38,6 +40,7 @@ export class Compiler {
   private readonly recipients = new Map<string, Tally & { name: string; contracts?: Contracts }>();
   private readonly grantors = new Map<string, Grantor>();
   private readonly given = new Map<string, Map<string, Tally>>();
+  private readonly councils = new Map<string, CouncilThemes["years"]>();
   private readonly byYear: YearAmounts = {};
   private subsidies = 0;
 
@@ -48,7 +51,7 @@ export class Compiler {
       if (recipient) recipient.name = name;
       else this.recipients.set(nif, { name, amount: 0, subsidies: 0 });
     }
-    for (const { nif, name, given } of digest.grantors) {
+    for (const { nif, name, given, themes } of digest.grantors) {
       let grantor = this.grantors.get(nif);
       if (!grantor) {
         grantor = { nif, name, total: 0, associations: 0, subsidies: 0, recipients: 0, byYear: {} };
@@ -57,9 +60,18 @@ export class Compiler {
         this.given.set(nif, new Map());
       }
       grantor.name = name;
-      if (/^(municipio|camara municipal) d/.test(plain(name))) grantor.municipality = true;
+      if (isCouncil(name)) grantor.municipality = true;
       for (const [recipient, amount, subsidies] of given) this.add(year, grantor, recipient, amount, subsidies);
+      if (themes) this.addThemes(year, nif, themes);
     }
+  }
+
+  private addThemes(year: number, nif: string, themes: NonNullable<SubsidyDigest["grantors"][number]["themes"]>): void {
+    const years = this.councils.get(nif) ?? {};
+    this.councils.set(nif, years);
+    const given = (years[year] ??= {});
+    for (const [theme, recipient, amount, subsidies] of themes) (given[theme] ??= []).push([recipient, cents(amount), subsidies]);
+    for (const recipients of Object.values(given)) recipients.sort((a, b) => b[1] - a[1]);
   }
 
   /** IMPIC's register, after the lists: whoever won contracts can be found too, under the name the lists give if they do. */
@@ -92,7 +104,7 @@ export class Compiler {
     this.subsidies += subsidies;
   }
 
-  *files(sources: Source[], bakedAt: string): Generator<[path: string, content: Home | Grantor[] | GrantorRecipients | SearchShard]> {
+  *files(sources: Source[], bakedAt: string): Generator<[path: string, content: Home | Grantor[] | GrantorRecipients | CouncilThemes | SearchShard]> {
     const summaries = [...this.recipients].map(([nif, { name, amount, subsidies, contracts }]): RecipientSummary => {
       const summary: RecipientSummary = [nif, name, cents(amount), subsidies, kindOf(name)];
       if (contracts) summary.push(contracts);
@@ -110,6 +122,10 @@ export class Compiler {
       grantor.total = cents(grantor.total);
       grantor.associations = cents(listed.reduce((sum, summary) => (summary[4] === "association" ? sum + summary[2] : sum), 0));
       for (const [year, amount] of Object.entries(grantor.byYear)) grantor.byYear[year] = cents(amount);
+    }
+    for (const [nif, years] of this.councils) {
+      const recipients = Object.values(years).flatMap((themes) => Object.values(themes).flatMap((given) => given.map(([recipient]) => recipient)));
+      yield [councilPath(nif), { names: Object.fromEntries([...new Set(recipients)].map((recipient) => [recipient, this.recipients.get(recipient)?.name ?? recipient])), years }];
     }
     yield ["grantors.json", [...this.grantors.values()].toSorted((a, b) => b.total - a.total)];
 

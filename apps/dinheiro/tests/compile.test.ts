@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Compiler } from "../src/compile.ts";
 import { digestRegister, digestSubsidies } from "../src/digest.ts";
-import type { Grantor, GrantorRecipients, Home, SearchShard, Subsidy } from "../src/format.ts";
+import type { CouncilThemes, Grantor, GrantorRecipients, Home, SearchShard, Subsidy } from "../src/format.ts";
 import { kindOf } from "../src/kind.ts";
 import { recipientOf } from "../src/recipient.ts";
 
@@ -47,6 +47,13 @@ describe("Compiler", () => {
     const given = file<GrantorRecipients>("g/502173653.json");
     expect(given.recipients.map((summary) => summary[2])).toEqual([200.4, 5]);
     expect(given.counts).toEqual({ association: 1, company: 1, other: 0 });
+  });
+
+  it("shares out what a council gave by what it was for, year by year", () => {
+    const themes = file<CouncilThemes>("c/502173653.json");
+    expect(themes.years).toEqual({ 2024: { bombeiros: [["501128930", 100.3, 2]], outros: [["500000930", 5, 1]] }, 2025: { bombeiros: [["501128930", 100.1, 1]] } });
+    expect(themes.names["501128930"]).toBe("ASSOCIAÇÃO DOS BOMBEIROS");
+    expect(files.has("c/504441434.json")).toBe(false);
   });
 
   it("files a recipient under each word of its name", () => {
@@ -124,7 +131,7 @@ describe("the digest of a list", () => {
     const digest = digestSubsidies([give({ amount: 1 }), give({ recipient: " Bombeiros ", grantor: "CM Torres Vedras", amount: 2 })]);
     expect(digest).toEqual({
       recipients: [["501128930", "Bombeiros"]],
-      grantors: [{ nif: "502173653", name: "CM Torres Vedras", given: [["501128930", 3, 2]] }],
+      grantors: [{ nif: "502173653", name: "CM Torres Vedras", given: [["501128930", 3, 2]], themes: [["bombeiros", "501128930", 1, 1]] }],
     });
   });
 
