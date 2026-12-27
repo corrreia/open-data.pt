@@ -11,6 +11,24 @@ describe("themeOf", () => {
     expect(themeOf("Subsídio", "Associação X")).toBe("outros");
   });
 
+  it("goes by what is said first when a purpose names several things", () => {
+    expect(themeOf("Apoio ao funcionamento do lar e transporte de alunos", "Associação X")).toBe("social");
+    expect(themeOf("Bandas, Escolas de Música e Formação de Músicos", "Sociedade Filarmónica Y")).toBe("cultura");
+  });
+
+  it("does not let a passing word outweigh the name", () => {
+    expect(themeOf("Cedência gratuita do edifício escolar", "RANCHO FOLCLÓRICO AS LAVADEIRAS")).toBe("cultura");
+    expect(themeOf("Apoio ao investimento", "SANTA CASA DA MISERICÓRDIA DE AMARES")).toBe("social");
+    expect(themeOf("Apoio para organização de eventos desportivos", "Associação Académica")).toBe("desporto");
+    expect(themeOf("COVID-19 - Fundo Lisboa Protege", "CANAL DOS SENTIDOS, LDA")).toBe("economia");
+  });
+
+  it("keeps a fire brigade with the fire brigades, whatever it was paid to do", () => {
+    expect(themeOf("Assistência a banhistas na época balnear e nas piscinas", "BOMBEIROS VOLUNTÁRIOS DE ANGRA")).toBe("bombeiros");
+    expect(themeOf("Plano de segurança da prova desportiva Granfondo", "BOMBEIROS VOLUNTÁRIOS DE MELGAÇO")).toBe("bombeiros");
+    expect(themeOf("Apoio a idosos", "ASSOCIAÇÃO HUMANITÁRIA DE SOLIDARIEDADE DE ALBUFEIRA")).toBe("social");
+  });
+
   it("keeps fees that were not charged apart from money that was given", () => {
     expect(themeOf("Isenção de taxas do pavilhão desportivo", "Clube de Futebol Z")).toBe("taxas");
   });

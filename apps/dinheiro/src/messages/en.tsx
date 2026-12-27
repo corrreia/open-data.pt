@@ -66,7 +66,7 @@ export const en: Messages = {
     festas: { name: "Festivals and events", about: "Carnival, fairs, local festivals and other events." },
     desporto: { name: "Sport", about: "Clubs, competitions, sports halls and pitches." },
     escolas: { name: "Schools", about: "Meals, after-school activities, nurseries and scholarships." },
-    cultura: { name: "Culture and associations", about: "Bands, theatre, museums, heritage and local associations." },
+    cultura: { name: "Culture and associations", about: "Bands, theatre, museums, churches and local associations." },
     bombeiros: { name: "Fire brigades", about: "Running costs, vehicles, crews and civil protection." },
     social: { name: "Social care and health", about: "Older people, families, disability, housing and health." },
     servicos: { name: "Environment and transport", about: "Waste, water, buses, green spaces and animals." },

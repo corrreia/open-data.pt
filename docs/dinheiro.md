@@ -17,6 +17,11 @@ organisation's own note, which is how the money is followed.
 - Nobody publishes themes. `src/theme.ts` works them out from the purpose and, when that says nothing, from the name of who
   received it, and the page says so. Fees a council did not charge are a theme of their own, with a striped ribbon, because
   they are not money handed over.
+- The themes were audited in December 2026 against grants read one by one, without seeing the rules' answer. On 490 grants
+  that the rules had not been corrected with, they were wrong for 7.5% of the money (give or take 4) and, taking one grant from each of
+  the 308 councils, for 6.2% (give or take 3); before the audit it was 15.0% and 13.0%. The reader and the author of the rules were
+  the same, and purposes that name several things have no single right answer. To change a rule, read a new sample: the
+  one a rule was corrected with always looks better than it is.
 - Yellow is money given (`apoio`), blue is money paid under a contract, on every page. The larger of the two comes first.
 - A ribbon is as wide at the note as its share. The five largest are named and the others share the last ribbon; themes are all named.
   `src/share.ts` does the sums and `src/note.tsx` draws.

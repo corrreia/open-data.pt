@@ -73,7 +73,7 @@ export const pt = {
     festas: { name: "Festas e eventos", about: "Carnaval, feiras, festas populares e outros eventos." },
     desporto: { name: "Desporto", about: "Clubes, provas, pavilhões e relvados." },
     escolas: { name: "Escolas", about: "Refeições, atividades depois das aulas, creches e bolsas." },
-    cultura: { name: "Cultura e associações", about: "Bandas, teatro, museus, património e coletividades." },
+    cultura: { name: "Cultura e associações", about: "Bandas, teatro, museus, igrejas e coletividades." },
     bombeiros: { name: "Bombeiros", about: "Funcionamento, viaturas, equipas e proteção civil." },
     social: { name: "Apoio social e saúde", about: "Idosos, famílias, deficiência, habitação e saúde." },
     servicos: { name: "Ambiente e transportes", about: "Lixo, água, autocarros, espaços verdes e animais." },
