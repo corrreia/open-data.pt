@@ -6,5 +6,6 @@ export const PUBLISHER: PublisherDefinition = {
   name: "Porto Digital",
   url: "https://www.portodigital.pt/",
   sources: ["broker.fiware.urbanplatform.portodigital.pt"],
+  logo: "png",
   feeds: [portoAirQuality, portoNoiseLevels],
 };
