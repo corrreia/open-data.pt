@@ -28,8 +28,8 @@ A product is one table. Its `role` says how it changes:
 
 1. GET /api/products — list products with slug, role, schema, rowCount, watermark, stale, and updatedAt.
 2. GET /api/products/{slug} — one product's metadata.
-3. GET /api/products/{slug}/records?limit=500 — current rows. Follow `nextCursor`, or take every row at once from /api/products/{slug}/records/all.
-4. GET /api/products/{slug}/series?limit=1000 — the bounded current series window.
+3. GET /api/products/{slug}/records?limit=500 — current rows. Follow `nextCursor`, or take every row at once from /api/products/{slug}/records/all. Every role but time-series.
+4. GET /api/products/{slug}/series?limit=1000 — the bounded current series window. Only time-series. The wrong one of the two answers 404 and names the right path.
 5. GET /api/products/{slug}/events?from=<ISO>&to=<ISO>&limit=200 — applicable event revisions in a bounded UTC interval. Optional: knownAt, cursor.
 6. GET /api/products/{slug}/changes/range?from=<ISO>&to=<ISO>&limit=200 — durable changes in a bounded knowledge-time interval. Optional: cursor.
 7. GET /api/products/{slug}/series/range?from=<ISO>&to=<ISO>&limit=1000 — deduplicated historical points. Optional: seriesKey, cursor.
