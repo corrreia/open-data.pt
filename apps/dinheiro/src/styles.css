@@ -681,3 +681,50 @@ button[aria-pressed="true"] {
   color: #fff;
   background: var(--table-ink);
 }
+
+/* What stands out in a council's contracts: the case first, large, and then why and why not. */
+.aside {
+  margin-block: 1.75rem 0;
+  font-weight: 600;
+}
+.aside a {
+  display: inline-block;
+  padding-block: 0.6rem;
+}
+.case {
+  max-inline-size: 40rem;
+  font-size: clamp(1.15rem, 1.05rem + 0.5vw, 1.35rem);
+  line-height: 1.4;
+}
+.case + p {
+  max-inline-size: 40rem;
+}
+.signal dl {
+  max-inline-size: 40rem;
+  margin-block: 1rem;
+}
+.signal dt {
+  font-weight: 700;
+}
+.signal dd {
+  margin: 0 0 0.75rem;
+}
+.signal summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  font-weight: 600;
+  color: var(--link);
+  cursor: pointer;
+}
+.signal summary::before {
+  content: "+";
+  inline-size: 1ch;
+}
+.signal details[open] > summary::before {
+  content: "–";
+}
+.signal .company {
+  margin-block-start: 1.5rem;
+}

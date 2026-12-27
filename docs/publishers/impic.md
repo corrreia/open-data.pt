@@ -19,10 +19,14 @@ A new year is a new resource in the same dataset: it needs a file under `feeds/`
 - **Objects.** What a contract is for is free text and may name someone. It is served as `null` when it names a person
   after a role such as "utente", as with IGF's purposes; other names still get through.
 - **Size.** The largest archives, 2024 on, are 64 to 77 MB and inflate to about 700 MB, read one contract at a time. What is kept of a
-  year comes to between 61 MB (2015) and 144 MB (2025), and a feed may send 192 MB: another field on every record has to fit there.
+  year comes to between about 70 MB (2015) and 175 MB (2025), and a feed may send 192 MB: another field on every record has to fit there.
 - **Ids.** A record's id is the winner's tax number, a hyphen and the contract's number, so `idPrefix=<NIF>-` reads one
   company without reading the year. There is no such shortcut by buyer.
 - **Contracts won together.** One record per winner, each with the whole price. `winners` says how many there are.
 - **Price.** `precoContratual`, agreed at signing. `PrecoTotalEfetivo`, what was paid, is zero until a contract is
   closed, so it is not served.
+- **Legal basis and regime.** Served as the buyer wrote them, less "Código dos Contratos Públicos", which nearly all repeat.
+  Buyers get them wrong: some contracts of late 2026 still name the law as it was before October.
+- **Bidders.** How many are listed; `null` when the list is empty, which is most contracts before 2021. Their names are not
+  served, because some are people.
 - **Several buyers.** Only the first is named; `buyers` says how many there are.

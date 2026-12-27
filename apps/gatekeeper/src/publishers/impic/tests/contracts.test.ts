@@ -15,6 +15,10 @@ const contract = (over: JsonObject = {}): JsonObject => ({
   dataPublicacao: "2025-12-04",
   dataCelebracaoContrato: "2026-02-23",
   precoContratual: 9000.5,
+  precoBaseProcedimento: 9500,
+  fundamentacao: "Artigo 20.º, n.º 1, alínea d) do Código dos Contratos Públicos",
+  regime: "Código dos Contratos Públicos ( DL 111-B/2017 )",
+  concorrentes: ["515615021-XpertGo, Lda", "500000930-Talho, Lda", "515615021-XpertGo, Lda"],
   CPV: [{ cpvID: "72210000-0", cpvdescricao: "Serviços de programação" }],
   ...over,
 });
@@ -79,9 +83,13 @@ describe("IMPIC contracts", () => {
           object: "Selo de Usabilidade [ouro]",
           contractType: "Aquisição de serviços",
           procedure: "Ajuste Direto Regime Geral",
+          legalBasis: "Artigo 20.º, n.º 1, alínea d)",
+          regime: "( DL 111-B/2017 )",
+          bidders: 2,
           cpv: "72210000-0",
           cpvDescription: "Serviços de programação",
           price: 9000.5,
+          basePrice: 9500,
           signedDate: "2026-02-23",
           publishedDate: "2025-12-04",
         },
@@ -114,6 +122,17 @@ describe("IMPIC contracts", () => {
     expect(records).toHaveLength(1);
     expect(records[0]).toMatchObject({ eventTime: "2025-12-04T00:00:00.000Z", payload: { signedDate: null, price: null } });
     expect(summary.quality.rejectedRecords).toBe(1);
+  });
+
+  it("does not take an empty list of bidders or a base price of zero for an answer", async () => {
+    const { records } = await read([
+      contract({ concorrentes: [], precoBaseProcedimento: 0 }),
+      contract({ idcontrato: "2", concorrentes: null, regime: "Decreto-Lei n.º 40-A/2026" }),
+    ]);
+    expect(records.map(({ payload }) => [payload.bidders, payload.basePrice, payload.regime])).toEqual([
+      [null, null, "( DL 111-B/2017 )"],
+      [null, 9500, "Decreto-Lei n.º 40-A/2026"],
+    ]);
   });
 
   it("refuses an archive of another year", async () => {

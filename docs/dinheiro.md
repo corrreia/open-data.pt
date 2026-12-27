@@ -79,10 +79,29 @@ To try it: `pnpm build:dinheiro`, then `pnpm --filter @open-data-pt/dinheiro dev
 `http://money.localhost:5173`. `OPEN_DATA_API` names another kernel for
 the bake, `DINHEIRO_SITE` another site to take digests from, and `VITE_OPEN_DATA_API` for the pages.
 
+## What stands out
+
+`/invulgar/<NIF>` puts five questions to one council's contracts, linked under its note on the home page and no more than
+that: the site is about where the money goes. `src/signals.ts` has the rules, each with a fixed threshold, and the page
+shows the first case of each in a sentence, why it stands out, what may explain it and then every other case.
+
+- **Only for the councils in `SIGNAL_COUNCILS`**, whose cases someone has read one by one. Read them before adding one.
+- **The law's limits are those in force when the procedure began**, taken from the law the contract names (`regime`): DL 18/2008
+  until 2017, DL 111-B/2017 from 2018, DL 177/2026 from October 2026. A contract signed after that last change is given the
+  higher limits even if it names the old law.
+- **Land clearing against fire, the pandemic and the 2026 storms had limits of their own**, and contracts often cite the
+  ordinary article anyway. They are told by their object and are never listed as above the limit.
+- **Left out on purpose: the three-year limit on asking the same company** (article 113). It counts from the invitation, whose
+  date nobody publishes. In Torres Vedras fewer than ten contracts might be past it, nearly all small.
+- **An empty list of bidders is not a list of none.** Only tenders that say who bid are counted.
+- **Contracts won by people are not looked at**, because they are not served: in Torres Vedras, one in five.
+- The page and the link to it only exist once every year of contracts says what it was based on (`legalBasis`). Until
+  then the bake says so in its log and goes on.
+
 ## Rules for what it says
 
-- It states what a body reported, with the list it came from, and accuses nobody. No scores, no flags, no ranking of
-  the associations that received the most.
+- It states what a body reported, with the list it came from, and accuses nobody. No scores and no ranking of
+  the associations that received the most. What stands out (below) says "unusual", never more.
 - No person is listed as a recipient: the API does not serve those rows (see [IGF](publishers/igf.md) and [IMPIC](publishers/impic.md)). A purpose is
   free text written by the giver, and so is what a contract is for; either may still mention someone: the feeds drop
   only those that name a person after a role such as "utente" or "atleta".
