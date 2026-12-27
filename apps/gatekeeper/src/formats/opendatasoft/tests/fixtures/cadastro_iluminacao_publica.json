@@ -92,28 +92,6 @@
         "description_pt": null
       },
       {
-        "name": "lampadas_por_luminaria",
-        "description": null,
-        "annotations": {},
-        "label": "Lâmpadas por Luminária",
-        "type": "double",
-        "label_en": "Lâmpadas por Luminária",
-        "label_pt": "Lâmpadas por Luminária",
-        "description_en": null,
-        "description_pt": null
-      },
-      {
-        "name": "lampadas",
-        "description": null,
-        "annotations": {},
-        "label": "Lamps",
-        "type": "double",
-        "label_en": "Lamps",
-        "label_pt": "Lâmpadas",
-        "description_en": null,
-        "description_pt": null
-      },
-      {
         "name": "potencia_instalada_total",
         "description": "W",
         "annotations": {},
@@ -254,7 +232,6 @@
       "coddistritoconcelho": "0101",
       "tipo_de_lampada": "Fluorescente",
       "luminarias": 14.0,
-      "lampadas": 14.0,
       "potencia_instalada_total": 700.0
     },
     {
@@ -263,7 +240,6 @@
       "coddistritoconcelho": "0101",
       "tipo_de_lampada": "Indução",
       "luminarias": 14.0,
-      "lampadas": 14.0,
       "potencia_instalada_total": 700.0
     },
     {
@@ -272,7 +248,6 @@
       "coddistritoconcelho": "0101",
       "tipo_de_lampada": "Iodeto Metálico",
       "luminarias": 13.0,
-      "lampadas": 13.0,
       "potencia_instalada_total": 3950.0
     }
   ]

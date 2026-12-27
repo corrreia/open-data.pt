@@ -1,3 +1,5 @@
+import { say } from "./language.ts";
+
 /** Colour scales: a value to a colour, between named steps. */
 
 export type Scale = readonly (readonly [value: number, colour: number])[];
@@ -20,6 +22,14 @@ export const css = (colour: number): string => `#${colour.toString(16).padStart(
 
 /** A scale as a strip of colour for a key, each step the same width whatever its value. */
 export const strip = (scale: Scale): string => `linear-gradient(90deg, ${scale.map(([, colour]) => css(colour)).join(", ")})`;
+
+/** How far along such a strip a value stands, from nought to one. */
+export function alongStrip(scale: Scale, value: number): number {
+  const above = scale.findIndex(([step]) => value <= step);
+  if (above <= 0) return above === 0 ? 0 : 1;
+  const [low, high] = [scale[above - 1]?.[0] ?? 0, scale[above]?.[0] ?? 1];
+  return (above - 1 + (value - low) / (high - low)) / (scale.length - 1);
+}
 
 export const TEMPERATURE: Scale = [
   [-5, 0x3b5a9a],
@@ -78,27 +88,65 @@ export const RADIATION: Scale = [
   [3600, 0xe25b2e],
 ];
 
+/** The highest waves off a shore, in metres: from a calm sea to one that closes harbours. */
+export const WAVES: Scale = [
+  [0, 0xd8efe8],
+  [1.5, 0x7cc4d8],
+  [3, 0x3b86c4],
+  [5, 0x5a3c9c],
+  [8, 0x9c1f4f],
+];
+
 /** The UV index as the World Health Organization colours it: low, moderate, high, very high, extreme. */
 export function uvColour(index: number): number {
   return index < 3 ? 0x5aa84a : index < 6 ? 0xf2c200 : index < 8 ? 0xf07f13 : index < 11 ? 0xc8281f : 0x7b3794;
 }
 
+/** The middle of each class of the index, for what lies between to blend. */
+export const UV_CLASSES = [1, 4, 7, 9, 11] as const;
+export const UV_SCALE: Scale = UV_CLASSES.map((index) => [index, uvColour(index)] as const);
+
 /** The ink that reads on the UV colour of an index. */
 export const uvInk = (index: number): string => (index < 8 ? INK.dark : INK.light);
 
 export function uvName(index: number): string {
-  return index < 3 ? "baixo" : index < 6 ? "moderado" : index < 8 ? "elevado" : index < 11 ? "muito elevado" : "extremo";
+  return index < 3
+    ? say("baixo", "low")
+    : index < 6
+      ? say("moderado", "moderate")
+      : index < 8
+        ? say("elevado", "high")
+        : index < 11
+          ? say("muito elevado", "very high")
+          : say("extremo", "extreme");
 }
 
 /** IPMA's five classes of rural fire danger, 1 to 5, in the colours its own map uses. */
 export const FIRE_COLOURS = [0x9a9a9a, 0x5aa84a, 0xf2e23a, 0xf07f13, 0xc8281f, 0x7a1414];
+
+export const FIRE_SCALE: Scale = FIRE_COLOURS.slice(1).map((colour, index) => [index + 1, colour] as const);
+
+/** What IPMA calls each class, in the page's language. */
+export const fireName = (level: number, label: string): string => say(label, ["Low", "Moderate", "High", "Very high", "Extreme"][level - 1] ?? label);
 
 /** The ink that reads on a filled colour: dark on the light ones, white on the dark. */
 export const INK = { dark: "#14212a", light: "#ffffff" };
 
 /** IPMA's warning levels above green, mildest first, each with the ink that reads on it. */
 export const WARNING_LEVELS = new Map([
-  ["yellow", { colour: 0xf2c200, name: "Amarelo", ink: INK.dark }],
-  ["orange", { colour: 0xf07f13, name: "Laranja", ink: INK.dark }],
-  ["red", { colour: 0xc8281f, name: "Vermelho", ink: INK.light }],
+  ["yellow", { colour: 0xf2c200, name: say("Amarelo", "Yellow"), ink: INK.dark }],
+  ["orange", { colour: 0xf07f13, name: say("Laranja", "Orange"), ink: INK.dark }],
+  ["red", { colour: 0xc8281f, name: say("Vermelho", "Red"), ink: INK.light }],
 ]);
+
+/** Round numbers that span two values, three to six of them: what an axis is marked with. */
+export function ticksOf(low: number, high: number): number[] {
+  const span = Math.max(high - low, 1);
+  const rough = span / 3;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = ([1, 2, 5].find((each) => each * power >= rough) ?? 10) * power;
+  const first = Math.floor(low / step);
+  const last = Math.max(first + 1, Math.ceil(high / step));
+  // Multiplied, not added up, and rounded: a tenth added ten times is not one.
+  return Array.from({ length: last - first + 1 }, (_, index) => Number(((first + index) * step).toPrecision(10)));
+}

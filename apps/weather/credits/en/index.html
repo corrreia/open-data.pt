@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0a1420" />
+    <meta name="description" content="Where the data of weather.open-data.pt comes from, who publishes it and under what licence." />
+    <title>Sources and credits · Weather in Portugal</title>
+    <link rel="canonical" href="https://weather.open-data.pt/credits/" />
+    <link rel="alternate" hreflang="pt" href="https://tempo.open-data.pt/credits/" />
+    <link rel="alternate" hreflang="en" href="https://weather.open-data.pt/credits/" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/credits.css" />
+  </head>
+  <body>
+    <main>
+      <p><a href="/">← Back to the weather</a> · <a href="https://tempo.open-data.pt/credits/" hreflang="pt" lang="pt">Ler em português</a></p>
+      <h1>Sources and credits</h1>
+      <p>
+        Almost everything this site shows is published by the Portuguese Institute for Sea and Atmosphere (IPMA) and gets here through
+        <a href="https://open-data.pt/">open-data.pt</a>, which collects and serves the data just as each body publishes it. This site is not IPMA's and does not speak for it: the
+        data belongs to whoever publishes it.
+      </p>
+
+      <h2>Data</h2>
+      <ul id="sources">
+        <li>Loading the sources…</li>
+      </ul>
+
+      <h2>What is worked out here</h2>
+      <ul>
+        <li>
+          <b>The colour of the map under observations.</b> Between stations the value is interpolated by distance. It knows nothing of height or sea, and what happens between two
+          stations does not show: it is neither radar nor forecast.
+        </li>
+        <li>
+          <b>Relief.</b> The mainland's height is interpolated between the DGT's height bands, geodetic vertices and main summits and LNEG's wells and boreholes, with the coast at
+          sea level, and is exaggerated almost three times so that it can be seen. The islands have their real coast, but their slopes are invented from the position and height of
+          the main summits, written by hand. Spain's relief is invented.
+        </li>
+        <li>
+          <b>The sky, the clouds and the rain.</b> They are an interpretation, not a photograph: how much cloud there is comes from IPMA's forecast and, by day, from the radiation
+          measured at the nearest station; the rain comes from what that station measured. The shape and place of each cloud, wave and drop are invented.
+        </li>
+        <li>
+          <b>Fires.</b> They are signs of heat that the Meteosat satellite sees every ten minutes, in a square of about 2.5 km. They may not be fires, and the position is not
+          exact. Neighbouring signs count as one fire. The shape of the smoke is invented, and the wind that carries it is the nearest station's. In an emergency, call 112.
+        </li>
+        <li>
+          <b>The ground.</b> On the mainland it is a satellite photograph of May 2025, with its colours brightened, and it does not change with the season. The islands have no
+          photograph yet: their colours are invented.
+        </li>
+        <li>
+          <b>Houses, lights, trees, roads and cars.</b> Houses and lights appear where the DGT's map says there are buildings, and trees where it says there are woods, but each one
+          is invented and much larger than in reality. The roads follow their real course, wider than they are. The cars at night are decoration: they do not show traffic. The
+          islands' lights are placed around each municipality's seat.
+        </li>
+        <li><b>Play with the weather.</b> It shows made-up weather, always marked as such. It is not a forecast.</li>
+        <li><b>Sound.</b> The rain, the wind and the thunder are made on your device. They are not recordings.</li>
+        <li>
+          <b>The weather in each municipality.</b> IPMA forecasts for fewer places than there are municipalities and has stations in some. Each municipality shows the forecast and
+          the readings of the nearest place, which can be tens of kilometres away.
+        </li>
+        <li><b>Sunrise and sunset.</b> They are calculated for the municipality's position, leaving out the relief.</li>
+        <li><b>The position of the islands' municipalities.</b> It was written by hand.</li>
+        <li><b>Sun and moon.</b> The position of both is calculated for the place and time chosen, with no outside data.</li>
+        <li><b>Your location.</b> It is used only on your device, to choose the nearest municipality, and is sent to no one.</li>
+        <li><b>Translation.</b> IPMA's kinds of weather, warnings and classes are translated here. The text of each warning is left as IPMA wrote it, in Portuguese.</li>
+      </ul>
+
+      <h2>Software</h2>
+      <ul>
+        <li><a href="https://threejs.org/">three.js</a>, MIT licence</li>
+        <li><a href="https://github.com/mapbox/delaunator">Delaunator</a>, ISC licence</li>
+        <li>
+          <a href="https://www.radix-ui.com/">Radix</a>, <a href="https://github.com/pacocoursey/cmdk">cmdk</a> and <a href="https://vaul.emilkowal.ski/">Vaul</a>, MIT licence
+        </li>
+        <li>Icons by <a href="https://lucide.dev/">Lucide</a>, ISC licence</li>
+        <li>Typeface <a href="https://github.com/Omnibus-Type/Archivo">Archivo</a>, SIL Open Font licence</li>
+      </ul>
+
+      <p class="quiet">This site's code is at <a href="https://github.com/corrreia/open-data.pt">github.com/corrreia/open-data.pt</a>, in <code>apps/weather</code>.</p>
+    </main>
+    <script type="module" src="/src/credits.ts"></script>
+  </body>
+</html>

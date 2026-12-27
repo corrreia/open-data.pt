@@ -63,12 +63,20 @@ days, and answers with an opaque `nextCursor`, freshness and explicit coverage.
 ## Rules that apply to all of it
 
 - The API is **read-only**: every other method answers `405`.
+- A product is read by its role. A `time-series` product answers `404` on `/records`, `/records/all` and
+  `/changes`, and every other role on `/series`; the error's `detail` and `Link` header name the path that
+  holds the data. An empty `data` with no `nextCursor` therefore means there is nothing to list, never that
+  the wrong path was read.
 - `/records` accepts `where=field:value` (up to five) and, for located products,
   `bbox=minLon,minLat,maxLon,maxLat`. A filtered page reads on through the product until it holds
   `limit` rows or the product ends, within a bounded amount of work per request; on a large product a
   page that reaches that bound comes back short, or with an empty `data`, and a `nextCursor`. An empty
   page with a `nextCursor` is not the end: follow the cursor until it is absent. Filtered pages count
   against the stricter rate limit, like `/records/all` and the GeoJSON export.
+- `/records` also accepts `idPrefix=text`: only the records whose `id` starts with it. Records are kept in `id`
+  order, so this reads one or two stored chunks whatever the size of the product, and does not count against the
+  stricter limit. It is how one organisation is read from the lists keyed by tax number:
+  `/api/products/igf-public-subsidies-2025/records?idPrefix=501128930-`.
 - An unknown query parameter answers `400`. Requests are rate limited per client (`429` with
   `Retry-After`).
 - A `/records` cursor belongs to the exact product version that issued it. If that product updates

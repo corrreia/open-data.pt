@@ -38,3 +38,8 @@ minutes.
 so the feed names the files it wants rather than declaring a product the archive never fills. That
 archive is distributed with a CC BY 4.0 licence; the API's own feeds are served under `source-terms`,
 because Carris states no licence for them.
+
+**The GTFS archive is large and growing.** It was 139 MB on 24 December 2026, nearly all of it
+`stop_times.txt`, which we do not read, and that passed the 128 MiB then allowed. The cap is
+`MAX_ARCHIVE_BYTES` in the `gtfs` library, now 256 MiB. The archive streams, so its size costs time and
+CPU, not memory: `stops.txt` comes after `stop_times.txt`, whose end is found by parsing it.

@@ -1,7 +1,11 @@
 import { GatekeeperError } from "#/index";
 
-/** Largest compressed archive read from the wire, whatever the feed policy allows. */
-export const MAX_ARCHIVE_BYTES = 128 * 1024 * 1024;
+/**
+ * Largest compressed archive read from the wire, whatever the feed policy
+ * allows. The archive streams, so this bounds work and not memory. Carris
+ * Metropolitana's, most of it `stop_times.txt`, passed 128 MiB in December 2026.
+ */
+export const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;
 /**
  * Largest inflated size of one normalized entry. Rows stream, so this does not
  * bound memory; it bounds work, so a DEFLATE bomb fails instead of spinning.

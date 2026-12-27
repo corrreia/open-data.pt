@@ -326,6 +326,32 @@ describe("a read-only, public-only API", () => {
   });
 
   it.each([
+    ["shared-series", "records?limit=2", "series"],
+    // The role decides before the filter does: this product has no field "line".
+    ["shared-series", "records?where=line:1", "series"],
+    ["shared-series", "records/all", "series"],
+    ["shared-series", "changes", "series/changes"],
+    ["shared-events", "series", "records"],
+  ])("answers 404 for %s/%s and names the path that holds its data", async (slug, view, right) => {
+    const response = await server.fetch(`/api/products/${slug}/${view}`);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("content-type")).toContain("application/problem+json");
+    expect(response.headers.get("link")).toBe(`</api/products/${slug}/${right}>; rel="alternate"`);
+    expect((await jsonBody<{ detail: string }>(response)).detail).toContain(`Read /api/products/${slug}/${right}.`);
+  });
+
+  it("still answers an empty product with an empty list on the path its role is read by", async () => {
+    for (const path of ["shared-events/records", "shared-events/changes", "shared-series/series", "shared-series/series/changes"]) {
+      const response = await server.fetch(`/api/products/${path}`);
+      expect(response.status, path).toBe(200);
+      expect(await jsonBody<{ data: [] }>(response), path).toEqual({ data: [] });
+    }
+    const all = await server.fetch("/api/products/shared-events/records/all");
+    expect(all.status).toBe(200);
+    expect(await jsonBody<{ data: [] }>(all)).toEqual({ numberMatched: 0, data: [], numberReturned: 0 });
+  });
+
+  it.each([
     ["/api/shared-series", "time-series", "/api/products/shared-series/series"],
     ["/api/shared-events/records", "event-log", "/api/products/shared-events/records"],
   ])("points %s, a product's name guessed as an endpoint, at where it is read", async (path, role, rows) => {

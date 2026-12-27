@@ -35,6 +35,7 @@ import { PUBLISHER as eurostat } from "#/publishers/eurostat/index";
 import { PUBLISHER as fccn } from "#/publishers/fccn/index";
 import { PUBLISHER as fertagus } from "#/publishers/fertagus/index";
 import { PUBLISHER as horarios_do_funchal } from "#/publishers/horarios-do-funchal/index";
+import { PUBLISHER as igf } from "#/publishers/igf/index";
 import { PUBLISHER as impic } from "#/publishers/impic/index";
 import { PUBLISHER as ine } from "#/publishers/ine/index";
 import { PUBLISHER as ioda } from "#/publishers/ioda/index";
@@ -102,6 +103,7 @@ export const PUBLISHER_FOLDERS: readonly PublisherFolder[] = [
   { id: "fccn", publisher: fccn },
   { id: "fertagus", publisher: fertagus },
   { id: "horarios-do-funchal", publisher: horarios_do_funchal },
+  { id: "igf", publisher: igf },
   { id: "impic", publisher: impic },
   { id: "ine", publisher: ine },
   { id: "ioda", publisher: ioda },

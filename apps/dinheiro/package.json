@@ -1,0 +1,22 @@
+{
+  "name": "@open-data-pt/dinheiro",
+  "private": true,
+  "type": "module",
+  "description": "dinheiro.open-data.pt: which organisations receive public money in Portugal and from whom, made only from what open-data.pt serves.",
+  "scripts": {
+    "dev": "vite",
+    "bake": "node --max-old-space-size=6144 bake.ts",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "vite": "^8.3.7"
+  }
+}

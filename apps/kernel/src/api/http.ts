@@ -182,6 +182,8 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
       const service = serving();
       const product = await service.product(decodePathSegment(slug));
       if (!product) throw new NotFoundError("Product was not found");
+      const misread = wrongView(product, allRecordsMatch ? "records/all" : productMatch?.[2]);
+      if (misread) return misread;
       if (geoJsonMatch) {
         return withCadence(
           new Response(await service.geoJson(product, rowFilters(url)), {
@@ -213,6 +215,8 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
         const query: RecordQuery = { limit: parseInteger(url, "limit") };
         if (cursor) query.cursor = decodeCursor(cursor);
         if (validAt) query.validAt = validAt;
+        const idPrefix = optionalQuery(url, "idPrefix");
+        if (idPrefix) query.idPrefix = idPrefix;
         if (filters) query.filters = filters;
         const page = await service.records(product, query);
         const body: JsonObject = { data: page.data };
@@ -524,6 +528,23 @@ async function runTypedHistoryQuery(registry: () => RegistryStub, ctx: ApiContex
 /** A history view of a product whose policy does not serve history, or of the wrong role, does not exist. */
 function requireHistory(product: ProductDetail, role?: "event-log" | "time-series"): void {
   if (!product.exposeHistory || (role !== undefined && product.role !== role)) throw new NotFoundError("Historical product was not found");
+}
+
+/**
+ * A view that a product of this role never fills: a time series has points and no records, and every
+ * other role the reverse. An empty 200 would read as "no data", so say where the data is instead.
+ */
+function wrongView(product: ProductDetail, view: string | undefined): Response | undefined {
+  const series = product.role === "time-series";
+  let right: string | undefined;
+  if (series && (view === "records" || view === "records/all")) right = "series";
+  // Only a product that serves history has corrections to point at; the others answer as any missing history does.
+  else if (series && view === "changes" && product.exposeHistory) right = "series/changes";
+  else if (!series && view === "series") right = "records";
+  if (!right) return undefined;
+  const path = `/api/products/${product.slug}/${right}`;
+  const what = series ? "a time series" : `a ${product.role} product, not a time series`;
+  return problem(404, "Not found", `${product.slug} is ${what}. Read ${path}.`, { Link: `<${path}>; rel="alternate"` });
 }
 
 /** The feed behind a product's history: its semantics bound the lake scan, its backfill states coverage. */
