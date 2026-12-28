@@ -18,6 +18,7 @@
     "apps/weather/dist/**",
     "apps/dinheiro/dist/**",
     "apps/casas/dist/**",
+    "apps/passeios/dist/**",
     "apps/gatekeeper/src/catalog/folders.generated.ts"
   ],
   "jsPlugins": [
