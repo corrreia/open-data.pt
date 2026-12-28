@@ -1,0 +1,27 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // casas.open-data.pt is files: the page, and the prices and outlines `bake.ts` made from open-data.pt's public API before
+  // the build. The page asks that API for the interest rate. The Worker only picks the page's language.
+  "name": "open-data-pt-casas",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-09-09",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "casas.open-data.pt",
+      "custom_domain": true,
+    },
+    // The same site in English.
+    {
+      "pattern": "homes.open-data.pt",
+      "custom_domain": true,
+    },
+  ],
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/*", "!/assets/*", "!/data.json", "!/*.txt"],
+    "not_found_handling": "single-page-application",
+  },
+}
