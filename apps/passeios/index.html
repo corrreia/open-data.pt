@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#8fd0ee" />
+    <meta name="description" content="Diz de onde sais, quanto queres guiar e o que te apetece. Recebes um dia inteiro em Portugal, com horas, estradas e pôr do sol." />
+    <title>Passeios: um dia fora, perto de casa</title>
+    <meta property="og:title" content="Passeios: um dia fora, perto de casa" />
+    <meta property="og:description" content="Diz de onde sais, quanto queres guiar e o que te apetece. Recebes um dia inteiro em Portugal, com horas, estradas e pôr do sol." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://passeios.open-data.pt/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/data/places.json" as="fetch" crossorigin />
+    <link rel="preload" href="/data/drives.bin" as="fetch" crossorigin />
+  </head>
+  <body>
+    <canvas id="world" tabindex="0" role="img"></canvas>
+    <header>
+      <h1 id="say"></h1>
+      <a id="lang"></a>
+    </header>
+    <main id="foot">
+      <section id="card" aria-live="polite"></section>
+      <nav id="line">
+        <ol id="stops"></ol>
+        <button id="again" type="button"></button>
+      </nav>
+    </main>
+    <dialog id="pick">
+      <div class="dh">
+        <input id="q" type="search" autocomplete="off" />
+        <button id="close" class="x" type="button"></button>
+      </div>
+      <ul id="hits"></ul>
+      <div id="mapbox"><canvas id="map"></canvas></div>
+      <div id="key"></div>
+    </dialog>
+    <div id="boot">A fazer o planeta…</div>
+    <noscript>Este site precisa de JavaScript.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

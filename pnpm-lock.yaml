@@ -163,6 +163,25 @@ importers:
         specifier: ^8.3.7
         version: 8.3.7(@types/node@26.4.1)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.13)
 
+  apps/passeios:
+    dependencies:
+      '@fontsource-variable/onest':
+        specifier: ^5.2.0
+        version: 5.3.2
+      '@fontsource/caprasimo':
+        specifier: ^5.2.0
+        version: 5.3.1
+      three:
+        specifier: ^0.180.0
+        version: 0.180.0
+    devDependencies:
+      '@types/three':
+        specifier: ^0.180.0
+        version: 0.180.0
+      vite:
+        specifier: ^8.3.7
+        version: 8.3.7(@types/node@26.4.1)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.13)
+
   apps/site:
     dependencies:
       '@cloudflare/codemode':
@@ -654,8 +673,14 @@ packages:
   '@fontsource-variable/gabarito@5.3.1':
     resolution: {integrity: sha512-jQLTDOGzJ/45XxKIVjtjzznNn9Q2f5X8LAYkFTrjP0jPd9BYL6RAxTkbLUCQ6r5S0z0Ebmvjqw9654qzN96EHQ==}
 
+  '@fontsource-variable/onest@5.3.2':
+    resolution: {integrity: sha512-rxvxSvCVTwzIX8tg6GCrvhlumgTmLF1ehIVlUXrw+uiX4neFgS5g8eT3zalksoXjlUzY3igg9Rr72h3hKbwc4w==}
+
   '@fontsource-variable/schibsted-grotesk@5.3.1':
     resolution: {integrity: sha512-DGwLap+tg8ssTRMU7ih/qbg9HKKWTe9AXGTbrJS9ikk/6YWUpSSiWPhTK0DpaQoTAuMlPoJEmn9RKP7fioBgSQ==}
+
+  '@fontsource/caprasimo@5.3.1':
+    resolution: {integrity: sha512-uU7QliipHNEmJAn6zT33yrjbPq6A0gqoBIyD90R+VJHknErCMbD47iDVFC3udDeU+tzfj7IOLRaHfJEKQO/alA==}
 
   '@hono/node-server@2.1.13':
     resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
@@ -3822,7 +3847,11 @@ snapshots:
 
   '@fontsource-variable/gabarito@5.3.1': {}
 
+  '@fontsource-variable/onest@5.3.2': {}
+
   '@fontsource-variable/schibsted-grotesk@5.3.1': {}
+
+  '@fontsource/caprasimo@5.3.1': {}
 
   '@hono/node-server@2.1.13(hono@4.13.27)':
     dependencies:

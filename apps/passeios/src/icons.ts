@@ -1,0 +1,32 @@
+const svg = (d: string, fill = false): string =>
+  `<svg viewBox="0 0 24 24" fill="${fill ? "currentColor" : "none"}" stroke="${fill ? "none" : "currentColor"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+/** Drawn with one line, 24 across. They take the colour of the text beside them. */
+export const ICONS = {
+  home: svg('<path d="M4 11.5 12 5l8 6.5M6 10v9h12v-9M10 19v-5h4v5"/>'),
+  p: svg('<path d="M12 4v16M3 12a9 8 0 0 1 18 0ZM8 12c0-4 2-7 4-8 2 1 4 4 4 8M5 20h14"/>'),
+  r: svg('<path d="M12 3v10M4 11a8 7 0 0 1 16 0ZM3 17c2-1.600 4-1.600 6 0s4 1.600 6 0 4-1.600 6 0M3 21c2-1.600 4-1.600 6 0s4 1.600 6 0 4-1.600 6 0"/>'),
+  s: svg('<path d="M3 18c5 0 5-12 12-12 3 0 5 2 5 4-3-2-7-1-7 3 0 3 3 5 8 5ZM3 21h18"/>'),
+  w: svg('<circle cx="13" cy="4.500" r="1.800"/><path d="M12.500 8 10 14l3 2.500V21M10 14l-2 7M12.500 8 8.500 9.500 8 13M12.500 8l2 3.500 3 1M18.500 10v11"/>'),
+  b: svg('<circle cx="6" cy="16" r="3.600"/><circle cx="18" cy="16" r="3.600"/><path d="m6 16 3.500-7H15l3 7M9.500 9l3.500 7H6M8 9h3M15 9V6.500h2"/>'),
+  a: svg('<path d="m2.500 12 5-4 5 4v8h-10ZM12.500 14l4.500-3.500 4.500 3.500v6h-9M7.500 20v-4"/>'),
+  m: svg('<path d="M3 9.500 12 4l9 5.500ZM5.500 10v7M10 10v7M14 10v7M18.500 10v7M3 20h18"/>'),
+  u: svg('<path d="M6 20V9h2V6h2v3h4V6h2v3h2v11ZM10 20v-4a2 2 0 0 1 4 0v4M3 20h18"/>'),
+  f: svg('<path d="M12 2.500v4M10.300 4h3.400M6 20v-8l6-5 6 5v8ZM10 20v-4h4v4"/>'),
+  t: svg('<path d="M3 15h18a7 5 0 0 1-7 5h-4a7 5 0 0 1-7-5ZM8 11c-1.500-2 1.500-3 0-5.500M12 11c-1.500-2 1.500-3 0-5.500M16 11c-1.500-2 1.500-3 0-5.500"/>'),
+  sun: svg('<path d="M3 19h18M6 15a6 6 0 0 1 12 0M12 3v3M4 7l2 2M20 7l-2 2"/>'),
+  food: svg('<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4"/>'),
+  flag: svg('<path d="M6 21V4c4-2 7 2 12 0v9c-5 2-8-2-12 0"/>'),
+  acc: svg('<circle cx="11" cy="4" r="1.600"/><path d="M11 8v6h5l2 5M11 10.500h4M8 12a5 5 0 1 0 6.500 6.500"/>'),
+  wave: svg('<path d="M2 9c2.500-2.500 5-2.500 7.500 0s5 2.500 7.500 0 3.500-2 5-1M2 15c2.500-2.500 5-2.500 7.500 0s5 2.500 7.500 0 3.500-2 5-1"/>'),
+  clock: svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>'),
+  pin: svg('<path d="M12 21c-5-5.500-7-8.500-7-11.500a7 7 0 0 1 14 0c0 3-2 6-7 11.500Z"/><circle cx="12" cy="9.500" r="2.300"/>'),
+  info: svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8h.01"/>'),
+  rain: svg('<path d="M7 15a4 4 0 0 1 .5-8 5 5 0 0 1 9.500 1.500A3.300 3.300 0 0 1 17 15ZM8 18l-1 2.500M12 18l-1 2.500M16 18l-1 2.500"/>'),
+  temp: svg('<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0ZM12 9v8"/>'),
+  car: svg('<path d="M3 16v-4l2.500-1L8 6.500h7l3 4.500 3 1v4ZM3 16h18"/><circle cx="7.500" cy="17" r="1.800"/><circle cx="16.500" cy="17" r="1.800"/>'),
+  swap: svg('<path d="M4 9h14l-3.500-4M20 15H6l3.500 4"/>'),
+  dice: svg('<path d="M20 7v5h-5M4 17v-5h5M5.500 9A7 7 0 0 1 18 7.500l2 4.500M18.500 15A7 7 0 0 1 6 16.500L4 12"/>'),
+  x: svg('<path d="m6 6 12 12M18 6 6 18"/>'),
+  copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V5a1 1 0 0 1 1-1h10v1"/>'),
+  play: svg('<path d="M8 5.500v13l10.500-6.500Z"/>', true),
+};
