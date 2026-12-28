@@ -45,6 +45,12 @@ export const LICENCES = {
     url: "https://opendatacommons.org/licenses/pddl/1-0/",
     summary: "Open Data Commons Public Domain Dedication and Licence: the publisher places the data in the public domain, to be used for any purpose without attribution.",
   },
+  "odbl-1.0": {
+    name: "ODbL 1.0",
+    url: "https://opendatacommons.org/licenses/odbl/1-0/",
+    summary:
+      "Open Data Commons Open Database Licence: use and adapt the data for any purpose, crediting its makers, and share any database you make from it and publish under the same licence.",
+  },
   "other-pd": {
     name: "Public domain (dados.gov.pt)",
     summary: "Listed on dados.gov.pt as public domain (other-pd); the publisher may state conditions of its own on the dataset page.",

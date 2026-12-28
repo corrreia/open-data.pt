@@ -19,8 +19,9 @@ export {
   type QuarterFile,
   type TilesMetadata,
 } from "./parquet";
-export { FOOTER_READ_BYTES, footerLength, hybrid, parseLayout, readLayout, rowsInRanges, type ParquetLayout, type QuadkeyRow, type RangeReader, type ReadBudget } from "./reader";
-export { PORTUGAL, beyond, covers, overlaps, quadkeyRanges, tileCentre, type QuadkeyRange } from "./quadkeys";
+export { FOOTER_READ_BYTES, footerLength, parseLayout, readLayout, rowsInRanges, type ParquetLayout, type QuadkeyRow, type RangeReader, type ReadBudget } from "./reader";
+export { PORTUGAL, beyond, covers, overlaps, quadkeyRanges, tileCentre, type QuadkeyRange } from "#/portugal-tiles";
+export { hybrid } from "#/parquet-levels";
 export { snappyUncompress } from "./snappy";
 export { TilesTransformer } from "./transform";
 export { PARQUET_DEPLOYMENT } from "./deployment";

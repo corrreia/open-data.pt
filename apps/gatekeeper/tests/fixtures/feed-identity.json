@@ -1503,6 +1503,26 @@
     "resourceKey": "parquet:parquet:tiles:1541c2424dd003a89546f8fb98e78d17304979a3677635f886dd583db706018b",
     "kind": "parquet:tiles"
   },
+  "overture-localities-feed": {
+    "resourceKey": "overture:overture:localities:c1dea645d03ef4c5999829f14b0e0d736e2076680d935325c57f32c0579721a6",
+    "kind": "overture:localities"
+  },
+  "overture-main-roads-feed": {
+    "resourceKey": "overture:overture:roads:79a727042ddd6a02d37213e82376c13a459dfce3e3cc99a4b4f6a4fe497a6e5f",
+    "kind": "overture:roads"
+  },
+  "overture-minor-roads-feed": {
+    "resourceKey": "overture:overture:roads:a8fd22a833897859277813ea87a803f82cb8cbfb21095651ec29311ba29aced9",
+    "kind": "overture:roads"
+  },
+  "overture-secondary-roads-feed": {
+    "resourceKey": "overture:overture:roads:1b7caa71d782290cfe9d95e2b80ad859ea6f275b85614fd8fffb978b76bda18d",
+    "kind": "overture:roads"
+  },
+  "overture-tertiary-roads-feed": {
+    "resourceKey": "overture:overture:roads:9193762ecf0679c679f9aa64b0a774640dd8491cbe3a3e69cd0435eda3f35af2",
+    "kind": "overture:roads"
+  },
   "parliament-activities-xvii-feed": {
     "resourceKey": "parliament:parliament:activities:eaf4cb3af4135474adbcc67b859fa29114f0f3011484590239c5687d12c1c7fb",
     "kind": "parliament:activities"
