@@ -87,7 +87,7 @@ const SITES: BuiltSite[] = [
   },
   {
     key: "trips",
-    live: false,
+    live: true,
     look: "rounded-[14px] bg-linear-to-b from-[#8fd0ee] to-[#b9e1f1] font-['Caprasimo'] text-[#14314a]",
     picture: (
       <Picture width={52}>
