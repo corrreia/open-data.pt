@@ -7,6 +7,7 @@ import { FEED as dailyDeathCertificates } from "./feeds/daily-death-certificates
 import { FEED as dispensedMedicines } from "./feeds/dispensed-medicines";
 import { FEED as emergencyCallsTransferredSns24 } from "./feeds/emergency-calls-transferred-sns24";
 import { FEED as emergencyTriage } from "./feeds/emergency-triage";
+import { FEED as familyDoctorCoverage } from "./feeds/family-doctor-coverage";
 import { FEED as firstConsultationsWithinTarget } from "./feeds/first-consultations-within-target";
 import { FEED as genericMedicineDispensing } from "./feeds/generic-medicine-dispensing";
 import { FEED as healthFrameworkAgreements } from "./feeds/health-framework-agreements";
@@ -48,6 +49,7 @@ export const PUBLISHER: PublisherDefinition = {
     dispensedMedicines,
     emergencyCallsTransferredSns24,
     emergencyTriage,
+    familyDoctorCoverage,
     firstConsultationsWithinTarget,
     genericMedicineDispensing,
     healthFrameworkAgreements,

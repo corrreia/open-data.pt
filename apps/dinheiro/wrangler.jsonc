@@ -21,7 +21,7 @@
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/*", "!/data/*", "!/assets/*", "!/*.jpg"],
+    "run_worker_first": ["/*", "!/data/*", "!/assets/*", "!/*.jpg", "!/*.txt"],
     "not_found_handling": "single-page-application",
   },
 }

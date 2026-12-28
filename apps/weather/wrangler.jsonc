@@ -22,6 +22,6 @@
     "directory": "dist",
     "binding": "ASSETS",
     // The pages go through the Worker; the files they are made of do not.
-    "run_worker_first": ["/*", "!/assets/*", "!/ground/*", "!/*.json", "!/*.bin", "!/*.png", "!/*.jpg", "!/*.svg"],
+    "run_worker_first": ["/*", "!/assets/*", "!/ground/*", "!/*.json", "!/*.bin", "!/*.png", "!/*.jpg", "!/*.svg", "!/*.txt"],
   },
 }

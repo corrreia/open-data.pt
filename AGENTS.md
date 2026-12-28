@@ -26,6 +26,7 @@ apps/kernel/src/              storage, history and the API; serves the site
   pages/                    what people, crawlers and agents read besides JSON: Markdown, previews, discovery, analytics
 apps/site/                  the site, built into the kernel's static assets
 apps/dinheiro/              dinheiro.open-data.pt: files only, baked from the public API before the build (docs/dinheiro.md)
+apps/casas/                 casas.open-data.pt: the home an income buys, files only (docs/casas.md)
 apps/parlamento/            parlamento.open-data.pt: one page, baked the same way (docs/parlamento.md)
 packages/contract/          what the two Workers say to each other: the RPC, the normalized stream, JSON helpers
 packages/api/               the API's wire shapes, which the kernel builds and the site reads
