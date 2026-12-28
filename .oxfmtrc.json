@@ -19,6 +19,7 @@
     "**/worker-configuration.d.ts",
     "research/**",
     "pnpm-lock.yaml",
+    "apps/casas/public/data.json",
     "apps/gatekeeper/src/catalog/folders.generated.ts",
     "**/tests/fixtures/**"
   ]
