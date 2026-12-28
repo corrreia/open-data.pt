@@ -1,0 +1,20 @@
+{
+  "name": "@open-data-pt/passeios",
+  "private": true,
+  "type": "module",
+  "description": "passeios.open-data.pt and trips.open-data.pt: a day out from where you live, with its hours and its drives, made only from what open-data.pt serves.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "bake": "node bake/index.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/onest": "^5.2.0",
+    "@fontsource/caprasimo": "^5.2.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "vite": "^8.3.7"
+  }
+}

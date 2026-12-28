@@ -29,6 +29,7 @@ apps/dinheiro/              dinheiro.open-data.pt: files only, baked from the pu
 apps/saude/                 saude.open-data.pt: one page of files, baked from the public API before the build (docs/saude.md)
 apps/casas/                 casas.open-data.pt: the home an income buys, files only (docs/casas.md)
 apps/parlamento/            parlamento.open-data.pt: one page, baked the same way (docs/parlamento.md)
+apps/passeios/              passeios.open-data.pt: a day out by car, baked by hand (docs/passeios.md)
 packages/contract/          what the two Workers say to each other: the RPC, the normalized stream, JSON helpers
 packages/api/               the API's wire shapes, which the kernel builds and the site reads
 packages/lisbon/            Europe/Lisbon wall-clock arithmetic
