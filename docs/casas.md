@@ -7,13 +7,15 @@ What home a monthly income buys in each municipality of Portugal. `apps/casas/` 
 
 ## What it looks like, and why
 
-It opens inside a home, asks where and how much you take home each month, and answers with one number of square metres. The
-home is drawn at true scale with the furniture that fits, so the number can be seen. The first version opened on the map with
-everything on the screen at once, and it was confusing: what is not needed to understand the answer stays behind a button.
+It opens on the map, which answers one question for a monthly income: where a T2 is within reach, in three colours. Tapping a
+municipality, or typing its name, goes inside the home that the money buys there, drawn at true scale with the furniture that
+fits, so that the number of square metres can be seen. The first version also opened on the map, with parishes, past prices
+and a chart on it, and it was confusing: keep the map to its one question, and the rest behind a button.
 
+- A house has its own address (`/#braga`), and the browser's back button returns to the map.
 - When the money does not reach a T2, a button leads to the nearest municipality where it does.
-- The map answers one question, where a T2 is within reach, in three colours. Only eleven towns carry a house, all enlarged
-  by the same amount so that they compare.
+- Only eleven towns carry a house on the map, all enlarged by the same amount so that they compare. With a mouse, any other
+  says its name and size.
 - The islands are brought closer, each at its true size. IPMA's outlines have no municipalities, so an island town is a disc.
 - `src/plan.ts` turns square metres into rooms, walls and furniture, `src/pieces.ts` builds the furniture and `src/world.ts`
   draws with three.js, only while something moves.
