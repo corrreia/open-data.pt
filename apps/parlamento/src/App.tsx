@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Baked, type Choice, PARTIES, type Vote, agreementBetween, agreementWithYou, ballotOf, baseRoster, countOf, isChoice, load, positionOf, rosterOf } from "./data.ts";
-import { type Language, dateIn, languageOf, phaseIn, resultIn } from "./language.ts";
+import { type Language, ORIGIN, SITE, dateIn, languageOf, phaseIn, resultIn } from "./language.ts";
 import { type Placed, Stage } from "./stage.ts";
 import { QUESTIONS } from "./questions.ts";
 import { Archive } from "./Archive.tsx";
@@ -9,8 +9,11 @@ export type Say = (pt: string, en: string) => string;
 
 type View = { at: "door" } | { at: "question"; index: number } | { at: "vote"; id: string } | { at: "you" } | { at: "party"; party: number };
 
-/** From here on the card stands beside the open floor instead of under it; styles.css says the same. */
+/** From here on the card stands beside the room instead of under it; styles.css says the same. */
 const WIDE = 900;
+
+/** At its own addresses the language is the address; anywhere else the switch changes it in place. */
+const ORIGINS: ReadonlySet<string> = new Set(Object.values(ORIGIN));
 
 const STORE = "parlamento-231";
 interface Kept {
@@ -49,7 +52,7 @@ export const App = (): ReactNode => {
   const kept = useMemo(recall, []);
   const [data, setData] = useState<Baked>();
   const [failed, setFailed] = useState(false);
-  const [language, setLanguage] = useState<Language>(kept.language ?? languageOf(location.hostname));
+  const [language, setLanguage] = useState<Language>(ORIGINS.has(location.origin) ? languageOf(location.hostname) : (kept.language ?? "pt"));
   const [answers, setAnswers] = useState(kept.answers);
   const [view, setView] = useState<View>({ at: "door" });
   const [person, setPerson] = useState<number>();
@@ -58,15 +61,17 @@ export const App = (): ReactNode => {
   const stage = useRef<Stage>(undefined);
   const card = useRef<HTMLElement>(null);
   const top = useRef<HTMLElement>(null);
+  const you = useRef<HTMLSpanElement>(null);
   const names = useRef<(HTMLButtonElement | null)[]>([]);
+  const other: Language = language === "en" ? "pt" : "en";
   const say: Say = useCallback((pt, en) => (language === "en" ? en : pt), [language]);
 
   useEffect(() => {
     load().then(setData, () => setFailed(true));
   }, []);
   useEffect(() => {
-    document.documentElement.lang = language === "en" ? "en" : "pt-PT";
-    document.title = say("O deputado 231", "The 231st member");
+    document.documentElement.lang = language;
+    document.title = SITE[language].title;
     keep({ answers, language });
   }, [answers, language, say]);
 
@@ -86,7 +91,7 @@ export const App = (): ReactNode => {
     });
     // Names shoulder each other aside: along the wall in the chamber, whichever way is shorter on the open floor.
     const order = spots.map((_, party) => party).toSorted((a, b) => (spots[a]?.x ?? 0) - (spots[b]?.x ?? 0) || a - b);
-    const loose = placed.gathered || placed.width < 600;
+    const loose = placed.gathered || placed.width - placed.left < 1000;
     for (let round = 0; round < 60; round += 1) {
       for (let i = 0; i < order.length; i += 1) {
         for (let j = i + 1; j < order.length; j += 1) {
@@ -107,7 +112,11 @@ export const App = (): ReactNode => {
           }
         }
       }
-      for (const spot of spots) spot.x = Math.min(placed.width - spot.half - 4, Math.max(spot.half + 4, spot.x));
+      for (const spot of spots) spot.x = Math.min(placed.width - spot.half - 4, Math.max(placed.left + spot.half + 4, spot.x));
+    }
+    if (you.current) {
+      you.current.hidden = placed.you === undefined;
+      if (placed.you) you.current.style.transform = `translate(${placed.you.x.toFixed(1)}px, ${placed.you.y.toFixed(1)}px) translate(-50%, -100%)`;
     }
     spots.forEach((spot, party) => {
       const button = names.current[party];
@@ -157,7 +166,7 @@ export const App = (): ReactNode => {
 
   useLayoutEffect(() => {
     const measure = (): void => {
-      const beside = card.current?.className === "beside" && innerWidth >= WIDE;
+      const beside = innerWidth >= WIDE;
       stage.current?.frameWithin({
         top: (top.current?.offsetHeight ?? 0) + 6,
         bottom: beside ? 12 : (card.current?.offsetHeight ?? 0) + 18,
@@ -204,6 +213,7 @@ export const App = (): ReactNode => {
               "Vote on 11 proposals that Portugal’s parliament really voted on. Then the room gathers round you.",
             )}
           </p>
+          <p className="hint">{say("Ou toca num partido ou num deputado.", "Or tap a party or a member.")}</p>
           <div className="row">
             <button type="button" className="main" onClick={start}>
               {done ? say("Ver quem vota como eu", "See who votes like me") : begun ? say("Continuar", "Carry on") : say("Tomar o meu lugar", "Take my seat")}
@@ -295,7 +305,7 @@ export const App = (): ReactNode => {
   return (
     <>
       <canvas ref={canvas} aria-hidden="true" />
-      <div className="names">
+      <div className={revealed ? "names voted" : "names"}>
         {data &&
           PARTIES.map((party, index) => {
             const position = revealed && vote ? positionOf(vote, index) : undefined;
@@ -308,6 +318,7 @@ export const App = (): ReactNode => {
                 ref={(button) => {
                   names.current[index] = button;
                 }}
+                className={(sizes[index] ?? 0) < 9 ? "few" : undefined}
                 style={{ background: party.colour, color: inkOn(index) }}
                 title={party.name}
                 aria-label={say(`${party.name}: ver quem vota com este partido`, `${party.name}: see who votes with this party`)}
@@ -323,6 +334,9 @@ export const App = (): ReactNode => {
               </button>
             );
           })}
+        <span ref={you} hidden>
+          {say("Tu", "You")}
+        </span>
       </div>
       <header ref={top}>
         <button type="button" className="home" onClick={() => go({ at: "door" })}>
@@ -331,11 +345,11 @@ export const App = (): ReactNode => {
         <button type="button" onClick={() => setArchive(true)} disabled={!data}>
           {say("Votações", "Votes")}
         </button>
-        <button type="button" lang={language === "en" ? "pt" : "en"} onClick={() => setLanguage(language === "en" ? "pt" : "en")}>
-          {language === "en" ? "Português" : "English"}
+        <button type="button" lang={other} onClick={() => (ORIGINS.has(location.origin) ? location.assign(ORIGIN[other]) : setLanguage(other))}>
+          {other === "pt" ? "Português" : "English"}
         </button>
       </header>
-      <main ref={card} className={together ? "beside" : ""} aria-live="polite">
+      <main ref={card} aria-live="polite">
         {content()}
       </main>
       {archive && data && <Archive data={data} say={say} language={language} open={open} close={() => setArchive(false)} />}
@@ -368,7 +382,6 @@ const Outcome = ({
   const sitting = data.sittings[vote.sitting];
   const count = countOf(vote, sizes);
   const empty = roster.filter((index) => sitting?.roll[index] === "0");
-  const alike = mine === undefined ? [] : PARTIES.flatMap((_, party) => (positionOf(vote, party) === mine ? [party] : []));
   const apart = (vote.splits ?? []).map(([party, who, choice]) => {
     const name = "person" in who ? data.people[who.person]?.name : say(`${who.count} do ${short(party)}, sem nome no registo`, `${who.count} from ${short(party)}, not named`);
     const side = choice === "F" ? say("a favor", "for") : choice === "C" ? say("contra", "against") : say("absteve-se", "abstained");
@@ -387,26 +400,29 @@ const Outcome = ({
         </span>
       </div>
       <h2 className="asked">{ask ?? <span lang="pt">{vote.description ?? official}</span>}</h2>
-      <div
-        className="tally"
-        role="img"
-        aria-label={say(`${count.F} a favor, ${count.A} abstenções, ${count.C} contra`, `${count.F} for, ${count.A} abstained, ${count.C} against`)}
-      >
-        {CHOICES.map((choice) =>
-          count[choice] > 0 ? (
-            <div key={choice} className={choice} style={{ flexGrow: count[choice] }}>
+      <ul className="sides">
+        {CHOICES.map((choice) => (
+          <li key={choice} className={mine === choice ? "mine" : undefined}>
+            <span className={`count ${choice}`} title={choice === "F" ? say("A favor", "For") : choice === "C" ? say("Contra", "Against") : say("Abstenção", "Abstained")}>
               <Icon choice={choice} />
               {count[choice]}
-            </div>
-          ) : undefined,
-        )}
-      </div>
-      {mine !== undefined && (
-        <p>
-          {alike.length > 0 ? say("Votaram como tu: ", "They voted like you: ") : say("Nenhum partido votou como tu.", "No party voted like you.")}
-          <b>{alike.map(short).join(", ")}</b>
-        </p>
-      )}
+            </span>
+            <span className="who">
+              <b>{choice === "F" ? say("A favor", "For") : choice === "C" ? say("Contra", "Against") : say("Abstenção", "Abstained")}</b>
+              <span>
+                {mine === choice && <i className="you">{say("Tu", "You")}</i>}
+                {PARTIES.map((party, index) =>
+                  positionOf(vote, index) === choice ? (
+                    <i key={party.id} style={{ background: party.colour, color: inkOn(index) }}>
+                      {short(index)}
+                    </i>
+                  ) : undefined,
+                )}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
       <details>
         <summary>{say("Mais sobre esta votação", "More about this vote")}</summary>
         <p className="small" lang="pt">

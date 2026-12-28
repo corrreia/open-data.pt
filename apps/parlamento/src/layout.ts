@@ -63,7 +63,7 @@ export const seats = (): Seat[] => {
 
 export const NEAREST = 1.9;
 const FARTHEST = 7.4;
-const SHOULDER = 0.72;
+const SHOULDER = 0.86;
 
 /** How far from the middle of the floor someone who agrees this often stands. */
 export const reach = (agreement: number): number => NEAREST + (1 - agreement) * FARTHEST;
@@ -98,11 +98,11 @@ export const gathering = (sizes: readonly number[], agreement: readonly (number 
 };
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
-export const huddleRadius = (size: number): number => (size <= 1 ? 0 : 0.42 * Math.sqrt(size));
+export const huddleRadius = (size: number): number => (size <= 1 ? 0 : 0.5 * Math.sqrt(size));
 
 const huddle = (size: number): Spot[] =>
   Array.from({ length: size }, (_, index) => {
-    const radius = size === 1 ? 0 : 0.42 * Math.sqrt(index + 0.5);
+    const radius = size === 1 ? 0 : 0.5 * Math.sqrt(index + 0.5);
     const angle = index * GOLDEN;
     return { x: radius * Math.sin(angle), y: 0, z: -radius * Math.cos(angle), facing: Math.PI };
   });

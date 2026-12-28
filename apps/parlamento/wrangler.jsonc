@@ -1,0 +1,25 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // parlamento.open-data.pt in Portuguese and parliament.open-data.pt in English: one page, and the votes `bake.ts` read
+  // from open-data.pt's public API before the build. The Worker only picks the page's language.
+  "name": "open-data-pt-parlamento",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-09-09",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "parlamento.open-data.pt",
+      "custom_domain": true,
+    },
+    {
+      "pattern": "parliament.open-data.pt",
+      "custom_domain": true,
+    },
+  ],
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/*", "!/assets/*", "!/*.json", "!/*.png", "!/*.jpg", "!/*.svg", "!/*.txt"],
+  },
+}

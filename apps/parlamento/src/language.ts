@@ -3,7 +3,23 @@ export type Words = Readonly<Record<Language, string>>;
 
 const ENGLISH_HOST = "parliament.";
 
-/** The address says the language; the switch on the page can change it. */
+export const ORIGIN = { pt: "https://parlamento.open-data.pt", en: "https://parliament.open-data.pt" } as const satisfies Words;
+
+/** What the page says of itself before its script runs. */
+export const SITE = {
+  pt: {
+    title: "O deputado 231",
+    description: "Vota as propostas que passaram pelo Parlamento e vê, no hemiciclo, quem votou como tu.",
+    noscript: "Este site precisa de JavaScript para mostrar o hemiciclo.",
+  },
+  en: {
+    title: "The 231st member",
+    description: "Vote on what Portugal’s parliament voted on, and see in the chamber who voted like you.",
+    noscript: "This site needs JavaScript to show the chamber.",
+  },
+} as const satisfies Record<Language, Record<"title" | "description" | "noscript", string>>;
+
+/** Portuguese, but at the English address. */
 export const languageOf = (hostname: string): Language => (hostname.startsWith(ENGLISH_HOST) ? "en" : "pt");
 
 export const LOCALE = { pt: "pt-PT", en: "en-GB" } satisfies Words;

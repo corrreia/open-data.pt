@@ -20,7 +20,7 @@ describe("the gathering", () => {
     const groups = gathering(SIZES, agreement, centre);
     expect(groups.map((group) => group.length)).toEqual(SIZES);
     const nearest = groups.map((group) => Math.min(...group.map((spot) => Math.hypot(spot.x, spot.z))));
-    const core = centre === undefined ? 0 : 0.42 * Math.sqrt(SIZES[centre] ?? 0);
+    const core = centre === undefined ? 0 : 0.5 * Math.sqrt(SIZES[centre] ?? 0);
     nearest.forEach((distance, party) => {
       if (party !== centre) expect(distance).toBeCloseTo(core + reach(agreement[party] ?? 0));
     });

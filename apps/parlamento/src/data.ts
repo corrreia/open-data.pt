@@ -11,7 +11,7 @@ export const PARTIES = [
   { id: "PSD", name: "Partido Social Democrata", colour: "#f58220" },
   { id: "IL", name: "Iniciativa Liberal", colour: "#2bb5e8" },
   { id: "CDS-PP", name: "CDS – Partido Popular", colour: "#2a6fd0" },
-  { id: "CH", name: "Chega", colour: "#26306b" },
+  { id: "CH", name: "Chega", colour: "#2b3b8f" },
 ] as const;
 
 export const SEATS = 230;

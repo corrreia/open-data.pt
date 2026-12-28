@@ -8,5 +8,5 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["src", "tests", "bake.ts", "vite.config.ts"]
+  "include": ["src", "worker", "tests", "bake.ts", "vite.config.ts"]
 }

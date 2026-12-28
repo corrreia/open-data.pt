@@ -11,6 +11,8 @@ const FIGURES = SEATS + 1;
 const YOU_COLOUR = "#ffd23f";
 const YOUR_PLACE: Spot = { x: 0, y: 0, z: -1.2, facing: 0 };
 const WALK = 1500;
+/** How large a person is drawn: as wide as a seat allows, so that they can be told apart from across the room. */
+const PERSON = 1.3;
 const PADDLE = { F: "#17864a", C: "#d92b2b", A: "#f3ede2" } satisfies Record<Choice, string>;
 
 export interface Mark {
@@ -19,7 +21,11 @@ export interface Mark {
 }
 export interface Placed {
   parties: Mark[];
+  /** Over your head, while you are in the room. */
+  you: Mark | undefined;
   gathered: boolean;
+  /** Where the free part of the screen begins and ends. */
+  left: number;
   width: number;
 }
 
@@ -185,12 +191,12 @@ export class Stage {
     this.bodies = new THREE.InstancedMesh(bodyGeometry(), cloth, FIGURES);
     this.heads = new THREE.InstancedMesh(headGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), FIGURES);
     this.sticks = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.022, 0.022, 0.6, 6).translate(0, 0.3, 0),
+      new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6).translate(0, 0.1, 0),
       new THREE.MeshStandardMaterial({ color: "#caa074", roughness: 0.7 }),
       FIGURES,
     );
     const paddle = (choice: Choice): THREE.InstancedMesh => {
-      const disc = new THREE.CylinderGeometry(0.27, 0.27, 0.05, 24).rotateX(Math.PI / 2).translate(0, 0.78, 0);
+      const disc = new THREE.CylinderGeometry(0.33, 0.33, 0.05, 28).rotateX(Math.PI / 2).translate(0, 0.52, 0);
       const edge = new THREE.MeshStandardMaterial({ color: PADDLE[choice], roughness: 0.6 });
       const face = new THREE.MeshStandardMaterial({ map: paddleFace(choice), roughness: 0.6 });
       return new THREE.InstancedMesh(disc, [edge, face, edge], FIGURES);
@@ -202,7 +208,7 @@ export class Stage {
       mesh.frustumCulled = false;
       this.scene.add(mesh);
     }
-    this.halo = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 10, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: YOU_COLOUR }));
+    this.halo = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.08, 10, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: YOU_COLOUR }));
     this.halo.visible = false;
     this.scene.add(this.halo);
 
@@ -388,7 +394,7 @@ export class Stage {
     const ratio = (this.width * across) / free;
     const pitch = this.gathered
       ? THREE.MathUtils.degToRad(THREE.MathUtils.clamp(78 - ratio * 16, 44, 66))
-      : THREE.MathUtils.degToRad(THREE.MathUtils.clamp(80 - ratio * 30, 33, 60));
+      : THREE.MathUtils.degToRad(THREE.MathUtils.clamp(84 - ratio * 32, 36, 62));
     const corners: THREE.Vector3[] = [];
     if (this.gathered) {
       const far = Math.max(8, ...this.figures.slice(0, SEATS).map((figure) => Math.hypot(figure.to.x, figure.to.z))) + 0.6;
@@ -399,7 +405,7 @@ export class Stage {
     } else {
       for (let turn = 0; turn <= 12; turn += 1) {
         const angle = -Math.PI / 2 + (turn / 12) * Math.PI;
-        corners.push(new THREE.Vector3(Math.sin(angle) * 14.7, ratio > 1.1 ? 7.6 : 6.4, -Math.cos(angle) * 14.7));
+        corners.push(new THREE.Vector3(Math.sin(angle) * 14.9, 6.9, -Math.cos(angle) * 14.9));
       }
       corners.push(new THREE.Vector3(-14, 0, 0.6), new THREE.Vector3(14, 0, 0.6), new THREE.Vector3(0, 0, 0.8));
     }
@@ -511,9 +517,9 @@ export class Stage {
       const raised = now >= figure.raisedAt ? clamp((now - figure.raisedAt) / 320) : 0;
       const voting = isChoice(figure.vote);
       // Whoever is in favour stands up, as they do in the chamber.
-      const stand = voting && !this.gathered && index !== YOU && figure.vote === "F" ? raised * 0.2 : 0;
+      const stand = voting && !this.gathered && index !== YOU && figure.vote === "F" ? raised * 0.26 : 0;
       const pop = voting ? Math.sin(raised * Math.PI) * 0.16 : 0;
-      const grown = (index === YOU ? 1.5 : 1) * (index === this.selected ? 1.25 : 1) * figure.size;
+      const grown = PERSON * (index === YOU ? 1.35 : 1) * (index === this.selected ? 1.25 : 1) * figure.size;
 
       position.set(at.x, at.y + hop + stand + pop, at.z);
       turn.setFromAxisAngle(up, at.facing);
@@ -529,7 +535,7 @@ export class Stage {
       // The paddle is held up beside the head and turned to whoever is watching.
       const toCamera = Math.atan2(this.camera.position.x - at.x, this.camera.position.z - at.z);
       turn.setFromAxisAngle(up, toCamera);
-      right.set(0.3 * grown, 0.52 * grown, 0.08 * grown).applyQuaternion(turn);
+      right.set(0.02 * grown, 0.4 * grown, 0.3 * grown).applyQuaternion(turn);
       position.add(right);
       const size = voting ? raised * grown : 0;
       scale.setScalar(size);
@@ -556,7 +562,7 @@ export class Stage {
       const figure = this.figures[index];
       if (!sum || !figure) return;
       if (this.gathered) {
-        const head = this.project(figure.now.x, 1.15, figure.now.z);
+        const head = this.project(figure.now.x, 1.5, figure.now.z);
         sum.x += head.x;
         sum.top = Math.min(sum.top, head.y);
       }
@@ -565,11 +571,13 @@ export class Stage {
     });
     const parties = sums.map((sum) => {
       const n = sum.n || 1;
-      if (this.gathered) return { x: sum.x / n, y: sum.top - 12 };
+      if (this.gathered) return { x: sum.x / n, y: sum.top - 14 };
       const angle = sum.angle / n;
       return this.project(Math.sin(angle) * 15.2, 7.9, -Math.cos(angle) * 15.2);
     });
-    this.onPlaced({ parties, gathered: this.gathered, width: this.width });
+    const mine = this.figures[YOU];
+    const you = mine?.present ? this.project(mine.now.x, mine.now.y + 2.5, mine.now.z) : undefined;
+    this.onPlaced({ parties, you, gathered: this.gathered, left: this.insets.left, width: this.width });
   }
 
   private pick(event: PointerEvent): number | undefined {
@@ -581,7 +589,7 @@ export class Stage {
     for (let index = 0; index < SEATS; index += 1) {
       const { now } = this.figures[index] ?? {};
       if (!now) continue;
-      const at = this.project(now.x, now.y + 0.75, now.z);
+      const at = this.project(now.x, now.y + 0.95, now.z);
       const away = Math.hypot(at.x - x, at.y - y);
       if (away < closest) {
         closest = away;

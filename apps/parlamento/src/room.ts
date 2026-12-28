@@ -4,9 +4,9 @@ import { BLOCKS, FIRST_ROW, ROW_DEPTH, ROWS, blockArc, rowHeight, rowRadius } fr
 /** The chamber as a model on a table: benches in dark wood, a carpet, and an arcade of pale stone behind them. */
 
 export const BACKDROP = "#4b1522";
-const WOOD = "#7a4526";
-const WOOD_TOP = "#a8683c";
-const LEATHER = "#5a2a1c";
+const WOOD = "#a9713f";
+const WOOD_TOP = "#dcae78";
+const LEATHER = "#8a5230";
 const STONE = "#e9dfd0";
 const CARPET = "#7d2232";
 const WALL = 15.7;
@@ -118,7 +118,7 @@ const benches = (): THREE.Group => {
       backs.push(slab(radius + 0.3, radius + 0.37, height, height + 0.52, from, to));
     }
   });
-  group.add(solid(merge(steps), WOOD), solid(merge(runners), CARPET, 1), solid(merge(fronts), "#8b5230"), solid(merge(tops), WOOD_TOP, 0.55), solid(merge(backs), LEATHER, 0.6));
+  group.add(solid(merge(steps), WOOD), solid(merge(runners), CARPET, 1), solid(merge(fronts), "#c08850"), solid(merge(tops), WOOD_TOP, 0.55), solid(merge(backs), LEATHER, 0.6));
   return group;
 };
 
@@ -171,7 +171,7 @@ const arcade = (): THREE.Group => {
     slab(WALL - 0.68, WALL + 0.5, height + 0.2, height + 0.42, -HALF, HALF),
     slab(WALL - 0.42, WALL + 0.4, base + 0.2, base + 0.36, -HALF, HALF),
   );
-  group.add(solid(merge(parts), STONE, 0.9), solid(slab(WALL + 0.45, WALL + 0.6, 0, height, -HALF, HALF), "#8a2436", 1));
+  group.add(solid(merge(parts), STONE, 0.9), solid(slab(WALL + 0.45, WALL + 0.6, 0, height, -HALF, HALF), "#6b1c2b", 1));
   return group;
 };
 
