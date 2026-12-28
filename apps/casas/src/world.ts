@@ -180,6 +180,8 @@ export interface World {
   leaveHome(): void;
   /** Where a town stands on the screen. */
   screen(code: string): Point;
+  /** The code of the town at a point of the screen. */
+  at(x: number, y: number): string | null;
   /** Skips to the end of every movement. */
   settle(): void;
 }
@@ -726,6 +728,7 @@ export function createWorld(canvas: HTMLCanvasElement, data: Homes, { onPick, on
       seen.set(town.spot[0], RISE + rise, -town.spot[1]).project(camera);
       return [((seen.x + 1) / 2) * vw, ((1 - seen.y) / 2) * vh];
     },
+    at: (x, y) => townAt(x, y)?.code ?? null,
     settle() {
       Object.assign(eye, goal);
       open = selected ? 1 : 0;

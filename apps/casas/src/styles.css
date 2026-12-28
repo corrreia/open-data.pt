@@ -78,6 +78,17 @@ button {
   padding: 4px 7px;
   will-change: transform;
 }
+#search::placeholder {
+  color: var(--soft);
+  font-size: 17px;
+  font-weight: 500;
+}
+#labels #tip {
+  z-index: 1;
+  visibility: hidden;
+  color: #fff;
+  background: #14204a;
+}
 #labels b {
   font-weight: 800;
 }
