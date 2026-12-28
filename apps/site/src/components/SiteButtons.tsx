@@ -109,7 +109,7 @@ const SITES: BuiltSite[] = [
   },
   {
     key: "parliament",
-    live: false,
+    live: true,
     look: "rounded-lg bg-[#4b1522] font-['Schibsted_Grotesk'] font-extrabold text-white",
     picture: (
       <Picture width={46}>
