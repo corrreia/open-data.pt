@@ -1,0 +1,48 @@
+<canvas id="world" aria-hidden="true"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header id="top">
+  <h1><span id="ask"></span> <span id="size"></span></h1>
+  <p id="lead" aria-live="polite"></p>
+  <button id="near" type="button" hidden></button>
+  <ul id="legend" hidden></ul>
+</header>
+<a id="language"></a>
+
+<section id="panel">
+  <div id="finder">
+    <label for="search" id="whereLabel"></label>
+    <input id="search" type="text" role="combobox" aria-expanded="false" aria-controls="found" autocomplete="off" spellcheck="false" />
+    <div id="found" role="listbox" hidden></div>
+  </div>
+  <div id="money">
+    <label for="income" id="incomeLabel"></label>
+    <span id="amount"><input id="incomeText" inputmode="numeric" autocomplete="off" maxlength="6" /><span>€</span></span>
+  </div>
+  <input id="income" type="range" min="500" max="6000" step="50" />
+  <div id="tools">
+    <button id="flip" type="button"></button>
+    <button id="openSums" type="button"></button>
+  </div>
+</section>
+
+<dialog id="sums" aria-labelledby="sumsTitle">
+  <h2 id="sumsTitle"></h2>
+  <dl id="bill"></dl>
+  <fieldset>
+    <legend id="shareLabel"></legend>
+    <div class="choices" id="share"></div>
+  </fieldset>
+  <fieldset>
+    <legend id="yearsLabel"></legend>
+    <div class="choices" id="years"></div>
+  </fieldset>
+  <fieldset>
+    <legend id="depositLabel"></legend>
+    <div class="choices" id="deposit"></div>
+  </fieldset>
+  <label for="rate" id="rateLabel"></label>
+  <input id="rate" type="range" min="1" max="6" step="0.1" />
+  <p id="notes"></p>
+  <button id="closeSums" type="button"></button>
+</dialog>
