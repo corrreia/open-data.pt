@@ -13,7 +13,7 @@ import {
   type TransformContext,
 } from "#/index";
 import { TILE_COLUMNS, type TilesMetadata } from "./parquet";
-import { PORTUGAL, covers, tileCentre } from "./quadkeys";
+import { PORTUGAL, covers, partOfPortugal, tileCentre } from "#/portugal-tiles";
 
 const SCHEMA: CanonicalSchema = {
   fields: [
@@ -31,13 +31,6 @@ const SCHEMA: CanonicalSchema = {
     field("devices", "number", false, "devices", "Devices"),
   ],
 };
-
-/** Where a tile of Portugal lies: the Azores are the only part west of 20° W, Madeira and the Selvagens the only part south of 34° N. */
-function region(latitude: number, longitude: number): string {
-  if (longitude < -20) return "Azores";
-  if (latitude < 34) return "Madeira";
-  return "Mainland";
-}
 
 /** A count or an average Ookla states: a number, never negative; null where the file has none; undefined when it is neither. */
 function measure(value: JsonValue | undefined): number | null | undefined {
@@ -115,7 +108,7 @@ export class TilesTransformer {
             payload: {
               quadkey,
               quarter: label,
-              region: region(latitude, longitude),
+              region: partOfPortugal(latitude, longitude),
               latitude,
               longitude,
               download_kbps: values.download,

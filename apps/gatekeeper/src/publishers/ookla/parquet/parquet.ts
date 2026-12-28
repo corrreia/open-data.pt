@@ -12,7 +12,7 @@ import {
   type SourceConfig,
   type SourceFetch,
 } from "#/index";
-import { PORTUGAL } from "./quadkeys";
+import { PORTUGAL } from "#/portugal-tiles";
 import { readLayout, rowsInRanges, type RangeReader, type ReadBudget } from "./reader";
 
 /** Ookla's public bucket on Amazon S3, read anonymously over HTTPS. */

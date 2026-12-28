@@ -28,7 +28,7 @@ slices a feed, about five hours.
 A file is far larger than a Worker's 128 MB, and decoding a whole row group took 481 MB, so nothing
 is read whole. What makes it possible is that Ookla sorts every file by quadkey, and each tile's
 quadkey is its place in Z-order: Portugal is a handful of quadkey ranges, a few thousand quadkey
-prefixes in all (`parquet/quadkeys.ts`, made once from Natural Earth's 1:10m boundaries; its header
+prefixes in all (`src/portugal-tiles.ts`, made once from Natural Earth's 1:10m boundaries; its header
 says how). The reader (`parquet/reader.ts`):
 
 1. reads the file's last 64 KB in one ranged request: the footer, and with it every row group's
