@@ -68,7 +68,7 @@ const SITES: BuiltSite[] = [
   },
   {
     key: "homes",
-    live: false,
+    live: true,
     look: "rounded-xl bg-[#2563e0] font-['Gabarito'] font-extrabold text-white",
     picture: (
       <Picture width={46}>
