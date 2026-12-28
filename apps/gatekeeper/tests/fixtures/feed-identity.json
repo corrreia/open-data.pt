@@ -1023,6 +1023,10 @@
     "resourceKey": "ine:ine:indicator:82017d12820ad059b61aca8d9391a4cfcfa102acbdb3e8daaeeb0dd540fafebc",
     "kind": "ine:indicator"
   },
+  "ine-housing-loan-interest-rate": {
+    "resourceKey": "ine:ine:indicator:e25ea2c7608be74cd84870e7ecb4d64c78a4775212a099cfd35e33c7a97a0a35",
+    "kind": "ine:indicator"
+  },
   "ine-housing-transactions-value": {
     "resourceKey": "ine:ine:indicator:d580b817e88a4a0061a1a7ab7a7dbdb8209ecb620d6f26dbb751d9f9edfcecc5",
     "kind": "ine:indicator"
