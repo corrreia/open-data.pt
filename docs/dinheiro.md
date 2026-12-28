@@ -3,7 +3,7 @@
 `money.open-data.pt` is the same site in English. Both addresses are in `apps/dinheiro/wrangler.jsonc`.
 
 Which organisations receive public money in Portugal, how much, from whom and what for. `apps/dinheiro/` is a site of
-static files, like `apps/weather/`: a few lines of Worker to pick the language, no database, and no source other than open-data.pt's public API.
+static files, like `apps/weather/`: a small Worker, no database, and no source other than open-data.pt's public API.
 
 ## What it looks like, and why
 
@@ -51,13 +51,15 @@ organisation's own note, which is how the money is followed.
 
 Two ways, by what the question needs:
 
-- **One organisation is asked of the API when its page opens.** `readRecipient` in `src/data.ts` sends one request per
-  list, `/records?idPrefix=<NIF>-`, and one for its public contracts. The lists' ids start with the recipient's tax
-  number and the API keeps records in id order, so each answer reads one or two stored chunks out of about a hundred,
-  and none of them counts against the API's stricter limit. Nothing about the organisation is kept here.
-- **Its contracts are asked for with it.** One request per year of `CONTRACT_YEARS` (`src/format.ts`), all at once:
-  `/records?idPrefix=<NIF>-` on `base-contracts-<year>`. One request answers 500; the largest winner has about 10,000 in
-  all and takes some thirty.
+- **One organisation is asked of the API when its page opens.** The page sends one request to the site's own Worker,
+  `/organisation/<NIF>`, and the Worker asks the public API for every list at the same time (`src/organisation.ts`): six
+  years of grants, twelve of contracts and IMPIC's register, each at `/records?idPrefix=<NIF>-`. The lists' ids start with
+  the tax number and the API keeps records in id order, so each answer reads one or two stored chunks out of about a hundred.
+- **The answer is kept for an hour**, by the `Organisations` entrypoint's cache, and both languages share it. The API may
+  have kept a list for an hour too, so a page can be two hours behind it. A failed list fails the whole answer, which is not kept.
+- The Worker reads the same addresses as anyone. The API has none that joins lists, and does not need one for this site. It
+  asks by address and not through a service binding because one request may start at most 32 Workers that way, and the API takes two for each list.
+- One request answers 500 contracts; the largest winner has about 10,000 in all and takes some thirty.
 - **Finding one, and what each body gave, is baked.** Searching by a word of a name and adding up by giver take the
   whole of the lists, a million rows that change once a year. `bake.ts` reads them before the build and writes some
   14,000 small JSON files under `public/data/`, which Vite copies into the build. They are not checked in.
@@ -77,7 +79,7 @@ byte range from the browser takes several round trips per list and counts agains
 
 To try it: `pnpm build:dinheiro`, then `pnpm --filter @open-data-pt/dinheiro dev`, with English at
 `http://money.localhost:5173`. `OPEN_DATA_API` names another kernel for
-the bake, `DINHEIRO_SITE` another site to take digests from, and `VITE_OPEN_DATA_API` for the pages.
+the bake, `DINHEIRO_SITE` another site to take digests from, and also for `/organisation/` in `dev`, which Vite answers with the Worker's own code.
 
 ## What stands out
 

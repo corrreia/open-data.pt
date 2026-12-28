@@ -86,7 +86,8 @@ days, and answers with an opaque `nextCursor`, freshness and explicit coverage.
   one back only with the same request parameters. If a cursor is rejected, restart from the first
   page; do not edit or reuse it for another window.
 - A product's current data is cached at the edge for a quarter of its feed's cadence, between 15
-  seconds and five minutes. History windows that ended more than an hour ago are cached for a day.
+  seconds and five minutes, or an hour when the feed runs once a day or less. A page of a list longer
+  than one page never stays past five minutes, as its cursor stops working when the product changes. History windows that ended more than an hour ago are cached for a day.
   Cacheable generation runs through the named `CachedApi` Worker entrypoint configured with Workers
   Caching in Wrangler 4.146.0. Local Wrangler accepts and routes the entrypoint but does not simulate
   cache hits, so production cache-hit and concurrent-miss collapsing remain an explicit verification

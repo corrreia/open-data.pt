@@ -1,7 +1,8 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   // dinheiro.open-data.pt is files: the pages, and the search and totals `bake.ts` made from open-data.pt's public API
-  // before the build. An organisation's page asks that API from the browser. The Worker only picks the page's language.
+  // before the build. The Worker picks the page's language and, for an organisation's page,
+  // asks that API for all its lists at once.
   "name": "open-data-pt-dinheiro",
   "main": "src/worker.ts",
   "compatibility_date": "2026-09-09",
@@ -18,6 +19,10 @@
       "custom_domain": true,
     },
   ],
+  // Only what is gathered about an organisation is cached; pages and files go out as they are, and files stay free.
+  "cache": { "enabled": false },
+  "exports": { "Organisations": { "type": "worker", "cache": { "enabled": true } } },
+  "observability": { "enabled": true },
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",

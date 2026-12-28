@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { cacheTtl, productTtl } from "#/api/cache";
+import { cacheTtl, MAX_PAGE_CADENCE_SECONDS, productTtl } from "#/api/cache";
 
 const NOW = Date.parse("2026-09-10T12:00:00.000Z");
 const at = (path: string) => cacheTtl(new URL(`https://open-data.pt${path}`), NOW);
@@ -50,11 +50,14 @@ describe("edge cache lifetimes", () => {
     expect(at("/api/products/load/series/summary?from=2026-09-01T00:00:00Z&to=2026-09-10T00:00:00Z")).toBe(3_600);
   });
 
-  it("keeps a product that changes rarely for a quarter of its cadence, never past five minutes", () => {
+  it("keeps a product that changes rarely for a quarter of its cadence, never past five minutes, or an hour when it is collected once a day or less", () => {
     expect(productTtl(15, 60)).toBe(15);
     expect(productTtl(15, 600)).toBe(150);
     expect(productTtl(20, 3600)).toBe(300);
-    expect(productTtl(15, 86_400)).toBe(300);
+    expect(productTtl(15, 43_200)).toBe(300);
+    expect(productTtl(15, 86_400)).toBe(3_600);
+    expect(productTtl(15, 2_592_000)).toBe(3_600);
     expect(productTtl(15, undefined)).toBe(15);
+    expect(productTtl(15, MAX_PAGE_CADENCE_SECONDS)).toBe(300);
   });
 });
