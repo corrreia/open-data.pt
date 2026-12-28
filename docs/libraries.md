@@ -32,7 +32,7 @@ Today, 35 libraries: 34 read the installed feeds, and one reads only a publisher
 | `dgeg`         | DGEG fuel prices                        | 6     |
 | `eurostat`     | Eurostat                                | 10    |
 | `firms`        | NASA FIRMS thermal anomalies            | 3     |
-| `ine`          | INE, Statistics Portugal                | 29    |
+| `ine`          | INE, Statistics Portugal                | 30    |
 | `infoagua`     | InfoÁgua flood and drought alerts       | 2     |
 | `ipma`         | IPMA weather and sea                    | 11    |
 | `metrolisboa`  | Metro Lisboa                            | 4     |
