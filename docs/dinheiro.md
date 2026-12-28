@@ -81,9 +81,12 @@ the bake, `DINHEIRO_SITE` another site to take digests from, and `VITE_OPEN_DATA
 
 ## What stands out
 
-`/invulgar/<NIF>` puts five questions to one council's contracts, linked under its note on the home page and no more than
-that: the site is about where the money goes. `src/signals.ts` has the rules, each with a fixed threshold, and the page
-shows the first case of each in a sentence, why it stands out, what may explain it and then every other case.
+`/invulgar/<NIF>` puts five questions to one council's contracts. The home page leads there with a button under the note, which
+stays the way in: the site is about where the money goes. `src/signals.ts` has the rules, each with a fixed threshold.
+
+The page shows every case as a sentence and a drawing; the contract, its source and what may explain it open when pressed. Three
+signals come first: over the limit, just under it several times, and a single bidder. The other two, grants together with
+contracts and nearly all from one council, are common in a small place, so they stay closed at the end as context.
 
 - **Only for the councils in `SIGNAL_COUNCILS`**, whose cases someone has read one by one. Read them before adding one.
 - **The law's limits are those in force when the procedure began**, taken from the law the contract names (`regime`): DL 18/2008

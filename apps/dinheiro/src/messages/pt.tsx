@@ -5,7 +5,7 @@ import { council, speech } from "../text.ts";
 import type { GivenAndPaid, NearlyAll, SignalContract } from "../signals.ts";
 import type { Theme } from "../theme.ts";
 
-const { count, euros, shortEuros, saidEuros, percent, span, plural, date } = speech("pt");
+const { count, euros, roundEuros, shortEuros, saidEuros, percent, span, plural, date } = speech("pt");
 const organisations = (many: number): string => plural(many, "organização", "organizações");
 const strongEuros = (amount: number): ReactNode => <strong>{saidEuros(amount)}</strong>;
 const ECB = <a href="https://www.ecb.europa.eu/euro/banknotes/future_banknotes/selected-design/html/index.en.html">Banco Central Europeu</a>;
@@ -297,80 +297,80 @@ export const pt = {
     title: (place: string): string => `O que salta à vista em ${place}`,
     lead: (contracts: number, years: number[]): ReactNode => (
       <>
-        Cinco perguntas aos {count(contracts)} contratos que a câmara fez com empresas e associações, {span(years)}. Invulgar não quer dizer errado: cada caso traz o contrato, para
-        que possa ver por si.
+        Vimos {count(contracts)} contratos da câmara com empresas e associações, {span(years)}. Nada disto prova corrupção: são casos que merecem uma pergunta.
       </>
     ),
-    link: (place: string): string => `O que salta à vista nos contratos de ${place}`,
-    why: "Porque chama a atenção",
-    normal: "O que pode explicar",
+    open: "Escolha um caso para ver o contrato.",
+    invite: {
+      heading: "Há contratos que merecem uma pergunta",
+      found: (above: number, alone: number): ReactNode => (
+        <>
+          <strong>{plural(above, "contrato passou", "contratos passaram")}</strong> o limite para escolher sem concurso. <strong>{count(alone)}</strong> tiveram um só concorrente.
+        </>
+      ),
+      go: (place: string): string => `Ver os casos de ${place}`,
+    },
+    meaning: "O que pode explicar isto?",
     seeContract: "Ver o contrato no Portal BASE",
-    limit: (limit: number): string => `limite ${shortEuros(limit)}`,
+    seeWinner: "Tudo o que recebeu do Estado",
+    limit: "limite",
+    limitOf: (limit: number): string => `limite de ${shortEuros(limit)}`,
     caution:
       "Estes casos são escolhidos por regras fixas, a partir do que a câmara registou no Portal BASE e declarou à IGF. O registo pode ter erros. Não dizem que alguém fez algo errado.",
     above: {
-      heading: "Acima do limite para escolher sem concurso",
-      why: "Uma câmara só pode entregar um contrato diretamente a uma empresa, só por ser de valor baixo, até um certo limite.",
-      normal: "O motivo ou o tipo de escolha pode ter sido mal registado, ou havia outra razão legal que não ficou escrita.",
-      all: "Ver todos os casos",
+      heading: (many: number): string => `${plural(many, "contrato passou", "contratos passaram")} o limite`,
+      rule: "Um contrato pequeno pode ser entregue sem concurso, mas só até um limite.",
+      meaning: "O motivo ou o tipo de escolha pode ter sido mal registado, ou havia outra razão legal que não ficou escrita. O limite é o do motivo que a câmara registou.",
     },
-    aboveCase: ({ price, limit = 0, signed }: SignalContract, name: ReactNode): ReactNode => (
+    aboveCase: ({ price, limit = 0 }: SignalContract, name: ReactNode): ReactNode => (
       <>
-        A {signed === null ? "" : date(signed)}, a câmara fez um contrato de {strongEuros(price)} com {name}. O limite para o motivo registado era de {saidEuros(limit)}.
+        Contrato de <strong>{roundEuros(price)}</strong> com {name}. O limite era <strong>{shortEuros(limit)}</strong>.
       </>
     ),
     next: {
-      heading: "Sempre à beira do limite",
-      why: "Um valor mesmo abaixo do limite evita um processo mais aberto. Uma vez é comum. Várias vezes com a mesma empresa merece uma pergunta.",
-      normal: "A câmara pode fixar como preço máximo o próprio limite, e a empresa propõe quase isso.",
-      all: "Ver todas as empresas com três ou mais",
+      heading: (many: number): string => `${plural(many, "empresa ficou", "empresas ficaram")} várias vezes à beira do limite`,
+      rule: "Um valor mesmo abaixo do limite evita um processo mais aberto.",
+      meaning: "A câmara pode fixar como preço máximo o próprio limite, e a empresa propõe quase isso. Uma vez é comum. Aqui só estão as empresas com três ou mais.",
     },
     nextCase: (many: number, name: ReactNode): ReactNode => (
       <>
-        {name} ganhou <strong>{count(many)} contratos</strong> a menos de 5% do limite legal.
+        {name} ganhou <strong>{plural(many, "contrato", "contratos")}</strong> a menos de 5% do limite.
       </>
     ),
     nextOverall: (contracts: number, checked: number): string => `Ao todo, foram ${count(contracts)} dos ${count(checked)} contratos escolhidos pelo valor.`,
     alone: {
-      heading: "Um concurso, um só concorrente",
-      why: "Sem ninguém a competir, não há outra proposta que faça baixar o preço.",
-      normal: "Há trabalhos que poucas empresas fazem, ou preços que não interessam a mais ninguém.",
-      all: "Ver todos os concursos com um só concorrente",
+      heading: (many: number): string => `${plural(many, "contrato teve", "contratos tiveram")} um só concorrente`,
+      rule: "Num concurso sem mais ninguém, não há outra proposta que faça baixar o preço.",
+      meaning: "Há trabalhos que poucas empresas fazem, ou preços que não interessam a mais ninguém. O registo também pode não indicar todos os concorrentes.",
     },
     aloneCase: ({ price, full }: SignalContract, name: ReactNode): ReactNode => (
       <>
-        {name} foi o único concorrente registado e ganhou {strongEuros(price)}
-        {full ? ", o preço máximo que a câmara aceitava pagar" : ""}.
+        Só {name} concorreu, e ganhou <strong>{roundEuros(price)}</strong>
+        {full ? ", o máximo que a câmara aceitava pagar" : ""}.
       </>
     ),
     aloneOverall: (alone: number, tenders: number): string => `Aconteceu em ${count(alone)} dos ${count(tenders)} contratos por concurso público que indicam os concorrentes.`,
-    full: "pelo preço máximo",
+    context: "Para dar contexto",
+    contextMeans: "Isto é comum numa terra pequena. Por si só, não levanta dúvidas.",
     both: {
-      heading: "Recebe apoios e também ganha contratos",
-      why: "A mesma câmara dá-lhe dinheiro de duas maneiras, que são publicadas em sítios diferentes e raramente se veem juntas.",
-      normal: "Uma associação pode ter apoio para a sua atividade e, à parte, prestar um serviço à câmara.",
-      all: "Ver todas, com pelo menos 20 mil € de cada lado",
+      heading: (many: number): string => `${plural(many, "organização recebe", "organizações recebem")} apoios e também ganham contratos`,
+      rule: (years: number[]): string =>
+        `Com pelo menos 20 mil € de cada lado, ${span(years)}. Uma associação pode ter apoio para a sua atividade e, à parte, prestar um serviço à câmara.`,
     },
-    bothCase: ({ given, paid }: GivenAndPaid, name: ReactNode, years: number[]): ReactNode => (
+    bothCase: ({ given, paid }: GivenAndPaid, name: ReactNode): ReactNode => (
       <>
-        {name} recebeu {strongEuros(given[1])} em apoios e ganhou {strongEuros(paid[1])} em contratos, {span(years)}.
+        {name} recebeu <strong>{shortEuros(given[1])}</strong> em apoios e <strong>{shortEuros(paid[1])}</strong> em contratos.
       </>
     ),
-    bothDetail: ({ given, paid }: GivenAndPaid): string =>
-      `${shortEuros(given[1])} em ${plural(given[0], "apoio", "apoios")} · ${shortEuros(paid[1])} em ${plural(paid[0], "contrato", "contratos")}`,
     nearlyAll: {
-      heading: "Quase tudo da mesma câmara",
-      why: "Quase tudo o que a empresa ganhou em contratos públicos veio de um só cliente. O que faz para privados não se sabe.",
-      normal: "É comum numa empresa pequena da terra, que trabalha perto de casa.",
-      all: "Ver todas as empresas",
+      heading: (many: number): string => `${plural(many, "empresa ganha", "empresas ganham")} quase tudo nesta câmara`,
+      rule: "Só contam os contratos públicos. O que a empresa faz para privados não se sabe.",
     },
-    nearlyAllCase: ({ here, everywhere }: NearlyAll, name: ReactNode, years: number[]): ReactNode => (
+    nearlyAllCase: ({ here, everywhere }: NearlyAll, name: ReactNode): ReactNode => (
       <>
-        {name} ganhou {strongEuros(everywhere[1])} em contratos públicos, {span(years)}. <strong>{percent(here[1], everywhere[1])}</strong> vieram desta câmara.
+        {name} ganhou aqui <strong>{percent(here[1], everywhere[1])}</strong> dos seus {shortEuros(everywhere[1])} em contratos públicos.
       </>
     ),
-    nearlyAllDetail: ({ here, everywhere }: NearlyAll): string =>
-      `${percent(here[1], everywhere[1])} de ${shortEuros(everywhere[1])} · ${plural(here[0], "contrato", "contratos")} com esta câmara`,
   },
 };
 

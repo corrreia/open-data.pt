@@ -62,7 +62,7 @@ export function HomePage() {
         <h1>{t.home.question(picker, chosen?.name ?? FIRST_COUNCIL_NAME)}</h1>
         {chosen ? <ThemesNote key={chosen.nif} grantor={chosen} /> : <Waiting reading={reading} />}
       </section>
-      {chosen && SIGNAL_COUNCILS.includes(chosen.nif) && <SignalsLink key={`signals ${chosen.nif}`} grantor={chosen} />}
+      {chosen && SIGNAL_COUNCILS.includes(chosen.nif) && <SignalsInvite key={`signals ${chosen.nif}`} grantor={chosen} />}
       <SearchSection />
       <section>
         <h2>{t.home.twoColours}</h2>
@@ -140,15 +140,18 @@ function ThemesNote({ grantor: { nif } }: { grantor: Grantor }) {
 }
 
 /** The way to what stands out in a council's contracts, once there is something to show. */
-function SignalsLink({ grantor: { nif, name } }: { grantor: Grantor }) {
+function SignalsInvite({ grantor: { nif, name } }: { grantor: Grantor }) {
   const reading = useReading(`signals ${nif}`, () => readSignals(nif));
   if (reading.state !== "read" || !reading.content) return null;
+  const { above, alone } = reading.content;
   return (
-    <p className="aside">
-      <Link href={`/invulgar/${nif}`}>
-        {t.signals.link(council(name).place)} <span aria-hidden="true">→</span>
+    <section className="table table-contract opening invite">
+      <h2>{t.signals.invite.heading}</h2>
+      <p>{t.signals.invite.found(above.length, alone.contracts.length)}</p>
+      <Link href={`/invulgar/${nif}`} className="press">
+        {t.signals.invite.go(council(name).place)} <span aria-hidden="true">→</span>
       </Link>
-    </p>
+    </section>
   );
 }
 

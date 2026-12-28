@@ -48,6 +48,8 @@ export function speech(language: Language) {
 
   return {
     count,
+    /** To the euro: 59 500 €, €59,500. */
+    roundEuros: (value: number): string => (english ? `€${count(value)}` : `${count(value)} €`),
     euros: (value: number): string => exact.format(value),
     shortEuros,
     saidEuros,
