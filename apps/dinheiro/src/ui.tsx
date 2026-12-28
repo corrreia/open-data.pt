@@ -106,9 +106,19 @@ export function Outside({ href, children }: { href: string; children: ReactNode 
   );
 }
 
-/** A long list, a screenful at a time. `name` tells it from the others of its page. */
-export function More<Item>({ name, items, step, children }: { name: string; items: Item[]; step: number; children: (shown: Item[]) => ReactNode }) {
-  const [kept, setShown] = useKept(`more ${name}`, String(step));
+interface MoreProps<Item> {
+  /** Tells it from the others of its page. */
+  name: string;
+  items: Item[];
+  step: number;
+  /** How many are there before any more are asked for. */
+  first?: number;
+  children: (shown: Item[]) => ReactNode;
+}
+
+/** A long list, a screenful at a time. */
+export function More<Item>({ name, items, step, first = step, children }: MoreProps<Item>) {
+  const [kept, setShown] = useKept(`more ${name}`, String(first));
   const shown = Number(kept);
   return (
     <>

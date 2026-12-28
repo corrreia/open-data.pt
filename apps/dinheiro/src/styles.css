@@ -682,49 +682,233 @@ button[aria-pressed="true"] {
   background: var(--table-ink);
 }
 
-/* What stands out in a council's contracts: the case first, large, and then why and why not. */
-.aside {
-  margin-block: 1.75rem 0;
-  font-weight: 600;
+/* What stands out in a council's contracts: each case a sentence and a drawing, and the rest of it once it is pressed. */
+.invite h2 {
+  margin-block-end: 0.5rem;
 }
-.aside a {
-  display: inline-block;
-  padding-block: 0.6rem;
+.invite p {
+  max-inline-size: 40rem;
+  font-size: 1.1rem;
+}
+.table .press {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-block-size: 3.25rem;
+  margin-block-start: 0.5rem;
+  padding: 0.5rem 1.25rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-decoration: none;
+  color: #fff;
+  background: var(--table-ink);
+  border-radius: 6px;
+}
+.press:hover {
+  text-decoration: underline;
+}
+
+.cases {
+  max-inline-size: 44rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--line);
+}
+.cases > li {
+  border-block-end: 1px solid var(--line);
 }
 .case {
-  max-inline-size: 40rem;
-  font-size: clamp(1.15rem, 1.05rem + 0.5vw, 1.35rem);
+  display: block;
+  padding-block: 1rem;
+}
+.case p {
+  margin: 0;
+}
+summary {
+  cursor: pointer;
+}
+summary.case {
+  position: relative;
+  padding-inline-end: 2.25rem;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary.case::after,
+.unfold::before {
+  content: "+";
+  font-weight: 600;
+  color: var(--link);
+}
+summary.case::after {
+  position: absolute;
+  inset-block-start: 0.85rem;
+  inset-inline-end: 0.4rem;
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+[open] > summary.case::after,
+[open] > .unfold::before {
+  content: "–";
+}
+summary.case:hover {
+  background: var(--panel);
+}
+summary.case > span {
+  display: block;
+}
+.said {
+  font-size: 1.12rem;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
-.case + p {
-  max-inline-size: 40rem;
+.said strong {
+  white-space: nowrap;
 }
-.signal dl {
-  max-inline-size: 40rem;
-  margin-block: 1rem;
+summary.case > .about {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
-.signal dt {
-  font-weight: 700;
+[open] > summary.case > .about {
+  -webkit-line-clamp: none;
 }
-.signal dd {
-  margin: 0 0 0.75rem;
+.opened {
+  padding-block-end: 1rem;
 }
-.signal summary {
+.opened p {
+  margin-block-end: 0.35rem;
+}
+.opened p::first-letter {
+  text-transform: uppercase;
+}
+.opened .entries {
+  margin-block-end: 0.75rem;
+}
+.unfold {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-block-size: 2.75rem;
   font-weight: 600;
   color: var(--link);
-  cursor: pointer;
+  list-style: none;
 }
-.signal summary::before {
-  content: "+";
+.unfold::before {
+  flex: none;
   inline-size: 1ch;
 }
-.signal details[open] > summary::before {
-  content: "–";
+.signal .unfold {
+  margin-block-start: 0.5rem;
 }
-.signal .company {
-  margin-block-start: 1.5rem;
+.signal details > p {
+  max-inline-size: 40rem;
+}
+.context {
+  padding-block: 1.75rem;
+  background: var(--panel);
+}
+.context .unfold {
+  margin-block-start: 0.5rem;
+  font-size: 1.1rem;
+}
+
+/* The amount on a line, with what is past the limit in ink. */
+.over {
+  display: block;
+  position: relative;
+  margin-block: 0.6rem 0.5rem;
+  padding-block-end: 1.35rem;
+}
+.over-bar,
+.part-of,
+.pair span {
+  display: flex;
+  block-size: 1rem;
+}
+.over-bar i {
+  background: var(--contract);
+}
+.over-bar i + i {
+  background: var(--ink);
+}
+.over-limit {
+  position: absolute;
+  inset-block: -0.25rem 0;
+  padding-inline-start: 0.35rem;
+  display: flex;
+  align-items: flex-end;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  color: var(--quiet);
+  border-inline-start: 2px solid var(--ink);
+}
+/* One column for each contract, against the limit. */
+.near {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.3rem;
+  inline-size: fit-content;
+  block-size: 2.75rem;
+  margin-block: 0.75rem 0.4rem;
+  border-block-start: 2px solid var(--ink);
+}
+.near i {
+  inline-size: 1.1rem;
+  background: var(--contract);
+}
+.near span {
+  align-self: flex-start;
+  padding-inline-start: 0.2rem;
+  font-size: 0.85rem;
+  color: var(--quiet);
+}
+.bidders {
+  display: block;
+  block-size: 2.4rem;
+  margin-block: 0.6rem 0.4rem;
+}
+.bidders path {
+  fill: none;
+  stroke: var(--quiet);
+  stroke-width: 1.2;
+  stroke-dasharray: 2.4 2;
+}
+.bidders path:first-child {
+  fill: var(--contract);
+  stroke: var(--ink);
+  stroke-dasharray: none;
+}
+.pair {
+  display: grid;
+  gap: 3px;
+  margin-block-start: 0.6rem;
+}
+.pair span {
+  background: var(--support);
+}
+.pair span + span {
+  background: var(--contract);
+}
+.part-of {
+  margin-block-start: 0.6rem;
+  outline: 1px solid var(--quiet);
+}
+.part-of i {
+  background: var(--contract);
+}
+@media (forced-colors: active) {
+  .over-bar i,
+  .near i,
+  .pair span,
+  .part-of i {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+  .over-bar i + i {
+    background: Highlight;
+  }
 }

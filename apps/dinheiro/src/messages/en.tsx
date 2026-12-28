@@ -3,7 +3,7 @@ import { Link } from "../router.tsx";
 import { council, speech } from "../text.ts";
 import type { Messages } from "./pt.tsx";
 
-const { count, euros, shortEuros, percent, span, plural, date } = speech("en");
+const { count, euros, roundEuros, shortEuros, percent, span, plural, date } = speech("en");
 const organisations = (many: number): string => plural(many, "organisation", "organisations");
 const strongEuros = (amount: number): ReactNode => <strong>{shortEuros(amount)}</strong>;
 const ECB = <a href="https://www.ecb.europa.eu/euro/banknotes/future_banknotes/selected-design/html/index.en.html">European Central Bank</a>;
@@ -291,78 +291,80 @@ export const en: Messages = {
     title: (place) => `What stands out in ${place}`,
     lead: (contracts, years) => (
       <>
-        Five questions put to the {count(contracts)} contracts the council made with companies and associations, {span(years)}. Unusual does not mean wrong: each case comes with
-        its contract, so that you can see for yourself.
+        We looked at {count(contracts)} contracts the council made with companies and associations, {span(years)}. None of this proves corruption: these are cases worth a question.
       </>
     ),
-    link: (place) => `What stands out in the contracts of ${place}`,
-    why: "Why it stands out",
-    normal: "What may explain it",
+    open: "Choose a case to see the contract.",
+    invite: {
+      heading: "Some contracts are worth a question",
+      found: (above, alone) => (
+        <>
+          <strong>{plural(above, "contract", "contracts")}</strong> went over the limit for choosing without a tender. <strong>{count(alone)}</strong> had a single bidder.
+        </>
+      ),
+      go: (place) => `See the cases in ${place}`,
+    },
+    meaning: "What may explain this?",
     seeContract: "See the contract on Portal BASE",
-    limit: (limit) => `limit ${shortEuros(limit)}`,
+    seeWinner: "Everything it received from the State",
+    limit: "limit",
+    limitOf: (limit) => `limit of ${shortEuros(limit)}`,
     caution:
       "Fixed rules choose these cases, from what the council registered on Portal BASE and reported to IGF. The register may have mistakes. They do not say that anyone did anything wrong.",
     above: {
-      heading: "Above the limit for choosing without a tender",
-      why: "A council may hand a contract straight to a company just because it is small, but only up to a certain limit.",
-      normal: "The reason or the way of choosing may have been registered wrongly, or there was another legal reason that was not written down.",
-      all: "See every case",
+      heading: (many) => `${plural(many, "contract", "contracts")} went over the limit`,
+      rule: "A small contract can be awarded without a tender, but only up to a limit.",
+      meaning:
+        "The reason or the way of choosing may have been registered wrongly, or there was another legal reason that was not written down. The limit is the one for the reason the council registered.",
     },
-    aboveCase: ({ price, limit = 0, signed }, name) => (
+    aboveCase: ({ price, limit = 0 }, name) => (
       <>
-        {signed === null ? "The" : `On ${date(signed)}, the`} council made a contract of {strongEuros(price)} with {name}. The limit for the reason registered was{" "}
-        {shortEuros(limit)}.
+        A contract of <strong>{roundEuros(price)}</strong> with {name}. The limit was <strong>{shortEuros(limit)}</strong>.
       </>
     ),
     next: {
-      heading: "Always right by the limit",
-      why: "An amount just under the limit avoids a more open process. Once is common. Several times with the same company is worth a question.",
-      normal: "The council may set the limit itself as its maximum price, and the company offers nearly that.",
-      all: "See every company with three or more",
+      heading: (many) => `${plural(many, "company", "companies")} came just under the limit several times`,
+      rule: "An amount just under the limit avoids a more open process.",
+      meaning: "The council may set the limit itself as its maximum price, and the company offers nearly that. Once is common. Only companies with three or more are here.",
     },
     nextCase: (many, name) => (
       <>
-        {name} won <strong>{count(many)} contracts</strong> within 5% of the legal limit.
+        {name} won <strong>{plural(many, "contract", "contracts")}</strong> within 5% of the limit.
       </>
     ),
     nextOverall: (contracts, checked) => `In all, ${count(contracts)} of the ${count(checked)} contracts awarded by their value were.`,
     alone: {
-      heading: "One tender, one bidder",
-      why: "With nobody to compete against, no other offer pushes the price down.",
-      normal: "Some work is done by few companies, and some prices interest nobody else.",
-      all: "See every tender with one bidder",
+      heading: (many) => `${plural(many, "contract", "contracts")} had a single bidder`,
+      rule: "In a tender with nobody else, no other offer pushes the price down.",
+      meaning: "Some work is done by few companies, and some prices interest nobody else. The register may also leave bidders out.",
     },
     aloneCase: ({ price, full }, name) => (
       <>
-        {name} was the only bidder registered and won {strongEuros(price)}
+        Only {name} made an offer, and it won <strong>{roundEuros(price)}</strong>
         {full ? ", the most the council would pay" : ""}.
       </>
     ),
     aloneOverall: (alone, tenders) => `It happened in ${count(alone)} of the ${count(tenders)} contracts by public tender that say who bid.`,
-    full: "at the maximum price",
+    context: "For context",
+    contextMeans: "This is common in a small place. By itself, it raises no doubts.",
     both: {
-      heading: "Receives grants and wins contracts too",
-      why: "The same council gives it money in two ways, which are published in different places and seldom seen together.",
-      normal: "An association may have a grant for what it does and, apart from that, provide the council with a service.",
-      all: "See all of them, with at least €20,000 on each side",
+      heading: (many) => `${plural(many, "organisation receives", "organisations receive")} grants and also win contracts`,
+      rule: (years) =>
+        `With at least €20,000 on each side, ${span(years)}. An association may have a grant for what it does and, apart from that, provide the council with a service.`,
     },
-    bothCase: ({ given, paid }, name, years) => (
+    bothCase: ({ given, paid }, name) => (
       <>
-        {name} received {strongEuros(given[1])} in grants and won {strongEuros(paid[1])} in contracts, {span(years)}.
+        {name} received <strong>{shortEuros(given[1])}</strong> in grants and <strong>{shortEuros(paid[1])}</strong> in contracts.
       </>
     ),
-    bothDetail: ({ given, paid }) => `${shortEuros(given[1])} in ${plural(given[0], "grant", "grants")} · ${shortEuros(paid[1])} in ${plural(paid[0], "contract", "contracts")}`,
     nearlyAll: {
-      heading: "Nearly all from the same council",
-      why: "Nearly all the company won in public contracts came from one customer. What it does for private ones is not known.",
-      normal: "It is common for a small local company that works close to home.",
-      all: "See every company",
+      heading: (many) => `${plural(many, "company wins", "companies win")} nearly everything from this council`,
+      rule: "Only public contracts count. What the company does for private customers is not known.",
     },
-    nearlyAllCase: ({ here, everywhere }, name, years) => (
+    nearlyAllCase: ({ here, everywhere }, name) => (
       <>
-        {name} won {strongEuros(everywhere[1])} in public contracts, {span(years)}. <strong>{percent(here[1], everywhere[1])}</strong> came from this council.
+        {name} won <strong>{percent(here[1], everywhere[1])}</strong> of its {shortEuros(everywhere[1])} in public contracts here.
       </>
     ),
-    nearlyAllDetail: ({ here, everywhere }) => `${percent(here[1], everywhere[1])} of ${shortEuros(everywhere[1])} · ${plural(here[0], "contract", "contracts")} with this council`,
   },
 };
