@@ -22,7 +22,7 @@ Today, 35 libraries: 34 read the installed feeds, and one reads only a publisher
 | `gtfs`         | GTFS transit feeds                      | 9     |
 | `ngsi`         | FIWARE NGSI v2 brokers                  | 4     |
 | `ogc`          | OGC API Features services               | 309   |
-| `opendatasoft` | Opendatasoft portals                    | 57    |
+| `opendatasoft` | Opendatasoft portals                    | 58    |
 | `udata`        | uData portals (dados.gov.pt)            | 19    |
 | `wfs`          | OGC Web Feature Services                | 37    |
 | `anepc`        | ANEPC civil-protection occurrences      | 1     |
@@ -32,7 +32,7 @@ Today, 35 libraries: 34 read the installed feeds, and one reads only a publisher
 | `dgeg`         | DGEG fuel prices                        | 6     |
 | `eurostat`     | Eurostat                                | 10    |
 | `firms`        | NASA FIRMS thermal anomalies            | 3     |
-| `ine`          | INE, Statistics Portugal                | 26    |
+| `ine`          | INE, Statistics Portugal                | 29    |
 | `infoagua`     | InfoÁgua flood and drought alerts       | 2     |
 | `ipma`         | IPMA weather and sea                    | 11    |
 | `metrolisboa`  | Metro Lisboa                            | 4     |

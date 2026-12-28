@@ -3,6 +3,7 @@ import { FEED as airportPassengersEmbarked } from "./feeds/airport-passengers-em
 import { FEED as averageMonthlyEarnings } from "./feeds/average-monthly-earnings";
 import { FEED as broadbandAccessesPer100 } from "./feeds/broadband-accesses-per-100";
 import { FEED as broadbandDataTraffic } from "./feeds/broadband-data-traffic";
+import { FEED as chronicBackPain } from "./feeds/chronic-back-pain";
 import { FEED as consumerPriceIndex } from "./feeds/consumer-price-index";
 import { FEED as crimeRate } from "./feeds/crime-rate";
 import { FEED as declaredIncomePerInhabitant } from "./feeds/declared-income-per-inhabitant";
@@ -21,7 +22,9 @@ import { FEED as liveBirths } from "./feeds/live-births";
 import { FEED as medianBankValuation } from "./feeds/median-bank-valuation";
 import { FEED as medianHomeSalePrice } from "./feeds/median-home-sale-price";
 import { FEED as medianHouseholdIncomeAfterTax } from "./feeds/median-household-income-after-tax";
+import { FEED as overweightPopulation } from "./feeds/overweight-population";
 import { FEED as residentPopulation } from "./feeds/resident-population";
+import { FEED as smokers } from "./feeds/smokers";
 import { FEED as taxpayerIncomeDistribution } from "./feeds/taxpayer-income-distribution";
 import { FEED as tourismOvernightStays } from "./feeds/tourism-overnight-stays";
 import { FEED as unemploymentRate } from "./feeds/unemployment-rate";
@@ -36,6 +39,7 @@ export const PUBLISHER: PublisherDefinition = {
     averageMonthlyEarnings,
     broadbandAccessesPer100,
     broadbandDataTraffic,
+    chronicBackPain,
     consumerPriceIndex,
     crimeRate,
     declaredIncomePerInhabitant,
@@ -54,7 +58,9 @@ export const PUBLISHER: PublisherDefinition = {
     medianBankValuation,
     medianHomeSalePrice,
     medianHouseholdIncomeAfterTax,
+    overweightPopulation,
     residentPopulation,
+    smokers,
     taxpayerIncomeDistribution,
     tourismOvernightStays,
     unemploymentRate,

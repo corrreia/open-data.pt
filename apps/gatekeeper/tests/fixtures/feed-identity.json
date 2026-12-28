@@ -971,6 +971,10 @@
     "resourceKey": "ine:ine:indicator:6abc9796c673334393e3a1cd3f1a4f046b504fccffb856c183159d51811737aa",
     "kind": "ine:indicator"
   },
+  "ine-chronic-back-pain": {
+    "resourceKey": "ine:ine:indicator:075c3267046b34fae109916d0fb8820a0d602eb77dd923c10e829fd4c1886d58",
+    "kind": "ine:indicator"
+  },
   "ine-consumer-price-index": {
     "resourceKey": "ine:ine:indicator:ef608844919c76d562afef594f6743e4a95f062c34a2e72715d79d2f1d189f94",
     "kind": "ine:indicator"
@@ -1043,8 +1047,16 @@
     "resourceKey": "ine:ine:indicator:ccf3d57b4a16d160c25eb106e98c6c28892c392eecfc2c408c48e17277905206",
     "kind": "ine:indicator"
   },
+  "ine-overweight-population": {
+    "resourceKey": "ine:ine:indicator:82da5c78ff2d60ba2167cba6cb6c96cd45c50777614a56df65439c95590f148b",
+    "kind": "ine:indicator"
+  },
   "ine-resident-population": {
     "resourceKey": "ine:ine:indicator:03b9e5d2113f0263c06037c86925b1f9c74a73529143602622ad8d9c3d54f71f",
+    "kind": "ine:indicator"
+  },
+  "ine-smokers": {
+    "resourceKey": "ine:ine:indicator:a5db77a866df3f7ecc417676d92028c8619b6f9291b9f67f0a6b8131ce64f48e",
     "kind": "ine:indicator"
   },
   "ine-taxpayer-income-distribution": {
@@ -1853,6 +1865,10 @@
   },
   "sns-emergency-triage-feed": {
     "resourceKey": "opendatasoft:opendatasoft:dataset:4bc73221c0076fcd96b0b401c5f62671b61257f723a739c7288b24527e997bc5",
+    "kind": "opendatasoft:dataset"
+  },
+  "sns-family-doctor-coverage-feed": {
+    "resourceKey": "opendatasoft:opendatasoft:dataset:17070da4d29a930753aad684486f8e1a88e88f709beab72b9ae6c5253f96df56",
     "kind": "opendatasoft:dataset"
   },
   "sns-first-consultations-within-target-feed": {
