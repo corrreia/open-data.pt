@@ -1,0 +1,17 @@
+{
+  "name": "@open-data-pt/saude",
+  "private": true,
+  "type": "module",
+  "description": "saude.open-data.pt: how each public hospital works, told ten people at a time, made only from what open-data.pt serves.",
+  "scripts": {
+    "dev": "vite",
+    "bake": "node bake.ts",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.0"
+  },
+  "devDependencies": {
+    "vite": "^8.3.7"
+  }
+}

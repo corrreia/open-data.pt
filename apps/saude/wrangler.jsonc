@@ -1,0 +1,26 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // saude.open-data.pt is files: the page, and the figures `bake.ts` read from open-data.pt's public API before the build.
+  // The Worker only picks the page's language.
+  "name": "open-data-pt-saude",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-09-09",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "saude.open-data.pt",
+      "custom_domain": true,
+    },
+    // The same site in English.
+    {
+      "pattern": "health.open-data.pt",
+      "custom_domain": true,
+    },
+  ],
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/*", "!/data.json", "!/*.txt", "!/assets/*"],
+  },
+}
