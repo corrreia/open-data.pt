@@ -33,6 +33,7 @@ import { MYINFO_DEPLOYMENT } from "./formats/myinfo";
 import { NASA_POWER_DEPLOYMENT } from "./publishers/nasa-power/nasapower";
 import { OMIE_DEPLOYMENT } from "./publishers/omie/omie";
 import { PARQUET_DEPLOYMENT } from "./publishers/ookla/parquet";
+import { OVERTURE_DEPLOYMENT } from "./publishers/overture/overture";
 import { PARLIAMENT_DEPLOYMENT } from "./publishers/assembleia-da-republica/parliament";
 import { PEERINGDB_DEPLOYMENT } from "./publishers/peeringdb/peeringdb";
 import { PICASSO_DEPLOYMENT } from "./publishers/fccn/picasso";
@@ -70,6 +71,7 @@ export const LIBRARIES: readonly Library[] = [
   { deployment: NASA_POWER_DEPLOYMENT },
   { deployment: OMIE_DEPLOYMENT },
   { deployment: PARQUET_DEPLOYMENT },
+  { deployment: OVERTURE_DEPLOYMENT },
   { deployment: PARLIAMENT_DEPLOYMENT },
   { deployment: PEERINGDB_DEPLOYMENT },
   { deployment: PICASSO_DEPLOYMENT },

@@ -15,6 +15,7 @@ import { FEED as housePriceIndex } from "./feeds/house-price-index";
 import { FEED as householdBroadbandAccess } from "./feeds/household-broadband-access";
 import { FEED as householdIncomeGini } from "./feeds/household-income-gini";
 import { FEED as householdIncomeP90P10 } from "./feeds/household-income-p90-p10";
+import { FEED as housingLoanInterestRate } from "./feeds/housing-loan-interest-rate";
 import { FEED as housingTransactionsValue } from "./feeds/housing-transactions-value";
 import { FEED as industrialProductionIndex } from "./feeds/industrial-production-index";
 import { FEED as liveBirths } from "./feeds/live-births";
@@ -48,6 +49,7 @@ export const PUBLISHER: PublisherDefinition = {
     householdBroadbandAccess,
     householdIncomeGini,
     householdIncomeP90P10,
+    housingLoanInterestRate,
     housingTransactionsValue,
     industrialProductionIndex,
     liveBirths,

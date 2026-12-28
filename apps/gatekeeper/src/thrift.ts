@@ -49,6 +49,13 @@ export class ThriftStruct {
     return value;
   }
 
+  boolean(id: number): boolean | undefined {
+    const value = this.fields.get(id);
+    if (value === undefined) return undefined;
+    if (value !== true && value !== false) throw new ThriftInvalid(`Thrift field ${id} is not a boolean`);
+    return value;
+  }
+
   binary(id: number): Uint8Array | undefined {
     const value = this.fields.get(id);
     if (value === undefined) return undefined;
@@ -100,6 +107,18 @@ export function readStruct(bytes: Uint8Array, offset = 0): StructRead {
   return { struct, end: reader.offset };
 }
 
+/** One struct of a long list, handed over as it is read, with the fields of the struct holding the list that came before it. */
+export type ElementReader = (element: ThriftStruct, before: ThriftStruct) => void;
+
+/**
+ * One struct whose field `list` is too long a list of structs to hold decoded
+ * at once: each is handed to `read` and let go, and the struct returned leaves
+ * the field out.
+ */
+export function readStructOf(bytes: Uint8Array, list: number, read: ElementReader): ThriftStruct {
+  return new Reader(bytes, 0).struct(0, { list, read });
+}
+
 /** Compact-protocol element types (thrift/lib/cpp/src/thrift/protocol/TCompactProtocol.h). */
 const TYPE = { true: 1, false: 2, byte: 3, i16: 4, i32: 5, i64: 6, double: 7, binary: 8, list: 9, set: 10, map: 11, struct: 12 } as const;
 
@@ -138,7 +157,7 @@ class Reader {
     return value % 2 === 0 ? value / 2 : -(value + 1) / 2;
   }
 
-  struct(depth: number): ThriftStruct {
+  struct(depth: number, elements?: { list: number; read: ElementReader }): ThriftStruct {
     if (depth > MAX_DEPTH) throw new ThriftInvalid("Thrift structs nest too deeply");
     const fields = new Map<number, ThriftValue>();
     let id = 0;
@@ -148,7 +167,8 @@ class Reader {
       const type = header & 0x0f;
       const delta = header >> 4;
       id = delta === 0 ? this.zigzag() : id + delta;
-      fields.set(id, this.value(type, depth));
+      if (elements?.list === id && type === TYPE.list) this.eachStruct(depth, (element) => elements.read(element, new ThriftStruct(fields)));
+      else fields.set(id, this.value(type, depth));
     }
   }
 
@@ -188,6 +208,13 @@ class Reader {
         // Parquet's metadata holds no maps; anything else is not compact protocol.
         throw new ThriftInvalid(`Unsupported Thrift type ${type}`);
     }
+  }
+
+  private eachStruct(depth: number, read: (element: ThriftStruct) => void): void {
+    const header = this.byte();
+    if ((header & 0x0f) !== TYPE.struct) throw new ThriftInvalid("Thrift list does not hold structs");
+    const size = header >> 4 === 15 ? this.varint() : header >> 4;
+    for (let index = 0; index < size; index += 1) read(this.struct(depth + 1));
   }
 
   private list(depth: number): ThriftValue[] {

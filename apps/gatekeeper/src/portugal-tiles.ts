@@ -332,3 +332,21 @@ export function tileCentre(quadkey: string): TileCentre {
   const latitude = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / size))) * 180) / Math.PI;
   return { latitude: Math.round(latitude * 1e6) / 1e6, longitude: Math.round(longitude * 1e6) / 1e6 };
 }
+
+/** The zoom-16 quadkey of the tile a point falls in (Web Mercator, as every tile here). */
+export function quadkeyOf(latitude: number, longitude: number): string {
+  const size = 2 ** 16;
+  const sine = Math.sin((latitude * Math.PI) / 180);
+  const x = Math.floor(((longitude + 180) / 360) * size);
+  const y = Math.floor((0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)) * size);
+  let quadkey = "";
+  for (let bit = 15; bit >= 0; bit -= 1) quadkey += String(((x >> bit) & 1) + 2 * ((y >> bit) & 1));
+  return quadkey;
+}
+
+/** Which part of Portugal a point of it is in: the Azores are the only part west of 20° W, Madeira and the Selvagens the only part south of 34° N. */
+export function partOfPortugal(latitude: number, longitude: number): "Azores" | "Madeira" | "Mainland" {
+  if (longitude < -20) return "Azores";
+  if (latitude < 34) return "Madeira";
+  return "Mainland";
+}

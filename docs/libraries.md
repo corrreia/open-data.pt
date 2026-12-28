@@ -12,7 +12,7 @@ listed there.
 
 ## What the Worker carries
 
-Today, 35 libraries: 34 read the installed feeds, and one reads only a publisher held for permission (below).
+Today, 36 libraries: 35 read the installed feeds, and one reads only a publisher held for permission (below).
 
 | Library        | Reads                                   | Feeds |
 | -------------- | --------------------------------------- | ----- |
@@ -39,6 +39,7 @@ Today, 35 libraries: 34 read the installed feeds, and one reads only a publisher
 | `myinfo`       | Card4B MYINFO operator portals          | 16    |
 | `nasapower`    | NASA POWER daily analysis               | 3     |
 | `omie`         | OMIE electricity market                 | 2     |
+| `overture`     | Overture Maps' Parquet files on S3      | 5     |
 | `parquet`      | Ookla's Parquet tiles on S3             | 2     |
 | `parliament`   | Assembleia da República                 | 7     |
 | `picasso`      | Picasso, FCCN's network statistics      | 2     |
