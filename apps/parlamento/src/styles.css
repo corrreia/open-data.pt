@@ -184,10 +184,20 @@ h2.asked {
   font-size: 20px;
   letter-spacing: -0.01em;
   line-height: 1.25;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
+  text-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+/* Official titles run long: they get smaller, never cut. */
+h2.long {
+  font-size: 17px;
+  font-weight: 700;
+}
+.last {
+  order: 1;
+}
+.last ~ details,
+.last ~ .row {
+  order: 2;
 }
 .row {
   display: flex;

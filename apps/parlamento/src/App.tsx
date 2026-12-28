@@ -15,6 +15,11 @@ const WIDE = 900;
 /** At its own addresses the language is the address; anywhere else the switch changes it in place. */
 const ORIGINS: ReadonlySet<string> = new Set(Object.values(ORIGIN));
 
+/** Characters past which a title is set smaller. */
+const LONG = 110;
+/** Past this it goes under the count, which it would push off the card. */
+const SPRAWLING = 300;
+
 const STORE = "parlamento-231";
 interface Kept {
   answers: Record<string, Choice>;
@@ -388,6 +393,7 @@ const Outcome = ({
     return `${name} (${"person" in who ? `${short(party)}, ` : ""}${side})`;
   });
   const official = initiative?.title ?? "";
+  const title = ask ?? vote.description ?? official;
   return (
     <>
       <div className="verdict">
@@ -399,7 +405,7 @@ const Outcome = ({
           {sitting && dateIn(sitting.date, language)}
         </span>
       </div>
-      <h2 className="asked">{ask ?? <span lang="pt">{vote.description ?? official}</span>}</h2>
+      <h2 className={title.length > SPRAWLING ? "asked long last" : title.length > LONG ? "asked long" : "asked"}>{ask ?? <span lang="pt">{title}</span>}</h2>
       <ul className="sides">
         {CHOICES.map((choice) => (
           <li key={choice} className={mine === choice ? "mine" : undefined}>
