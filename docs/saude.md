@@ -43,3 +43,4 @@ does not add up.
   not comparable with earlier figures.
 - Breast screening is left out: its percentage starts again every January, so it says nothing in the middle of a year.
 - Weight, back pain and smoking are INE's National Health Survey, done every six years.
+  When the API does not have smoking yet, the page leaves that poster out; the next build after it arrives brings it back.

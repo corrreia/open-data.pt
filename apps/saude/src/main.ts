@@ -65,7 +65,7 @@ function person(key: Local | National, i: number): string {
   if (key === "urgency") return sitting(i);
   if (key === "doctor") return sitting(i, true);
   if (key === "births") return baby(i);
-  const counts = key === "weight" || key === "back" || key === "smoke" ? i < Math.round(national[key].share / 10) : true;
+  const counts = key === "weight" || key === "back" || key === "smoke" ? i < Math.round((national[key]?.share ?? 0) / 10) : true;
   return standing(i, isScene(key) ? key : undefined, counts);
 }
 
@@ -79,7 +79,10 @@ function draw(key: Local | National): Poster {
   return { section, title, note, ten };
 }
 const local = LOCAL.map((key) => ({ key, ...draw(key) }));
-const whole = NATIONAL.map((key) => ({ key, ...draw(key) }));
+const whole = NATIONAL.flatMap((key) => {
+  const survey = national[key];
+  return survey ? [{ key, ...survey, ...draw(key) }] : [];
+});
 
 /** Says "7 in every 10", and puts seven of the figures in colour. */
 function colour({ title, ten }: Poster, tens: string, what: string, n: number): void {
@@ -89,7 +92,7 @@ function colour({ title, ten }: Poster, tens: string, what: string, n: number): 
 
 function showCountry(): void {
   for (const poster of whole) {
-    const { share, year } = national[poster.key];
+    const { share, year } = poster;
     const n = Math.round(share / 10);
     colour(poster, words.of(n), words[poster.key](n), n);
     poster.note.textContent = words.national[poster.key](Math.round(share), year);

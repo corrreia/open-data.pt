@@ -4,7 +4,7 @@
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
-import { type Hospital, LOCAL, type Local, type SiteData } from "./src/format.ts";
+import { type Hospital, LOCAL, type Local, type SiteData, type Survey } from "./src/format.ts";
 
 /** open-data.pt, or a kernel run with `pnpm dev` when `OPEN_DATA_API` names one. */
 const API = `${process.env["OPEN_DATA_API"] ?? "https://open-data.pt"}/api/products`;
@@ -201,7 +201,7 @@ function describe([match, id, name, sites]: (typeof UNITS)[number]): Hospital {
 }
 
 /** The whole country's value in INE's latest National Health Survey, for both sexes and every kind of area. */
-async function survey(product: string): Promise<{ share: number; year: number }> {
+async function survey(product: string): Promise<Survey> {
   // An answer stops at 1000 points and starts with the oldest; the survey is done every six years.
   const points = await read<Point>(`${product}-series/series?limit=1000&from=${new Date().getFullYear() - 7}-01-01T00:00:00Z`);
   const whole = points.filter(
@@ -222,7 +222,10 @@ const ofCountry = (key: Local): number => {
   if (!all) throw new Error(`No hospital has ${key}`);
   return round((100 * part) / all);
 };
-const [weight, back, smoke] = await Promise.all([survey("ine-overweight-population"), survey("ine-chronic-back-pain"), survey("ine-smokers")]);
+// INE refused every request for the smoking figure on the site's first days. Until the API has it, the site leaves that poster out.
+const smoking = (await fetch(`${API}/ine-smokers-series`)).status !== 404;
+if (!smoking) console.warn("The API has no smoking figure yet: the site goes without that poster");
+const [weight, back, smoke] = await Promise.all([survey("ine-overweight-population"), survey("ine-chronic-back-pain"), smoking ? survey("ine-smokers") : undefined]);
 const data: SiteData = {
   month,
   national: { weight, back, smoke },

@@ -24,10 +24,16 @@ export interface Hospital extends Partial<Record<Local, Fact>> {
   sites: string;
 }
 
+export interface Survey {
+  share: number;
+  year: number;
+}
+
 export interface SiteData {
   /** The last month of the hospitals' figures. */
   month: string;
-  national: Record<National, { share: number; year: number }>;
+  /** Smoking is missing until the API has its first answer from INE. */
+  national: Record<Exclude<National, "smoke">, Survey> & { smoke?: Survey };
   country: Record<Local, number>;
   /** From north to south. */
   hospitals: Hospital[];
