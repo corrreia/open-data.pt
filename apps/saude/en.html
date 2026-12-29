@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffcf33" />
+    <meta
+      name="description"
+      content="Choose a public hospital in Portugal and see how it works, ten people at a time: emergencies, appointments, surgery, beds, births and family doctors."
+    />
+    <meta property="og:title" content="In every 10: how your hospital works" />
+    <meta
+      property="og:description"
+      content="Choose a public hospital in Portugal and see how it works, ten people at a time: emergencies, appointments, surgery, beds, births and family doctors."
+    />
+    <title>In every 10: how your hospital works</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffcf33'/%3E%3Ccircle cx='16' cy='11' r='6' fill='%23241a02'/%3E%3Cpath d='M5 32a11 12 0 0 1 22 0z' fill='%23e8483b'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <header>
+      <button id="choose" type="button" aria-haspopup="dialog">
+        <span id="name"></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" /></svg>
+      </button>
+      <a id="language" hreflang="pt"></a>
+    </header>
+    <main id="posters"></main>
+    <footer id="source"></footer>
+    <dialog id="picker" aria-labelledby="pickerTitle">
+      <div>
+        <h2 id="pickerTitle"></h2>
+        <button id="shut" type="button">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
+        </button>
+      </div>
+      <input id="search" type="search" autocomplete="off" />
+      <ul id="list"></ul>
+    </dialog>
+    <noscript>This site needs JavaScript. The data is at <a href="https://open-data.pt/">open-data.pt</a>.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
