@@ -39,6 +39,7 @@ const view = {
   income: byId("income", HTMLInputElement),
   incomeText: byId("incomeText", HTMLInputElement),
   flip: byId("flip", HTMLButtonElement),
+  tools: byId("tools", HTMLDivElement),
   openSums: byId("openSums", HTMLButtonElement),
   sums: byId("sums", HTMLDialogElement),
   bill: byId("bill", HTMLDListElement),
@@ -71,7 +72,10 @@ const asked = (): Priced | undefined => towns.find((town) => `#${town.slug}` ===
 const first = asked() ?? towns.find((town) => town.name === "Lisboa") ?? towns[0];
 if (!first) throw new Error("data.json has no town with a price");
 let town = first;
-let map = false;
+/** The map comes first. A town in the address opens its house. */
+let map = asked() === undefined;
+/** Whether the page before this one in the browser's history is the map, so that leaving the house goes back to it. */
+let fromMap = false;
 
 let published: Rate | null = null;
 /** The rate chosen, or INE's to one decimal, or the assumption. */
@@ -83,7 +87,8 @@ function euros(n: number, step = 1): string {
   return language === "pt" ? `${value}\u00a0€` : `€${value}`;
 }
 
-const world = createWorld(byId("world", HTMLCanvasElement), homes, {
+const canvas = byId("world", HTMLCanvasElement);
+const world = createWorld(canvas, homes, {
   onPick(code) {
     const picked = towns.find((other) => other.code === code);
     if (picked) go(picked);
@@ -112,6 +117,26 @@ function drawLabels(): void {
     label.element.style.transform = `translate(${box[0].toFixed(1)}px,${box[1].toFixed(1)}px)`;
   }
 }
+
+/** The town under the mouse says its name and its size, which a finger learns by tapping. */
+let pointed: Priced | null = null;
+const tip = view.labels.appendChild(document.createElement("span"));
+tip.id = "tip";
+function point(next: Priced | null, x = 0, y = 0): void {
+  if (next !== pointed) {
+    pointed = next;
+    if (next) tip.replaceChildren(`${next.name} `, saying("b", `${number(budgetOf(settings, rateNow()) / next.price)}\u00a0m²`));
+  }
+  tip.style.visibility = next ? "visible" : "hidden";
+  canvas.style.cursor = next ? "pointer" : "";
+  if (next) tip.style.transform = `translate(${Math.min(x + 14, innerWidth - tip.offsetWidth - 6)}px,${y + 14}px)`;
+}
+canvas.addEventListener("pointermove", (event) => {
+  if (!map || event.pointerType !== "mouse") return;
+  const code = event.buttons === 0 ? world.at(event.clientX, event.clientY) : null;
+  point(towns.find((other) => other.code === code) ?? null, event.clientX, event.clientY);
+});
+canvas.addEventListener("pointerleave", () => point(null));
 
 // --- screen ---
 /** The closest town where the money buys a T2, or null where nothing says how far it is. */
@@ -182,12 +207,11 @@ function update(): void {
   view.income.style.setProperty("--p", `${((income - INCOME.min) / (INCOME.max - INCOME.min)) * 100}%`);
   view.income.setAttribute("aria-valuetext", euros(income));
   if (document.activeElement !== view.incomeText) view.incomeText.value = number(income);
-  if (document.activeElement !== view.search) view.search.value = town.name;
-  view.language.href = `//${otherHost(location.host)}/?${written(settings)}#${town.slug}`;
+  if (document.activeElement !== view.search) view.search.value = map ? "" : town.name;
+  view.language.href = `//${otherHost(location.host)}/?${written(settings)}${map ? "" : `#${town.slug}`}`;
   document.body.classList.toggle("map", map);
-  view.finder.hidden = view.openSums.hidden = view.size.hidden = map;
+  view.tools.hidden = view.size.hidden = map;
   view.legend.hidden = !map;
-  view.flip.textContent = map ? words.toHouse : words.toMap;
   if (map) drawMap(budget);
   else drawAnswer(budget);
   arrange();
@@ -248,6 +272,8 @@ function speak(): void {
   byId("shareLabel", HTMLLegendElement).textContent = words.share;
   byId("yearsLabel", HTMLLegendElement).textContent = words.years;
   byId("depositLabel", HTMLLegendElement).textContent = words.deposit;
+  view.flip.textContent = words.toMap;
+  view.search.placeholder = words.tap;
   view.openSums.textContent = words.sums;
   view.closeSums.textContent = words.close;
   view.language.textContent = words.other;
@@ -278,16 +304,31 @@ function rearrange(): void {
   update();
 }
 
-function go(next: Priced): void {
-  town = next;
-  map = false;
-  if (location.hash !== `#${town.slug}`) history.replaceState(null, "", `#${town.slug}`);
+/** Shows a town's house, or the map. */
+function show(next: Priced | null): void {
+  map = next === null;
+  if (next) town = next;
+  else {
+    fromMap = false;
+    world.leaveHome();
+  }
+  point(null);
   update();
 }
+function go(next: Priced): void {
+  if (map) {
+    history.pushState(null, "", `#${next.slug}`);
+    fromMap = true;
+  } else history.replaceState(null, "", `#${next.slug}`);
+  show(next);
+}
 function openMap(): void {
-  map = true;
-  world.leaveHome();
-  update();
+  if (fromMap) {
+    history.back(); // `popstate` shows the map
+    return;
+  }
+  history.replaceState(null, "", location.pathname);
+  show(null);
 }
 
 // --- hands ---
@@ -312,7 +353,7 @@ view.rate.addEventListener("input", () => {
   settings.rate = Number(view.rate.value);
   update();
 });
-view.flip.addEventListener("click", () => (map ? go(town) : openMap()));
+view.flip.addEventListener("click", openMap);
 view.near.addEventListener("click", () => {
   if (nearest) go(nearest);
 });
@@ -322,7 +363,7 @@ view.sums.addEventListener("click", (event) => {
   if (event.target === view.sums) view.sums.close();
 });
 addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && map) go(town);
+  if (event.key === "Escape" && !map && !view.sums.open && document.activeElement !== view.search) openMap();
 });
 
 let chosen = 0;
@@ -371,7 +412,7 @@ view.search.addEventListener("blur", () => {
   view.found.hidden = true;
   view.search.setAttribute("aria-expanded", "false");
   view.search.removeAttribute("aria-activedescendant");
-  view.search.value = town.name;
+  view.search.value = map ? "" : town.name;
 });
 view.search.addEventListener("focus", () => view.search.select());
 view.search.addEventListener("keydown", (event) => {
@@ -394,9 +435,11 @@ addEventListener("resize", () => {
   clearTimeout(waiting);
   waiting = window.setTimeout(rearrange, 60);
 });
-addEventListener("hashchange", () => {
-  const next = asked();
-  if (next && (next !== town || map)) go(next);
+addEventListener("popstate", () => {
+  const next = asked() ?? null;
+  // Forward again from the map, so that the way out is still back.
+  if (map && next) fromMap = true;
+  show(next);
 });
 
 speak();
