@@ -6,8 +6,6 @@ type SiteKey = keyof typeof SHELL.sites;
 
 interface BuiltSite {
   key: SiteKey;
-  /** A site that is not on the air yet has no button: it would lead nowhere. */
-  live: boolean;
   /** The site's own ground, ink, typeface and corners. Its typeface is loaded in index.html, for the letters of its name only. */
   look: string;
   picture: ReactNode;
@@ -39,7 +37,6 @@ function Person({ x, skin, hair, top }: { x: number; skin: string; hair: string;
 const SITES: BuiltSite[] = [
   {
     key: "weather",
-    live: true,
     look: "rounded-full bg-linear-to-b from-[#12549f] to-[#2f78c0] font-['Archivo'] font-bold text-white",
     picture: (
       <Picture width={38}>
@@ -50,13 +47,11 @@ const SITES: BuiltSite[] = [
   },
   {
     key: "money",
-    live: true,
     look: "rounded-[3px] bg-[#ffc91f] font-['Archivo'] font-extrabold [font-stretch:125%] text-[#15130c]",
     picture: <img src={note} alt="" width={50} height={26} className="shrink-0" />,
   },
   {
     key: "health",
-    live: false,
     look: "rounded-[20px] bg-[#ff7f5c] font-['Figtree'] font-extrabold text-[#2f0d06]",
     picture: (
       <Picture width={50}>
@@ -68,7 +63,6 @@ const SITES: BuiltSite[] = [
   },
   {
     key: "homes",
-    live: true,
     look: "rounded-xl bg-[#2563e0] font-['Gabarito'] font-extrabold text-white",
     picture: (
       <Picture width={46}>
@@ -87,7 +81,6 @@ const SITES: BuiltSite[] = [
   },
   {
     key: "trips",
-    live: true,
     look: "rounded-[14px] bg-linear-to-b from-[#8fd0ee] to-[#b9e1f1] font-['Caprasimo'] text-[#14314a]",
     picture: (
       <Picture width={52}>
@@ -109,7 +102,6 @@ const SITES: BuiltSite[] = [
   },
   {
     key: "parliament",
-    live: true,
     look: "rounded-lg bg-[#4b1522] font-['Schibsted_Grotesk'] font-extrabold text-white",
     picture: (
       <Picture width={46}>
@@ -129,8 +121,6 @@ const SITES: BuiltSite[] = [
   },
 ];
 
-const LIVE = SITES.filter((site) => site.live);
-
 /** The strip above the header: a button for each site built on this data, dressed as the site it opens. Where they do not fit side by side, the row scrolls sideways. */
 export function SiteButtons() {
   return (
@@ -140,7 +130,7 @@ export function SiteButtons() {
           {SHELL.tryToo}
         </p>
         <ul className="-mx-4 -my-1 flex max-w-[100vw] justify-center-safe gap-2 self-stretch overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-1">
-          {LIVE.map(({ key, look, picture }) => (
+          {SITES.map(({ key, look, picture }) => (
             <li key={key} className="shrink-0">
               <a
                 href={`https://${SHELL.sites[key].host}/`}
