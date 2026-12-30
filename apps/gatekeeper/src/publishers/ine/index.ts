@@ -33,7 +33,8 @@ import { FEED as unemploymentRate } from "./feeds/unemployment-rate";
 export const PUBLISHER: PublisherDefinition = {
   name: "INE · Instituto Nacional de Estatística",
   url: "https://www.ine.pt/",
-  sources: ["www.ine.pt"],
+  // A collection asks for the metadata and then the data; INE has answered the second with 429 when it followed at once.
+  sources: [{ host: "www.ine.pt", minIntervalSeconds: 5 }],
   logo: "png",
   feeds: [
     airportPassengersEmbarked,
