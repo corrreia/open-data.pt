@@ -30,11 +30,20 @@ export function cacheTtl(url: URL, now = Date.now()): number | undefined {
 
 /** A product's current-data responses name their cadence for the cached entrypoint. */
 export const CADENCE_HEADER = "X-Open-Data-Cadence";
-/** However rarely a product changes, the edge reads it again within five minutes. */
+/** The edge reads a product again within five minutes, */
 const MAX_PRODUCT_TTL_SECONDS = 300;
+/** or within the hour when it is collected once a day or less. */
+const MAX_SLOW_PRODUCT_TTL_SECONDS = 3_600;
+const SLOW_CADENCE_SECONDS = 86_400;
+/**
+ * The longest cadence a page of a list may state, which keeps it for five minutes. Its cursor is refused once the
+ * product changes, and whoever starts again must not be given that same first page for an hour.
+ */
+export const MAX_PAGE_CADENCE_SECONDS = 4 * MAX_PRODUCT_TTL_SECONDS;
 
-/** A quarter of cadence, bounded by the route lifetime and five minutes. */
+/** A quarter of cadence, bounded by the route lifetime and the longest its cadence allows. */
 export function productTtl(routeTtl: number, cadenceSeconds: number | undefined): number {
   if (cadenceSeconds === undefined || !Number.isFinite(cadenceSeconds) || cadenceSeconds <= 0) return routeTtl;
-  return Math.min(MAX_PRODUCT_TTL_SECONDS, Math.max(routeTtl, Math.floor(cadenceSeconds / 4)));
+  const longest = cadenceSeconds >= SLOW_CADENCE_SECONDS ? MAX_SLOW_PRODUCT_TTL_SECONDS : MAX_PRODUCT_TTL_SECONDS;
+  return Math.min(longest, Math.max(routeTtl, Math.floor(cadenceSeconds / 4)));
 }

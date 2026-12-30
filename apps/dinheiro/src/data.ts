@@ -3,25 +3,20 @@ import {
   type Contract,
   councilPath,
   type CouncilThemes,
-  CONTRACT_YEARS,
-  contractList,
   type Grantor,
   type GrantorRecipients,
   grantorPath,
   type Home,
   LONG_PREFIX,
   plain,
-  listYear,
-  PROCUREMENT,
-  type ProcurementEntity,
   type RecipientSummary,
   type SearchShard,
-  type Subsidy,
   searchPath,
   SHORT_PREFIX,
   words,
 } from "./format.ts";
 import { kindOf } from "./kind.ts";
+import { type Organisation, organisationPath } from "./organisation.ts";
 import { type Recipient, recipientOf } from "./recipient.ts";
 import { type Signals, signalsPath } from "./signals.ts";
 
@@ -58,29 +53,26 @@ export const readCouncilThemes = (nif: string): Promise<CouncilThemes | undefine
 
 export const readSignals = (nif: string): Promise<Signals | undefined> => file(signalsPath(nif));
 
-/** open-data.pt, or a kernel run with `pnpm dev` when `VITE_OPEN_DATA_API` names one. */
-const API = `${import.meta.env["VITE_OPEN_DATA_API"] ?? "https://open-data.pt"}/api/products`;
+const asked = new Map<string, Promise<Organisation>>();
 
-/** The records of a product whose ids start with `prefix`: few, however large the product. */
-async function records<Row>(product: string, prefix: string): Promise<Row[]> {
-  const rows: Row[] = [];
-  let cursor: string | undefined;
-  do {
-    const query = new URLSearchParams({ idPrefix: prefix, limit: "500" });
-    if (cursor) query.set("cursor", cursor);
-    const response = await fetch(`${API}/${product}/records?${query}`);
-    if (!response.ok) throw new Error(`${product}: ${response.status}`);
-    // SAFETY: the records endpoint answers `{ data, nextCursor }`, and each caller names the product whose rows it reads.
-    const page = (await response.json()) as { data: Row[]; nextCursor?: string };
-    rows.push(...page.data);
-    cursor = page.nextCursor;
-  } while (cursor);
-  return rows;
+/** Everything the lists say of one organisation, in one request to the site's own Worker, kept for this visit. */
+function readOrganisation(nif: string): Promise<Organisation> {
+  let reading = asked.get(nif);
+  if (!reading) {
+    reading = fetch(organisationPath(nif)).then(async (response) => {
+      if (!response.ok) throw new Error(`${nif}: ${response.status}`);
+      // SAFETY: the Worker answers this path with what `askOrganisation` returns.
+      return (await response.json()) as Organisation;
+    });
+    reading.catch(() => asked.delete(nif));
+    asked.set(nif, reading);
+  }
+  return reading;
 }
 
 const opened = new Map<string, Promise<Recipient | undefined>>();
 
-/** One organisation, asked of the API now and kept for this visit; nothing about it is stored with the site. */
+/** One organisation, asked for now and kept for this visit; nothing about it is stored with the site. */
 export function readRecipient(nif: string): Promise<Recipient | undefined> {
   let reading = opened.get(nif);
   if (!reading) {
@@ -92,20 +84,8 @@ export function readRecipient(nif: string): Promise<Recipient | undefined> {
 }
 
 async function askRecipient(nif: string): Promise<Recipient | undefined> {
-  const { sources } = await readHome();
-  const [lists, entities] = await Promise.all([
-    Promise.all(
-      sources.flatMap(({ product }) => {
-        const year = listYear(product);
-        return year === undefined ? [] : [records<Subsidy>(product, `${nif}-`).then((rows) => ({ year, rows }))];
-      }),
-    ),
-    records<ProcurementEntity>(PROCUREMENT, nif),
-  ]);
-  const recipient = recipientOf(
-    lists,
-    entities.find((entity) => entity.nifEntidade === nif),
-  );
+  const { subsidies, entity } = await readOrganisation(nif);
+  const recipient = recipientOf(subsidies, entity);
   if (recipient) return recipient;
   // IMPIC's register is read once a month: a first contract may be newer than it.
   const name = (await readContracts(nif))[0]?.winner;
@@ -118,12 +98,14 @@ export interface WonContract extends Contract {
 
 const won = new Map<string, Promise<WonContract[]>>();
 
-/** Every contract one organisation won, the latest signed first: a request for each year, answered at the same time. */
+/** Every contract one organisation won, the latest signed first. */
 export function readContracts(nif: string): Promise<WonContract[]> {
   let reading = won.get(nif);
   if (!reading) {
-    reading = Promise.all(CONTRACT_YEARS.map(async (year) => (await records<Contract>(contractList(year), `${nif}-`)).map((contract) => ({ ...contract, year })))).then((years) =>
-      years.flat().toSorted((a, b) => signed(b).localeCompare(signed(a)) || (b.price ?? 0) - (a.price ?? 0)),
+    reading = readOrganisation(nif).then(({ contracts }) =>
+      contracts
+        .flatMap(({ year, rows }) => rows.map((contract) => ({ ...contract, year })))
+        .toSorted((a, b) => signed(b).localeCompare(signed(a)) || (b.price ?? 0) - (a.price ?? 0)),
     );
     reading.catch(() => won.delete(nif));
     won.set(nif, reading);

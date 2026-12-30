@@ -2,7 +2,7 @@ import { MAX_HISTORY_WINDOW_DAYS, integerQueryAt, type Acquisition as ApiAcquisi
 import { asNumber, asObject, asString, isJsonString, parseJson, type JsonObject, type JsonValue } from "@open-data-pt/contract";
 
 import { AnalyticsError, analyticsReport } from "#/pages/analytics";
-import { CADENCE_HEADER } from "#/api/cache";
+import { CADENCE_HEADER, MAX_PAGE_CADENCE_SECONDS } from "#/api/cache";
 import { REGISTRY_ROOM, type ProductDetail, type Registry } from "#/registry/registry";
 import { Vocabulary } from "#/registry/vocabulary";
 import {
@@ -221,7 +221,8 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
         const page = await service.records(product, query);
         const body: JsonObject = { data: page.data };
         if (page.nextCursor) body.nextCursor = encodeCursor(page.nextCursor);
-        return withCadence(json(body), product);
+        const paged = cursor !== undefined || page.nextCursor !== undefined;
+        return withCadence(json(body), product, paged ? MAX_PAGE_CADENCE_SECONDS : undefined);
       }
       if (view === "changes") {
         requireHistory(product);
@@ -556,8 +557,8 @@ async function historicalFeed(registry: () => RegistryStub, product: ProductDeta
 }
 
 /** Tell the edge how often this product changes, so it can keep one that changes rarely for longer. */
-function withCadence(response: Response, product: ProductDetail): Response {
-  response.headers.set(CADENCE_HEADER, String(product.cadenceSeconds));
+function withCadence(response: Response, product: ProductDetail, longest = Infinity): Response {
+  response.headers.set(CADENCE_HEADER, String(Math.min(product.cadenceSeconds, longest)));
   return response;
 }
 
